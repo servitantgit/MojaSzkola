@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.7] - 2026-12-01
+
+- Fix filtering of past homework and tests for localized date formats; sort upcoming items from nearest to farthest.
+- Bump Android `versionName` to `0.1.7` and `versionCode` to `8`.
+
 ## [0.1.6] - 2026-12-01
 
 - Keep the homework/tests selector fixed above the bottom navigation while scrolling the combined list.
