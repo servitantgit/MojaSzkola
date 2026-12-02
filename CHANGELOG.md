@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Check GitHub Releases automatically on app launch, show an update prompt, download the APK after confirmation, and automatically open Android's installer when the download finishes. Resume installation after granting Android's install-from-this-source permission.
+
 - Make the encrypted Room cache the only source used by startup, account switching, and timetable navigation; none of these actions contacts Librus.
 - Unify manual and scheduled synchronization so both refresh every registered account through one per-account-locked coordinator.
 - Remove the separate startup/session-probe request. Detect expired sessions only during a real data sync, preserve cached data, and persist a per-account reauthentication-required flag to suppress repeated unauthorized requests until login.

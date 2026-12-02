@@ -63,10 +63,24 @@ import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
 
 class MainActivity : ComponentActivity() {
+    private lateinit var appUpdateManager: AppUpdateManager
+
+    override fun onResume() {
+        super.onResume()
+        if (::appUpdateManager.isInitialized) {
+            runCatching {
+                if (appUpdateManager.hasPendingAutoInstall() &&
+                    appUpdateManager.downloadState() is AppUpdateDownloadState.Downloaded) {
+                    appUpdateManager.openInstaller(this)
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as MojaSzkolaApplication).appContainer
-        val appUpdateManager = AppUpdateManager(applicationContext)
+        appUpdateManager = AppUpdateManager(applicationContext)
         setContent {
             MojaSzkolaApp(
                 onRestoreSession = {
@@ -189,6 +203,7 @@ private fun MojaSzkolaApp(
     var appUpdateChecking by remember { mutableStateOf(false) }
     var appUpdateStartingDownload by remember { mutableStateOf(false) }
     var appUpdateInstallMessage by remember { mutableStateOf<String?>(null) }
+    var showAppUpdateDialog by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -238,27 +253,48 @@ private fun MojaSzkolaApp(
         }
     }
 
-    LaunchedEffect(dashboardTab) {
-        if (dashboardTab == 4) {
-            appUpdateDownloadState = onAppUpdateDownloadState()
-            if (appUpdateCheckResult == null) {
-                appUpdateChecking = true
-                try {
-                    appUpdateCheckResult = onCheckAppUpdate()
-                } finally {
-                    appUpdateChecking = false
-                }
+    LaunchedEffect(Unit) {
+        appUpdateDownloadState = onAppUpdateDownloadState()
+        appUpdateChecking = true
+        try {
+            val result = onCheckAppUpdate()
+            appUpdateCheckResult = result
+            if (result is AppUpdateCheckResult.Available &&
+                appUpdateDownloadState !is AppUpdateDownloadState.Downloading &&
+                appUpdateDownloadState !is AppUpdateDownloadState.Downloaded) {
+                showAppUpdateDialog = true
             }
+        } finally {
+            appUpdateChecking = false
         }
     }
 
-    LaunchedEffect(dashboardTab, (appUpdateDownloadState as? AppUpdateDownloadState.Downloading)?.id) {
-        if (dashboardTab == 4 && appUpdateDownloadState is AppUpdateDownloadState.Downloading) {
+    LaunchedEffect(dashboardTab) {
+        if (dashboardTab == 4 && appUpdateCheckResult == null && !appUpdateChecking) {
+            appUpdateChecking = true
+            try {
+                appUpdateCheckResult = onCheckAppUpdate()
+            } finally {
+                appUpdateChecking = false
+            }
+        }
+        if (dashboardTab == 4) appUpdateDownloadState = onAppUpdateDownloadState()
+    }
+
+    LaunchedEffect((appUpdateDownloadState as? AppUpdateDownloadState.Downloading)?.id) {
+        if (appUpdateDownloadState is AppUpdateDownloadState.Downloading) {
             while (true) {
                 delay(1000)
                 val latest = onAppUpdateDownloadState()
+                if (latest !is AppUpdateDownloadState.Downloading) {
+                    if (latest is AppUpdateDownloadState.Downloaded) {
+                        appUpdateInstallMessage = runCatching { onInstallAppUpdate() }
+                            .getOrElse { "Не вдалося відкрити системне встановлення Android." }
+                    }
+                    appUpdateDownloadState = latest
+                    break
+                }
                 appUpdateDownloadState = latest
-                if (latest !is AppUpdateDownloadState.Downloading) break
             }
         }
     }
@@ -612,6 +648,50 @@ private fun MojaSzkolaApp(
                 }
             }
             }
+        }
+    }
+    if (showAppUpdateDialog) {
+        val release = (appUpdateCheckResult as? AppUpdateCheckResult.Available)?.release
+        if (release != null) {
+            AlertDialog(
+                onDismissRequest = { showAppUpdateDialog = false },
+                title = { Text("Доступне оновлення MojaSzkola") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Нова версія ${release.version}")
+                        if (release.name.isNotBlank()) Text(release.name, style = MaterialTheme.typography.bodySmall)
+                        if (release.apkSize > 0) {
+                            Text(
+                                "Розмір: %.1f МБ".format(java.util.Locale.ROOT, release.apkSize / (1024.0 * 1024.0)),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Text("Після завантаження Android відкриє системне підтвердження встановлення. Android збереже локальні дані й акаунти, якщо оновлення має той самий підпис і пакет застосунку.")
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !appUpdateStartingDownload,
+                        onClick = {
+                            showAppUpdateDialog = false
+                            scope.launch {
+                                appUpdateStartingDownload = true
+                                appUpdateInstallMessage = null
+                                try {
+                                    appUpdateDownloadState = onStartAppUpdateDownload(release)
+                                } finally {
+                                    appUpdateStartingDownload = false
+                                }
+                            }
+                        }
+                    ) { Text(if (appUpdateStartingDownload) "Початок завантаження…" else "Оновити") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAppUpdateDialog = false }) { Text("Пізніше") }
+                }
+            )
+        } else {
+            showAppUpdateDialog = false
         }
     }
     pendingAccountRemoval?.let { account ->

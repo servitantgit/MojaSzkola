@@ -196,3 +196,14 @@ The account-scoped cookie jar detects changes to the required Librus session coo
 ## Account logout and removal
 
 Logging out of a saved account clears only that account's in-memory cookies and encrypted session snapshot. Its account-registry entry and account-scoped offline cache remain, so the user can sign in again without recreating the account. The separate **Remove account** action clears that account's session, offline module cache, and registry entry. Removing the active account selects the next remaining registry entry; removing another account does not change the active selection. Both operations are scoped to one account and do not affect other accounts. A fresh local installation uses the ordinary Librus sign-in flow; no local session migration is performed.
+
+
+## In-app application updates
+
+AppUpdateManager checks the public GitHub Releases API once when the app starts and compares release tags with the installed semantic version. A newer release containing the matching APK asset is presented in an in-app dialog. The user explicitly starts the update; Android DownloadManager downloads the APK and exposes its normal system download notification. The app also tracks progress independently of the Settings screen while it remains active or is backgrounded. When the download completes, the app verifies the GitHub-provided SHA-256 digest when available and opens the Android package installer automatically. A pending install is persisted so returning from Android's per-source install permission settings resumes the installer without requiring another tap.
+
+Android always owns the final installation confirmation for an ordinary app installed outside a managed/system-device context. MojaSzkola cannot silently replace itself. If Android has not yet granted this app permission to install packages from this source, the app opens the relevant system settings and resumes installation when the user returns. The Android installer then asks the user to confirm the update.
+
+An in-place update preserves the app's private Room database, encrypted sessions, account registry, and preferences when the APK uses the same application ID (pl.mojaszkola.app), is signed with the same release certificate, and has a higher versionCode. Uninstalling the app, clearing its storage, changing the signing certificate, or publishing a non-increasing version code is not an in-place update and must not be used for normal releases. The release pipeline must keep the signing key stable and increment versionCode for each published APK.
+
+Update discovery currently runs on app launch and can also be started manually from Settings. It does not poll GitHub continuously while the app is closed and does not send background update notifications.
