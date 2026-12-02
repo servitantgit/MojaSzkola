@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-02
+
+- Add launch-time in-app update prompts and automatic handoff to Android's package installer after APK download.
+- Keep startup, account switching, and timetable navigation local-first; unify manual and scheduled sync across registered accounts.
+
+
 - Check GitHub Releases automatically on app launch, show an update prompt, download the APK after confirmation, and automatically open Android's installer when the download finishes. Resume installation after granting Android's install-from-this-source permission.
 
 - Make the encrypted Room cache the only source used by startup, account switching, and timetable navigation; none of these actions contacts Librus.
