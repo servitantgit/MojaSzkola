@@ -31,3 +31,7 @@ Unit tests use synthetic response fixtures. They verify source gating, category/
 ## Date semantics
 
 Each grade preserves its displayed date separately from its addition date. The “Додані цього тижня” screen filter uses only the addition date fields (`AddDate`, `AddedDate`, `Created`, `CreatedAt`) and the current calendar week from Monday through today, including Saturday and Sunday.
+
+## Display ordering
+
+The dashboard preview and each subject's grade list sort by the grade date in descending order, so the newest dated records appear first. If the grade date is missing or invalid, the addition date is used as a fallback; records without either usable date appear last. The order returned by Librus is not treated as chronological.

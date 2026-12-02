@@ -172,7 +172,7 @@ private fun OverviewContent(
         SummaryCard("Домашні завдання", homeworkOnly.size.toString(), "записів у списку") { onOpenTab(3) }
         SectionHeading("Останні оцінки")
         if (grades.isEmpty()) EmptyState("Оцінок поки немає або вони ще не завантажені.")
-        else grades.take(4).forEach { grade ->
+        else sortGradesNewestFirst(grades).take(4).forEach { grade ->
             Card(Modifier.fillMaxWidth().clickable { onOpenTab(2) }) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
@@ -413,7 +413,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                         Text("Дата", Modifier.weight(0.30f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider()
-                    items.sortedWith(compareBy({ it.date }, { it.category })).forEachIndexed { index, grade ->
+                    sortGradesNewestFirst(items).forEachIndexed { index, grade ->
                         if (index > 0) HorizontalDivider()
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(grade.value.ifBlank { "—" }, Modifier.weight(0.22f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
