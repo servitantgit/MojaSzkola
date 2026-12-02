@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -51,12 +50,10 @@ internal fun SchoolDashboardContent(
     weekStart: String, currentWeekStart: String,
     grades: List<LibrusGrade>, gradesLoading: Boolean, gradesStatus: String?,
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
-    profileLoading: Boolean, profileStatus: String?, classStatus: String?,
+    profileStatus: String?, classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     autoRefreshHours: Int,
-    refreshOnAccountSwitch: Boolean,
-    onRefreshOnAccountSwitchChange: (Boolean) -> Unit,
     onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
@@ -72,9 +69,9 @@ internal fun SchoolDashboardContent(
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
-                childName, restoredStatus, restoredLocally, profileLoading, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, autoRefreshHours, refreshOnAccountSwitch,
-                onRefreshOnAccountSwitchChange, onAutoRefreshHoursChange, onRefreshAll
+                childName, restoredStatus, restoredLocally, profileStatus, classStatus,
+                dashboardFreshness, refreshingAll, autoRefreshHours,
+                onAutoRefreshHoursChange, onRefreshAll
             )
         }
     }
@@ -85,14 +82,11 @@ private fun AccountSettingsContent(
     childName: String,
     restoredStatus: String?,
     restoredLocally: Boolean,
-    profileLoading: Boolean,
     profileStatus: String?,
     classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     autoRefreshHours: Int,
-    refreshOnAccountSwitch: Boolean,
-    onRefreshOnAccountSwitchChange: (Boolean) -> Unit,
     onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit
 ) {
@@ -108,9 +102,8 @@ private fun AccountSettingsContent(
             Text("Мій навчальний день", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(childName.ifBlank { "Ім’я дитини не отримано" }, style = MaterialTheme.typography.titleMedium)
             Text(restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
-                else "Підключення до Librus активне.", style = MaterialTheme.typography.bodySmall,
+                else "Відображаються збережені на пристрої дані.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (profileLoading) Text("Оновлення профілю…", style = MaterialTheme.typography.bodySmall)
             profileStatus?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             classStatus?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -124,18 +117,6 @@ private fun AccountSettingsContent(
                 Text("$label: $freshnessText", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = refreshOnAccountSwitch,
-                    onCheckedChange = onRefreshOnAccountSwitchChange
-                )
-                Text("Оновлювати дані при перемиканні")
-            }
-            Text(
-                "За замовчуванням перемикання показує локальний кеш і не запитує дані в Librus.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Button(onClick = onRefreshAll, enabled = !refreshingAll) {
                 Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
             }

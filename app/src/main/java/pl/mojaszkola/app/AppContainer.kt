@@ -1,7 +1,6 @@
 package pl.mojaszkola.app
 
 import android.content.Context
-import android.util.Log
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -43,13 +42,23 @@ import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
 import pl.mojaszkola.app.protocol.ProtocolRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolUrlResolver
-import pl.mojaszkola.app.protocol.isUsableForAccountSwitch
 import pl.mojaszkola.app.session.AndroidKeystoreSessionCipher
 import pl.mojaszkola.app.session.EncryptedSessionStore
 import pl.mojaszkola.app.session.LibrusAccountSessionFactory
 import pl.mojaszkola.app.session.LibrusCookieSnapshotCodec
 import pl.mojaszkola.app.session.LibrusSessionPersistence
 import pl.mojaszkola.app.session.SharedPreferencesEncryptedValueStorage
+
+data class LibrusSyncSummary(
+    val accountsUpdated: Int,
+    val accountsNeedingLogin: Int,
+    val accountsUnavailable: Int,
+    val accountsAlreadySyncing: Int
+) {
+    val shouldRetry: Boolean get() = accountsUnavailable > 0
+}
+
+private enum class AccountSyncOutcome { Updated, NeedsLogin, Unavailable }
 
 data class CachedLibrusDashboard(
     val profile: LibrusProfile?,
@@ -304,6 +313,7 @@ class AppContainer(
 
     private val accountRuntimes = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, pl.mojaszkola.app.session.LibrusAccountSessionRuntime>()
     private val accountCoordinators = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusAuthenticationCoordinator>()
+    private val accountSyncLocks = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, java.util.concurrent.locks.ReentrantLock>()
 
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
@@ -338,67 +348,87 @@ class AppContainer(
         }
 
     /** Authenticates first, then registers the account. Failed logins never create registry entries. */
-    fun loginLibrusAccount(login: String, password: String): String {
+    fun loginLibrusAccount(login: String, password: String, initialSyncWeekStart: String? = null): String {
         val accountId = LibrusAccountId.fromLogin(login)
-        check(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId.value } ||
-            librusAccountRegistry.snapshot().accounts.size < 3) { "Maximum number of Librus accounts reached" }
+        val lock = accountSyncLocks.computeIfAbsent(accountId) { java.util.concurrent.locks.ReentrantLock() }
+        lock.lock()
         try {
-            accountCoordinator(accountId).login(login, password)
+            check(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId.value } ||
+                librusAccountRegistry.snapshot().accounts.size < 3) { "Maximum number of Librus accounts reached" }
+            try {
+                accountCoordinator(accountId).login(login, password)
+            } catch (error: Exception) {
+                accountRuntime(accountId).clear()
+                throw error
+            }
             librusAccountRegistry.add(login)
+            // Initial data uses the same sync path while retaining the account lock.
+            initialSyncWeekStart?.let { runCatching { refreshAccountData(accountId.value, it) } }
             return accountId.value
-        } catch (error: Exception) {
-            accountRuntime(accountId).clear()
-            throw error
+        } finally {
+            lock.unlock()
         }
     }
 
-    /** Restores and validates only the currently selected account. */
+    /** Restores only local encrypted cookies. Opening the app never contacts Librus. */
     fun restoreActiveLibrusAccount(): Pair<String?, pl.mojaszkola.app.protocol.SessionRestoreResult> {
         val activeId = librusAccountRegistry.snapshot().activeAccountId
-            ?: return null to pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession
+            ?: return null to librusAuthenticationCoordinator.restoreSession()
         val id = LibrusAccountId.fromValue(activeId)
-        return activeId to accountCoordinator(id).restoreAndValidateSession()
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        lock.lock()
+        return try {
+            activeId to accountCoordinator(id).restoreSession()
+        } finally {
+            lock.unlock()
+        }
     }
 
-    /** Restores the target account locally; only a usable saved session becomes active. */
+    /** Changes only the local active-account pointer; session restoration is deferred until sync. */
     fun selectLibrusAccount(accountId: String): pl.mojaszkola.app.protocol.SessionRestoreResult {
         require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
             "Unknown Librus account"
         }
-        // Switching accounts restores only that account's local encrypted cookies.
-        // Librus server validation is deferred until the user explicitly refreshes data.
-        val result = accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreSession()
-        if (result.isUsableForAccountSwitch()) {
-            librusAccountRegistry.select(accountId)
-        } else {
-            // Deliberately omit account IDs, cookies, credentials, URLs, and response bodies.
-            Log.w("MojaSzkolaAuth", "Account switch restore rejected: " + result::class.simpleName)
-        }
-        return result
+        librusAccountRegistry.select(accountId)
+        return pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally
     }
 
     fun updateLibrusAccountDisplayName(accountId: String, displayName: String) {
         if (displayName.isNotBlank()) librusAccountRegistry.updateDisplayName(accountId, displayName)
     }
 
-    /** Ends one account's authenticated session but retains its registry entry and offline cache. */
+    /** Ends one account's session but retains its registry entry and offline cache. */
     fun logoutLibrusAccount(accountId: String) {
-        require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
-            "Unknown Librus account"
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        lock.lock()
+        try {
+            require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
+                "Unknown Librus account"
+            }
+            accountCoordinator(id).logout()
+            librusAccountRegistry.markRequiresLogin(accountId)
+        } finally {
+            lock.unlock()
         }
-        accountCoordinator(LibrusAccountId.fromValue(accountId)).logout()
     }
 
     /** Permanently removes one account, its authenticated session, and its offline cache. */
     fun removeLibrusAccount(accountId: String) {
         val id = LibrusAccountId.fromValue(accountId)
-        if (librusAccountRegistry.snapshot().accounts.none { it.accountId == accountId }) return
-        logoutLibrusAccount(accountId)
-        val scoped = accountScopedModuleCache(id)
-        listOf("timetable", "homework", "grades", "profile", "class").forEach(scoped::clearModule)
-        accountRuntimes.remove(id)
-        accountCoordinators.remove(id)
-        librusAccountRegistry.remove(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        lock.lock()
+        try {
+            if (librusAccountRegistry.snapshot().accounts.none { it.accountId == accountId }) return
+            logoutLibrusAccount(accountId)
+            val scoped = accountScopedModuleCache(id)
+            listOf("timetable", "homework", "grades", "profile", "class").forEach(scoped::clearModule)
+            accountRuntimes.remove(id)
+            accountCoordinators.remove(id)
+            librusAccountRegistry.remove(accountId)
+        } finally {
+            lock.unlock()
+        }
     }
 
     private fun accountCatalogFactory(): Pair<pl.mojaszkola.app.protocol.ProtocolCatalog, ProtocolRequestFactory>? {
@@ -501,47 +531,106 @@ class AppContainer(
 
 
     /**
-     * Background refresh validates the saved session and never logs in or requests credentials.
-     * False means a transient failure that WorkManager may retry without clearing saved sessions.
+     * One shared synchronization path for manual and scheduled refresh.
+     * Each account is restored locally, then its data modules are fetched once in sequence.
+     * A running sync for an account is never duplicated by another trigger.
      */
+    fun refreshAllRegisteredAccounts(weekStart: String): LibrusSyncSummary {
+        var updated = 0
+        var needsLogin = 0
+        var unavailable = 0
+        var alreadySyncing = 0
+        librusAccountRegistry.snapshot().accounts.forEach { account ->
+            val id = LibrusAccountId.fromValue(account.accountId)
+            val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+            if (!lock.tryLock()) {
+                alreadySyncing++
+                return@forEach
+            }
+            try {
+                when (refreshAccountData(account.accountId, weekStart)) {
+                    AccountSyncOutcome.Updated -> updated++
+                    AccountSyncOutcome.NeedsLogin -> needsLogin++
+                    AccountSyncOutcome.Unavailable -> unavailable++
+                }
+            } finally {
+                lock.unlock()
+            }
+        }
+        return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing)
+    }
+
+    /** Compatibility entry point; it uses local restore and the same per-account sync lock. */
     fun refreshAccountDataInBackground(accountId: String, weekStart: String): Boolean {
         val id = LibrusAccountId.fromValue(accountId)
-        when (accountCoordinator(id).restoreAndValidateSession()) {
-            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> Unit
-            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return true
+        return try {
+            refreshAccountData(accountId, weekStart) != AccountSyncOutcome.Unavailable
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private fun refreshAccountData(accountId: String, weekStart: String): AccountSyncOutcome {
+        val id = LibrusAccountId.fromValue(accountId)
+        if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
+            return AccountSyncOutcome.NeedsLogin
+        }
+        fun markRequiresLogin(): AccountSyncOutcome {
+            librusAccountRegistry.markRequiresLogin(accountId)
+            return AccountSyncOutcome.NeedsLogin
+        }
+        when (accountCoordinator(id).restoreSession()) {
+            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> Unit
+            pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> return markRequiresLogin()
             pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown -> return false
-            else -> return true
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown,
+            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> return AccountSyncOutcome.Unavailable
         }
 
-        var retry = false
-        when (loadLibrusProfile(accountId)) {
-            is LibrusProfileResult.Success -> Unit
-            LibrusProfileResult.Unavailable -> retry = true
-            LibrusProfileResult.Unauthorized, LibrusProfileResult.Unknown -> return true
+        var transientFailure = false
+        when (val profileResult = loadLibrusProfile(accountId)) {
+            is LibrusProfileResult.Success -> {
+                profileResult.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
+            }
+            LibrusProfileResult.Unauthorized -> return markRequiresLogin()
+            LibrusProfileResult.Unavailable -> transientFailure = true
+            LibrusProfileResult.Unknown -> Unit
         }
         when (loadLibrusClass(accountId)) {
             is LibrusClassResult.Success -> Unit
-            LibrusClassResult.Unavailable -> retry = true
-            LibrusClassResult.Unauthorized, LibrusClassResult.Unknown -> return true
+            LibrusClassResult.Unauthorized -> return markRequiresLogin()
+            LibrusClassResult.Unavailable -> transientFailure = true
+            LibrusClassResult.Unknown -> Unit
         }
         val timetable = loadLibrusTimetable(accountId, weekStart)
         val teacherSubjects = when (timetable) {
-            is LibrusTimetableResult.Success -> LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
-            LibrusTimetableResult.Unavailable -> { retry = true; emptyMap() }
-            LibrusTimetableResult.Unauthorized, LibrusTimetableResult.Unknown -> return true
+            is LibrusTimetableResult.Success -> {
+                LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
+            }
+            LibrusTimetableResult.Unauthorized -> return markRequiresLogin()
+            LibrusTimetableResult.Unavailable -> {
+                transientFailure = true
+                emptyMap()
+            }
+            LibrusTimetableResult.Unknown -> emptyMap()
         }
         when (loadLibrusGrades(accountId)) {
             is LibrusGradesResult.Success -> Unit
-            LibrusGradesResult.Unavailable -> retry = true
-            LibrusGradesResult.Unauthorized, LibrusGradesResult.Unknown -> return true
+            LibrusGradesResult.Unauthorized -> return markRequiresLogin()
+            LibrusGradesResult.Unavailable -> transientFailure = true
+            LibrusGradesResult.Unknown -> Unit
         }
         when (loadLibrusHomework(accountId, teacherSubjects)) {
             is LibrusHomeworkResult.Success -> Unit
-            LibrusHomeworkResult.Unavailable -> retry = true
-            LibrusHomeworkResult.Unauthorized, LibrusHomeworkResult.Unknown -> return true
+            LibrusHomeworkResult.Unauthorized -> return markRequiresLogin()
+            LibrusHomeworkResult.Unavailable -> transientFailure = true
+            LibrusHomeworkResult.Unknown -> Unit
         }
-        return !retry
+        return if (transientFailure) AccountSyncOutcome.Unavailable else AccountSyncOutcome.Updated
     }
     val librusAuthenticationCoordinator: LibrusAuthenticationCoordinator by lazy {
         LibrusAuthenticationCoordinator(

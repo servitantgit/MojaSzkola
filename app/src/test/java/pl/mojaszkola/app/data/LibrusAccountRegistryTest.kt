@@ -51,6 +51,18 @@ class LibrusAccountRegistryTest {
     }
 
     @Test
+    fun requiresLoginIsPersistentUntilSuccessfulLogin() {
+        val registry = LibrusAccountRegistry(MemoryStorage())
+        val accountId = registry.add("student", "Student One").activeAccountId!!
+
+        registry.markRequiresLogin(accountId)
+        assertEquals(true, registry.snapshot().accounts.single().requiresLogin)
+
+        registry.add("STUDENT")
+        assertEquals(false, registry.snapshot().accounts.single().requiresLogin)
+    }
+
+    @Test
     fun supportsThreeAccountsAndRejectsFourth() {
         val registry = LibrusAccountRegistry(MemoryStorage())
         registry.add("one")
