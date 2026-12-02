@@ -165,6 +165,7 @@ class AppUpdateManager(context: Context) {
             .putLong(KEY_DOWNLOAD_ID, id)
             .putString(KEY_DOWNLOAD_VERSION, release.version)
             .putString(KEY_DOWNLOAD_SHA256, release.sha256)
+            .putBoolean(KEY_AUTO_INSTALL, true)
             .apply()
         return downloadState() ?: AppUpdateDownloadState.Downloading(id, null)
     }
@@ -203,7 +204,8 @@ class AppUpdateManager(context: Context) {
         val expectedSha256 = preferences.getString(KEY_DOWNLOAD_SHA256, null)
         if (!expectedSha256.isNullOrBlank() && !verifySha256(uri, expectedSha256)) {
             downloadManager.remove(state.id)
-            preferences.edit().remove(KEY_DOWNLOAD_ID).remove(KEY_DOWNLOAD_VERSION).remove(KEY_DOWNLOAD_SHA256).apply()
+            preferences.edit().remove(KEY_DOWNLOAD_ID).remove(KEY_DOWNLOAD_VERSION).remove(KEY_DOWNLOAD_SHA256)
+                .putBoolean(KEY_AUTO_INSTALL, false).apply()
             return "Контрольна сума APK не збігається. Файл видалено."
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
@@ -217,11 +219,14 @@ class AppUpdateManager(context: Context) {
                 .setDataAndType(uri, APK_MIME_TYPE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             activity.startActivity(intent)
+            preferences.edit().putBoolean(KEY_AUTO_INSTALL, false).apply()
             null
         } catch (_: Exception) {
             "Android не зміг відкрити системний інсталятор."
         }
     }
+
+    fun hasPendingAutoInstall(): Boolean = preferences.getBoolean(KEY_AUTO_INSTALL, false)
 
     private fun parseReleases(array: JsonArray?, currentVersion: String): List<AppUpdateRelease> {
         val current = ParsedAppVersion.parse(currentVersion) ?: return emptyList()
@@ -279,6 +284,7 @@ class AppUpdateManager(context: Context) {
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_DOWNLOAD_VERSION = "download_version"
         private const val KEY_DOWNLOAD_SHA256 = "download_sha256"
+        private const val KEY_AUTO_INSTALL = "auto_install_after_download"
         private const val INVALID_DOWNLOAD_ID = -1L
         private const val RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSzkola/releases?per_page=30"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
