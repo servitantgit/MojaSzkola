@@ -177,7 +177,10 @@ class AppUpdateManager(context: Context) {
         val query = DownloadManager.Query().setFilterById(id)
         val cursor = downloadManager.query(query) ?: return AppUpdateDownloadState.Failed(id, "Не вдалося перевірити завантаження.")
         cursor.use {
-            if (!it.moveToFirst()) return AppUpdateDownloadState.Failed(id, "Завантаження не знайдено.")
+            if (!it.moveToFirst()) {
+                preferences.edit().putBoolean(KEY_AUTO_INSTALL, false).apply()
+                return AppUpdateDownloadState.Failed(id, "Завантаження не знайдено.")
+            }
             return when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
                 DownloadManager.STATUS_PENDING,
                 DownloadManager.STATUS_RUNNING,
@@ -190,6 +193,7 @@ class AppUpdateManager(context: Context) {
                 DownloadManager.STATUS_SUCCESSFUL -> AppUpdateDownloadState.Downloaded(id, version)
                 else -> {
                     val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                    preferences.edit().putBoolean(KEY_AUTO_INSTALL, false).apply()
                     AppUpdateDownloadState.Failed(id, "Завантаження не вдалося (код $reason).")
                 }
             }
