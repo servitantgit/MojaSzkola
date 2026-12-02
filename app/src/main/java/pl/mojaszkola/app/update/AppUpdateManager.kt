@@ -228,6 +228,7 @@ class AppUpdateManager(context: Context) {
             preferences.edit().putBoolean(KEY_AUTO_INSTALL, false).apply()
             null
         } catch (_: Exception) {
+            preferences.edit().putBoolean(KEY_AUTO_INSTALL, false).apply()
             "Android не зміг відкрити системний інсталятор."
         }
     }
