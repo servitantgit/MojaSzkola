@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-02
+
+- Point the launcher and round launcher icons directly to the original supplied WebP artwork so Android uses the complete icon image instead of the adaptive foreground wrapper.
+
+
 ## [0.1.8] - 2026-12-02
 
 - Publish the stable signed APK and SHA-256 checksum through GitHub Releases.
