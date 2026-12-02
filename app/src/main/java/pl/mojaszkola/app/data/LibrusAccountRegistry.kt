@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LibrusAccountEntry(
     val accountId: String,
-    val displayName: String
+    val displayName: String,
+    val requiresLogin: Boolean = false
 )
 
 @Serializable
@@ -34,9 +35,11 @@ class LibrusAccountRegistry(
         require(maxAccounts in 1..DEFAULT_MAX_ACCOUNTS)
     }
 
+    @Synchronized
     fun snapshot(): LibrusAccountRegistrySnapshot = normalized(storage.read())
 
     /** Adds or refreshes an account derived from the entered login and makes it active. */
+    @Synchronized
     fun add(login: String, displayName: String = ""): LibrusAccountRegistrySnapshot {
         val id = LibrusAccountId.fromLogin(login).value
         val current = snapshot()
@@ -44,7 +47,8 @@ class LibrusAccountRegistry(
         val updated = if (existing >= 0) {
             current.accounts.toMutableList().also {
                 it[existing] = it[existing].copy(
-                    displayName = displayName.trim().ifBlank { it[existing].displayName }
+                    displayName = displayName.trim().ifBlank { it[existing].displayName },
+                    requiresLogin = false
                 )
             }
         } else {
@@ -54,12 +58,24 @@ class LibrusAccountRegistry(
         return persist(LibrusAccountRegistrySnapshot(updated, id))
     }
 
+    @Synchronized
     fun select(accountId: String): LibrusAccountRegistrySnapshot {
         val current = snapshot()
         require(current.accounts.any { it.accountId == accountId }) { "Unknown Librus account" }
         return persist(current.copy(activeAccountId = accountId))
     }
 
+    /** Records that Librus rejected this account's session; future syncs must not retry until login. */
+    @Synchronized
+    fun markRequiresLogin(accountId: String, required: Boolean = true): LibrusAccountRegistrySnapshot {
+        val current = snapshot()
+        require(current.accounts.any { it.accountId == accountId }) { "Unknown Librus account" }
+        return persist(current.copy(accounts = current.accounts.map {
+            if (it.accountId == accountId) it.copy(requiresLogin = required) else it
+        }))
+    }
+
+    @Synchronized
     fun updateDisplayName(accountId: String, displayName: String): LibrusAccountRegistrySnapshot {
         val current = snapshot()
         require(current.accounts.any { it.accountId == accountId }) { "Unknown Librus account" }
@@ -68,6 +84,7 @@ class LibrusAccountRegistry(
         }))
     }
 
+    @Synchronized
     fun remove(accountId: String): LibrusAccountRegistrySnapshot {
         val current = snapshot()
         val remaining = current.accounts.filterNot { it.accountId == accountId }

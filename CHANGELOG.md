@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Check GitHub Releases automatically on app launch, show an update prompt, download the APK after confirmation, and automatically open Android's installer when the download finishes. Resume installation after granting Android's install-from-this-source permission.
+
+- Make the encrypted Room cache the only source used by startup, account switching, and timetable navigation; none of these actions contacts Librus.
+- Unify manual and scheduled synchronization so both refresh every registered account through one per-account-locked coordinator.
+- Remove the separate startup/session-probe request. Detect expired sessions only during a real data sync, preserve cached data, and persist a per-account reauthentication-required flag to suppress repeated unauthorized requests until login.
+
 ## [0.1.8-rc.1] - 2026-12-02
 
 - Add in-app update checks against GitHub Releases, APK downloads through Android DownloadManager, optional SHA-256 verification, and explicit installation through the Android package installer.
@@ -13,7 +19,7 @@
 
 - Bundle the validated Librus protocol catalog in the APK and remove the runtime network dependency on a separate catalog service.
 
-- Make account switching local and cache-first by default; add an opt-in setting to refresh Librus data when switching accounts. Manual and periodic refresh remain independent.
+- Make account switching local and cache-first. Manual and periodic refresh share one synchronization flow.
 
 - Prevent orientation and screen-size changes from recreating the launcher Activity and resetting the authenticated Compose state; recover a missing encrypted snapshot from that account's still-valid in-memory cookies; surface session snapshot write failures instead of silently ignoring them.
 
@@ -22,7 +28,7 @@
 - When a saved account has no usable session, open its reauthentication form instead of leaving the account switch appearing unresponsive; preserve the previous account and its dashboard.
 - Preserve the saved child display name when reauthenticating with the same login, and log safe categories for missing, incomplete, or unreadable encrypted session snapshots.
 
-- Restore a child's saved Librus session before changing the active account; if restore fails, keep the previous account and dashboard active.
+- Allow switching to an account even without a saved session, retaining access to its local cache.
 - Show distinct account-switch messages for missing sessions, expired sessions, and unavailable protocol catalogs; log only the non-sensitive restore result category.
 
 - Display the complete Monday–Sunday timetable as expandable day sections, with today expanded by default for the current week; retain previous/next/current-week navigation and keep the remaining days available for future clubs and activities.

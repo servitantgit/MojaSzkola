@@ -47,7 +47,7 @@ internal fun AppUpdateContent(
                         onClick = { onDownload(result.release) },
                         enabled = !startingDownload && downloadState !is AppUpdateDownloadState.Downloading
                     ) {
-                        Text(if (startingDownload) "Початок завантаження…" else "Завантажити оновлення")
+                        Text(if (startingDownload) "Початок завантаження…" else "Оновити зараз")
                     }
                 }
                 AppUpdateCheckResult.UpToDate -> Text("Встановлено останню доступну версію.")
@@ -67,8 +67,8 @@ internal fun AppUpdateContent(
                     )
                 }
                 is AppUpdateDownloadState.Downloaded -> {
-                    Text("Версію ${state.version} завантажено.")
-                    Button(onClick = onInstall) { Text("Встановити") }
+                    Text("Версію ${state.version} завантажено. Відкриваємо системне встановлення…")
+                    Button(onClick = onInstall) { Text("Відкрити інсталятор") }
                 }
                 is AppUpdateDownloadState.Failed -> Text(state.message, color = MaterialTheme.colorScheme.error)
                 null -> Unit
