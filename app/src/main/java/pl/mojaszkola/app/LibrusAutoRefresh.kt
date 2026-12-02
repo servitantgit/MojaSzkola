@@ -27,13 +27,12 @@ object LibrusAutoRefreshScheduler {
         require(hours in setOf(0, 6, 12, 24))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(INTERVAL_HOURS, hours).apply()
-        if (hours == 0) cancel(context) else {
-            cancel(context)
-            schedule(context)
-        }
+        if (hours == 0) cancel(context) else schedule(context, ExistingPeriodicWorkPolicy.REPLACE)
     }
 
-    fun schedule(context: Context) {
+    fun schedule(context: Context) = schedule(context, ExistingPeriodicWorkPolicy.KEEP)
+
+    private fun schedule(context: Context, policy: ExistingPeriodicWorkPolicy) {
         val hours = intervalHours(context)
         if (hours == 0) {
             cancel(context)
@@ -47,7 +46,7 @@ object LibrusAutoRefreshScheduler {
             .setConstraints(constraints)
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            UNIQUE_WORK, ExistingPeriodicWorkPolicy.KEEP, request
+            UNIQUE_WORK, policy, request
         )
     }
 
