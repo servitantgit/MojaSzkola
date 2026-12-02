@@ -286,13 +286,15 @@ private fun MojaSzkolaApp(
             while (true) {
                 delay(1000)
                 val latest = onAppUpdateDownloadState()
-                appUpdateDownloadState = latest
                 if (latest !is AppUpdateDownloadState.Downloading) {
                     if (latest is AppUpdateDownloadState.Downloaded) {
-                        appUpdateInstallMessage = onInstallAppUpdate()
+                        appUpdateInstallMessage = runCatching { onInstallAppUpdate() }
+                            .getOrElse { "Не вдалося відкрити системне встановлення Android." }
                     }
+                    appUpdateDownloadState = latest
                     break
                 }
+                appUpdateDownloadState = latest
             }
         }
     }
@@ -664,7 +666,7 @@ private fun MojaSzkolaApp(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Text("Після завантаження Android відкриє системне підтвердження встановлення. Ваші локальні дані та акаунти мають залишитися на пристрої.")
+                        Text("Після завантаження Android відкриє системне підтвердження встановлення. Android збереже локальні дані й акаунти, якщо оновлення має той самий підпис і пакет застосунку.")
                     }
                 },
                 confirmButton = {
