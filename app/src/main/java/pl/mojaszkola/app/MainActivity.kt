@@ -67,9 +67,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::appUpdateManager.isInitialized && appUpdateManager.hasPendingAutoInstall() &&
-            appUpdateManager.downloadState() is AppUpdateDownloadState.Downloaded) {
-            appUpdateManager.openInstaller(this)
+        if (::appUpdateManager.isInitialized) {
+            runCatching {
+                if (appUpdateManager.hasPendingAutoInstall() &&
+                    appUpdateManager.downloadState() is AppUpdateDownloadState.Downloaded) {
+                    appUpdateManager.openInstaller(this)
+                }
+            }
         }
     }
 
@@ -266,7 +270,7 @@ private fun MojaSzkolaApp(
     }
 
     LaunchedEffect(dashboardTab) {
-        if (dashboardTab == 4 && appUpdateCheckResult == null) {
+        if (dashboardTab == 4 && appUpdateCheckResult == null && !appUpdateChecking) {
             appUpdateChecking = true
             try {
                 appUpdateCheckResult = onCheckAppUpdate()
