@@ -203,8 +203,10 @@ class AppUpdateManager(context: Context) {
     fun openInstaller(activity: Activity): String? {
         val state = downloadState() as? AppUpdateDownloadState.Downloaded
             ?: return "APK ще не завантажено."
-        val uri = downloadManager.getUriForDownloadedFile(state.id)
-            ?: return "Завантажений APK не знайдено."
+        val uri = downloadManager.getUriForDownloadedFile(state.id) ?: run {
+            preferences.edit().putBoolean(KEY_AUTO_INSTALL, false).apply()
+            return "Завантажений APK не знайдено."
+        }
         val expectedSha256 = preferences.getString(KEY_DOWNLOAD_SHA256, null)
         if (!expectedSha256.isNullOrBlank() && !verifySha256(uri, expectedSha256)) {
             downloadManager.remove(state.id)
