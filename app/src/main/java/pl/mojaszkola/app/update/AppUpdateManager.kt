@@ -23,7 +23,9 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-data class AppUpdateRelease(
+internal const val APP_RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSkola-releases/releases/latest"
+
+ data class AppUpdateRelease(
     val version: String,
     val name: String,
     val releaseUrl: String,
@@ -113,7 +115,7 @@ class AppUpdateManager(context: Context) {
     suspend fun checkForUpdate(currentVersion: String): AppUpdateCheckResult = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
-                .url(RELEASES_API)
+                .url(APP_RELEASES_API)
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .header("User-Agent", "MojaSzkola-Android")
@@ -297,7 +299,6 @@ class AppUpdateManager(context: Context) {
         private const val KEY_DOWNLOAD_SHA256 = "download_sha256"
         private const val KEY_AUTO_INSTALL = "auto_install_after_download"
         private const val INVALID_DOWNLOAD_ID = -1L
-        private const val RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSzkola/releases/latest"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val MAX_RELEASES_RESPONSE_CHARS = 2 * 1024 * 1024
         private val APK_NAME_PATTERN = Regex("""^mojaszkola-([0-9A-Za-z.+-]+)\.apk$""")
