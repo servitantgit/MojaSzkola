@@ -169,7 +169,10 @@ jobs:
             prerelease="$(jq -r '.prerelease' <<< "$release")"
             asset_dir="$RUNNER_TEMP/releases/$tag"
             mkdir -p "$asset_dir"
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$asset_dir"
+            asset_count="$(jq '.assets | length' <<< "$release")"
+            if (( asset_count > 0 )); then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$asset_dir"
+            fi
             mapfile -t assets < <(find "$asset_dir" -maxdepth 1 -type f -print | sort)
             if (( ${#assets[@]} == 0 )); then
               echo "Release $tag has no downloadable assets; preserving release metadata only."
