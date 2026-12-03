@@ -171,6 +171,9 @@ class MainActivity : ComponentActivity() {
                 onLoadCachedDashboard = { accountId, weekStart ->
                     withContext(Dispatchers.IO) { container.loadCachedLibrusDashboard(accountId, weekStart) }
                 },
+                onLoadTimetableWeek = { accountId, weekStart ->
+                    withContext(Dispatchers.IO) { container.refreshAccountDataInBackground(accountId, weekStart) }
+                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -217,6 +220,7 @@ private fun MojaSzkolaApp(
     onRemoveAccount: suspend (String) -> Unit,
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
     onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
+    onLoadTimetableWeek: suspend (String, String) -> Boolean,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
@@ -550,9 +554,18 @@ private fun MojaSzkolaApp(
                             scope.launch {
                                 timetableLoading = true
                                 try {
-                                    val cached = activeAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
+                                    val selectedAccountId = activeAccountId
+                                    var cached = selectedAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
+                                    if (selectedAccountId != null && cached?.timetable == null) {
+                                        // An uncached week is fetched automatically using the same account lock,
+                                        // session restoration, refresh, and retry path as manual synchronization.
+                                        onLoadTimetableWeek(selectedAccountId, targetWeek)
+                                        cached = onLoadCachedDashboard(selectedAccountId, targetWeek)
+                                    }
                                     timetable = cached?.timetable
-                                    timetableStatus = if (cached?.timetable == null) "Цей тиждень ще не завантажено. Натисніть «Підтягнути з Librus» для синхронізації." else null
+                                    timetableStatus = if (cached?.timetable == null) {
+                                        "Не вдалося завантажити розклад цього тижня. Перевірте з’єднання або сесію Librus."
+                                    } else null
                                     dashboardFreshness = onDashboardFreshness(targetWeek)
                                 } finally {
                                     timetableLoading = false

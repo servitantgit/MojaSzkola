@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Automatically fetch an uncached previous or next timetable week when navigating to it, while keeping cached weeks offline-first and reusing the account-scoped synchronization/session path.
+
 ## [0.1.36] - 2026-12-04
 
 - Add an independent selectable background/accent color for each child account, with a fixed localized palette and light/dark theme adaptation; store the preference locally and clear it when the account is removed.

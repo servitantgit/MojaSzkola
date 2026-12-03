@@ -588,7 +588,11 @@ class AppContainer(
         return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics)
     }
 
-    /** Compatibility entry point; it uses local restore and the same per-account sync lock. */
+    /**
+     * Fetches an uncached timetable week through the established account synchronization path.
+     * The path restores/renews the session and uses the account lock; the requested week is cached
+     * independently, while other dashboard modules retain their existing cache behavior.
+     */
     fun refreshAccountDataInBackground(accountId: String, weekStart: String): Boolean {
         val id = LibrusAccountId.fromValue(accountId)
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
