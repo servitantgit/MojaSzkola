@@ -386,7 +386,7 @@ private fun OverviewContent(
                         style = MaterialTheme.typography.bodyMedium)
                     Text(item.text, maxLines = 2, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelSmall,
+                    if (item.date.isNotBlank()) Text(formatHomeworkDate(item.date), style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
                 }
                 Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1006,7 +1006,7 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
                     Text(if (item.kind == "exam") "Контрольна робота" else "Домашнє завдання",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelMedium,
+                if (item.date.isNotBlank()) Text(formatHomeworkDate(item.date), style = MaterialTheme.typography.labelMedium,
                     color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
             }
             Text(item.text, style = MaterialTheme.typography.bodyMedium)

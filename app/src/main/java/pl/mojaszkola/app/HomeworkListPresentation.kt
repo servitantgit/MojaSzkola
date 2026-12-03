@@ -43,6 +43,12 @@ internal fun splitHomeworkItems(
 }
 
 /** Librus responses normally use ISO dates; tolerate the Polish display form too. */
+internal fun formatHomeworkDate(raw: String, locale: Locale = Locale.getDefault()): String {
+    val date = parseHomeworkDate(raw) ?: return raw
+    val weekday = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
+    return "$weekday, ${date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", locale))}"
+}
+
 internal fun parseHomeworkDate(raw: String): LocalDate? {
     val value = raw.trim()
     if (value.isBlank()) return null
