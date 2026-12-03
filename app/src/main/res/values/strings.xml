@@ -191,4 +191,27 @@
     <string name="unexpected_login_error">Nieoczekiwany błąd podczas logowania. Typ: %1$s. Treść błędu nie zawiera danych odpowiedzi serwera.</string>
     <string name="reauth_dialog_title">Ponowne logowanie: %1$s</string>
     <string name="current_version">Aktualna wersja: %1$s</string>
+    <string name="subject_prefix">Przedmiot: </string>
+    <string name="details_label">Szczegóły ▼</string>
+    <string name="reauth_completed">Ponowne logowanie zakończone. Dane konta zsynchronizowano, lokalna pamięć podręczna została zaktualizowana.</string>
+    <string name="login_and_sync_button">Zaloguj i synchronizuj</string>
+
+    <plurals name="homework_count">
+        <item quantity="one">%d praca domowa</item>
+        <item quantity="few">%d prace domowe</item>
+        <item quantity="many">%d prac domowych</item>
+        <item quantity="other">%d prac domowych</item>
+    </plurals>
+    <plurals name="exam_count">
+        <item quantity="one">%d sprawdzian</item>
+        <item quantity="few">%d sprawdziany</item>
+        <item quantity="many">%d sprawdzianów</item>
+        <item quantity="other">%d sprawdzianów</item>
+    </plurals>
+    <plurals name="sync_problem_count">
+        <item quantity="one">%d problem · dotknij, aby wyświetlić</item>
+        <item quantity="few">%d problemy · dotknij, aby wyświetlić</item>
+        <item quantity="many">%d problemów · dotknij, aby wyświetlić</item>
+        <item quantity="other">%d problemów · dotknij, aby wyświetlić</item>
+    </plurals>
 </resources>

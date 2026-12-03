@@ -18,11 +18,14 @@ class AppTextTest {
         assertEquals(R.string.partial_update, textResourceId("Оновлено не всі дані"))
         assertEquals(R.string.authorization_label, textResourceId("Авторизація"))
         assertEquals(R.string.local_data_load_failed, textResourceId("Не вдалося завантажити локальні дані MojaSzkola."))
+        assertEquals(R.string.details_label, textResourceId("Деталі ▼"))
+        assertEquals(R.string.reauth_completed, textResourceId("Повторний вхід виконано. Дані акаунта синхронізовано, локальний кеш оновлено."))
     }
 
     @Test
     fun mapsDynamicLabelsToLocalizedResourceAndPreservesValue() {
         assertEquals(R.string.teacher_label to "Jan Kowalski", dynamicTextResource("Учитель: Jan Kowalski"))
+        assertEquals(R.string.subject_prefix to "Matematyka", dynamicTextResource("Предмет: Matematyka"))
         assertEquals(R.string.date_label to "2026-12-03", dynamicTextResource("Дата: 2026-12-03"))
         assertEquals(R.string.greeting_prefix to "Serhii! 👋", dynamicTextResource("Привіт, Serhii! 👋"))
         assertEquals(R.string.week_substitutions_prefix to "2. Перевір, що змінилося.", dynamicTextResource("Заміни цього тижня: 2. Перевір, що змінилося."))

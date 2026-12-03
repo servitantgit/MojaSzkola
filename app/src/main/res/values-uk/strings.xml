@@ -191,4 +191,27 @@
     <string name="unexpected_login_error">Неочікувана помилка під час входу. Тип: %1$s. Текст помилки не містить даних відповіді сервера.</string>
     <string name="reauth_dialog_title">Повторний вхід: %1$s</string>
     <string name="current_version">Поточна версія: %1$s</string>
+    <string name="subject_prefix">Предмет: </string>
+    <string name="details_label">Деталі ▼</string>
+    <string name="reauth_completed">Повторний вхід виконано. Дані акаунта синхронізовано, локальний кеш оновлено.</string>
+    <string name="login_and_sync_button">Увійти й синхронізувати</string>
+
+    <plurals name="homework_count">
+        <item quantity="one">%d домашнє завдання</item>
+        <item quantity="few">%d домашні завдання</item>
+        <item quantity="many">%d домашніх завдань</item>
+        <item quantity="other">%d домашніх завдань</item>
+    </plurals>
+    <plurals name="exam_count">
+        <item quantity="one">%d контрольна</item>
+        <item quantity="few">%d контрольні</item>
+        <item quantity="many">%d контрольних</item>
+        <item quantity="other">%d контрольних</item>
+    </plurals>
+    <plurals name="sync_problem_count">
+        <item quantity="one">%d проблема · натисніть, щоб переглянути</item>
+        <item quantity="few">%d проблеми · натисніть, щоб переглянути</item>
+        <item quantity="many">%d проблем · натисніть, щоб переглянути</item>
+        <item quantity="other">%d проблем · натисніть, щоб переглянути</item>
+    </plurals>
 </resources>

@@ -730,13 +730,13 @@ internal fun HomeworkTypeSwitcher(
             modifier = Modifier.weight(1f),
             selected = selectedKind == "homework",
             onClick = { onSelected("homework") },
-            label = { Text("Домашні (${items.count { it.kind == "homework" }})", maxLines = 1) }
+            label = { Text(pluralStringResource(R.plurals.homework_count, items.count { it.kind == "homework" }, items.count { it.kind == "homework" }), maxLines = 1) }
         )
         FilterChip(
             modifier = Modifier.weight(1f),
             selected = selectedKind == "exam",
             onClick = { onSelected("exam") },
-            label = { Text("Контрольні (${items.count { it.kind == "exam" }})", maxLines = 1) }
+            label = { Text(pluralStringResource(R.plurals.exam_count, items.count { it.kind == "exam" }, items.count { it.kind == "exam" }), maxLines = 1) }
         )
     }
 }
@@ -867,8 +867,7 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                     Text("Проблеми синхронізації", style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (items.size == 1) "1 проблема · натисніть, щоб переглянути"
-                        else "${items.size} проблем · натисніть, щоб переглянути",
+                        pluralStringResource(R.plurals.sync_problem_count, items.size, items.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
