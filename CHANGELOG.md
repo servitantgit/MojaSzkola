@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-04
+
 - Automatically fetch an uncached previous or next timetable week when navigating to it, while keeping cached weeks offline-first and reusing the account-scoped synchronization/session path.
+- Bump Android `versionName` to `0.1.37` and `versionCode` to `39`.
 
 ## [0.1.36] - 2026-12-04
 
