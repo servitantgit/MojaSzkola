@@ -7,12 +7,19 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      migrate_releases:
+        description: Copy existing tags, releases, APKs, and SHA-256 files to the public releases repository
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: ${{ !inputs.migrate_releases }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -91,10 +98,20 @@ jobs:
           cp "$APK" "release/mojaszkola-$RELEASE_VERSION.apk"
           sha256sum "release/mojaszkola-$RELEASE_VERSION.apk" > "release/mojaszkola-$RELEASE_VERSION.apk.sha256"
 
+      - name: Verify public releases repository credential
+        if: steps.release.outputs.publish == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
+        env:
+          RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        shell: bash
+        run: test -n "$RELEASES_REPO_TOKEN" || { echo "Missing RELEASES_REPO_TOKEN secret with write access to servitantgit/MojaSkola-releases"; exit 1; }
+
       - name: Publish GitHub Release
         if: steps.release.outputs.publish == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
         uses: softprops/action-gh-release@v2
         with:
+          repository: servitantgit/MojaSkola-releases
+          token: ${{ secrets.RELEASES_REPO_TOKEN }}
+          target_commitish: main
           tag_name: v${{ steps.release.outputs.version }}
           name: MojaSzkola ${{ steps.release.outputs.version }}
           prerelease: ${{ contains(steps.release.outputs.version, '-rc.') }}
@@ -109,3 +126,62 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: warn
           retention-days: 7
+
+  migrate-releases:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.migrate_releases }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+      TARGET_REPO: servitantgit/MojaSkola-releases
+    steps:
+      - name: Checkout full source history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Copy tags and original release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASES_REPO_TOKEN" || { echo "Missing RELEASES_REPO_TOKEN secret"; exit 1; }
+          git remote add release-target "https://x-access-token:${RELEASES_REPO_TOKEN}@github.com/${TARGET_REPO}.git"
+          git push release-target 'refs/tags/*:refs/tags/*'
+
+          releases="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq 'add')"
+          count="$(jq 'length' <<< "$releases")"
+          echo "Found $count source releases."
+          while IFS= read -r release; do
+            tag="$(jq -r '.tag_name' <<< "$release")"
+            draft="$(jq -r '.draft' <<< "$release")"
+            if [[ "$draft" == "true" ]]; then
+              echo "Skipping draft $tag."
+              continue
+            fi
+            if GH_TOKEN="$RELEASES_REPO_TOKEN" gh release view "$tag" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+              echo "Release $tag already exists in target; skipping."
+              continue
+            fi
+
+            title="$(jq -r '.name // .tag_name' <<< "$release")"
+            notes="$(jq -r '.body // ""' <<< "$release")"
+            prerelease="$(jq -r '.prerelease' <<< "$release")"
+            asset_dir="$RUNNER_TEMP/releases/$tag"
+            mkdir -p "$asset_dir"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$asset_dir"
+            mapfile -t assets < <(find "$asset_dir" -maxdepth 1 -type f -print | sort)
+            if (( ${#assets[@]} == 0 )); then
+              echo "Release $tag has no downloadable assets; preserving release metadata only."
+              if [[ "$prerelease" == "true" ]]; then
+                GH_TOKEN="$RELEASES_REPO_TOKEN" gh release create "$tag" --repo "$TARGET_REPO" --verify-tag --title "$title" --notes "$notes" --prerelease
+              else
+                GH_TOKEN="$RELEASES_REPO_TOKEN" gh release create "$tag" --repo "$TARGET_REPO" --verify-tag --title "$title" --notes "$notes"
+              fi
+            elif [[ "$prerelease" == "true" ]]; then
+              GH_TOKEN="$RELEASES_REPO_TOKEN" gh release create "$tag" "${assets[@]}" --repo "$TARGET_REPO" --verify-tag --title "$title" --notes "$notes" --prerelease
+            else
+              GH_TOKEN="$RELEASES_REPO_TOKEN" gh release create "$tag" "${assets[@]}" --repo "$TARGET_REPO" --verify-tag --title "$title" --notes "$notes"
+            fi
+            echo "Migrated $tag with ${#assets[@]} asset(s)."
+          done < <(jq -c '.[]' <<< "$releases")
