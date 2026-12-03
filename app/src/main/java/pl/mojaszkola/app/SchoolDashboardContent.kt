@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +52,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
 import pl.mojaszkola.app.protocol.LibrusGrade
@@ -257,7 +260,7 @@ private fun OverviewContent(
     val needsLogin = restoredStatus?.contains("потрібен повторний вхід", ignoreCase = true) == true
     val updatedAt = dashboardFreshness.values.filterNotNull().maxOrNull()
     val firstName = childName.substringBefore(" ").ifBlank { "учню" }
-    val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("uk")))
+    val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
 
     Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -418,8 +421,8 @@ private fun TimetableContent(
         !it.isBefore(monday) && !it.isAfter(monday.plusDays(6))
     } ?: monday
     var selectedDay by remember(weekStart) { mutableStateOf(defaultSelectedDay) }
-    val dayLabels = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "НД")
     val weekDates = (0L..6L).map(monday::plusDays)
+    val dayLabels = weekDates.map { localizedWeekdayLabel(it.dayOfWeek, Locale.getDefault()) }
     val days = timetable?.days.orEmpty()
     val selectedLessons = days[selectedDay.toString()].orEmpty()
         .sortedWith(compareBy({ it.number ?: Int.MAX_VALUE }, { it.start }))
@@ -820,33 +823,30 @@ private fun EmptyState(text: String) {
     }
 }
 
-private fun lessonCountPhrase(count: Int): String {
-    val lastTwoDigits = count % 100
-    val noun = when {
-        lastTwoDigits in 11..14 -> "уроків"
-        count % 10 == 1 -> "урок"
-        count % 10 in 2..4 -> "уроки"
-        else -> "уроків"
-    }
-    return "$count $noun"
-}
+@Composable
+private fun lessonCountPhrase(count: Int): String = pluralStringResource(R.plurals.lesson_count, count, count)
 
 private fun formatDay(raw: String): String {
     val date = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return raw
-    val day = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("uk"))
+    val day = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
     return "$day, ${date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}"
 }
 
 
+@Composable
 private fun formatFreshness(epochMillis: Long): String {
     val dateTime = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
     val today = LocalDate.now()
     val dateLabel = when (dateTime.toLocalDate()) {
-        today -> "сьогодні"
-        today.minusDays(1) -> "вчора"
-        else -> dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        today -> stringResource(R.string.today_label)
+        today.minusDays(1) -> stringResource(R.string.yesterday_label)
+        else -> dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.getDefault()))
     }
-    return "$dateLabel, ${dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+    return stringResource(
+        R.string.freshness_date_time,
+        dateLabel,
+        dateTime.format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))
+    )
 }
 
 
@@ -894,3 +894,7 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
         }
     }
 }
+
+
+internal fun localizedWeekdayLabel(day: DayOfWeek, locale: Locale): String =
+    day.getDisplayName(TextStyle.SHORT, locale).uppercase(locale).replace(".", "")
