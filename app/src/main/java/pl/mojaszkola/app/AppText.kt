@@ -17,6 +17,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 
 private val textResources = mapOf(
+    "Профіль: локальні дані відсутні." to R.string.profile_cache_missing,
+    "Клас: локальні дані відсутні." to R.string.class_cache_missing,
+    "Дані класу з кешу." to R.string.class_data_cached,
+    "Розклад цього тижня ще не кешовано." to R.string.timetable_not_cached,
+    "Оцінки ще не кешовано." to R.string.grades_not_cached,
+    "Завдання ще не кешовано." to R.string.tasks_not_cached,
+    "Librus потребує повторного входу для синхронізації. Локальні дані доступні." to R.string.librus_reauth_needed_local,
+    "Дані завантажено з локального сховища. Звернення до Librus не виконувалося." to R.string.loaded_from_local_storage,
+    "Сесія відсутня або завершилася. Локальні дані доступні; для синхронізації потрібен повторний вхід." to R.string.session_missing_local_available,
+    "Локальні дані доступні. Стан сесії буде визначено під час наступної синхронізації." to R.string.session_state_pending,
+    "Сесію відновлено локально. Дані завантажуються лише з кешу." to R.string.session_restored_cache_only,
+    "Не вдалося завантажити локальні дані MojaSzkola." to R.string.local_data_load_failed,
+    "Акаунт перемкнено. Кеш доступний; для синхронізації потрібен повторний вхід." to R.string.account_switched_reauth,
+    "Акаунт перемкнено без звернення до Librus. Показано локальний кеш." to R.string.account_switched_offline,
+    "Цей тиждень ще не завантажено. Натисніть «Підтягнути з Librus» для синхронізації." to R.string.week_not_loaded,
+    "Не вдалося повернутися до попереднього облікового запису." to R.string.previous_account_restore_failed,
+    "Введіть логін і пароль." to R.string.enter_login_password,
+    "Librus потребує повторного входу для синхронізації. Локальні дані залишаються доступними." to R.string.librus_reauth_local_kept,
+    "Початкову синхронізацію виконано. Дані збережено локально." to R.string.initial_sync_complete,
+    "Librus не прийняв логін або пароль. Перевірте облікові дані." to R.string.librus_login_rejected,
+    "Не вдалося підтвердити сесію Librus: після входу не отримано повний набір сесійних cookie." to R.string.session_not_established,
+    "Помилка мережі під час входу до Librus. Перевірте інтернет або спробуйте пізніше." to R.string.login_network_error,
+    "Не вдалося виконати вхід. Перевірте діагностичне повідомлення." to R.string.login_failed_diagnostic,
+    "Не вдалося підтвердити сесію Librus після входу." to R.string.reauth_session_failed,
+    "Цей логін не відповідає вибраному акаунту дитини." to R.string.account_login_mismatch,
+    "Не вдалося виконати повторний вхід. Перевірте введені дані." to R.string.reauth_failed_credentials,
+    "Не вдалося виконати повторний вхід. Перевірте з'єднання та спробуйте ще раз." to R.string.reauth_failed_network,
+    "Буде видалено сесію та локальний кеш цього облікового запису. Інші облікові записи не зміняться." to R.string.delete_account_confirmation,
+    "Попередній обліковий запис видалено. Відкрито локальні дані наступного." to R.string.previous_account_deleted,
+    "Сесія цього акаунту Librus завершилася. Увійдіть знову, щоб оновити його дані. Локальний кеш збережено." to R.string.reauth_dialog_message,
+    "Вхід і синхронізація…" to R.string.login_and_sync,
+    "Пропустити" to R.string.skip,
     "Обліковий запис" to R.string.account_label,
     "Авторизація" to R.string.authorization_label,
     "Синхронізація" to R.string.synchronization_label,
@@ -195,6 +227,38 @@ internal fun dynamicTextResource(text: String): Pair<Int, String>? {
     return prefix.second to text.removePrefix(prefix.first)
 }
 
+
+private data class DynamicTextTemplate(
+    val pattern: Regex,
+    val resourceId: Int,
+    val integerGroups: Set<Int> = emptySet()
+)
+
+private val dynamicTemplates = listOf(
+    DynamicTextTemplate(Regex("^Обліковий запис (\\d+)$"), R.string.account_number, setOf(0)),
+    DynamicTextTemplate(Regex("^Синхронізація всіх акаунтів: оновлено (\\d+), потрібен повторний вхід (\\d+), тимчасово недоступні (\\d+), уже синхронізуються (\\d+)\\.$"), R.string.sync_all_accounts_summary, setOf(0, 1, 2, 3)),
+    DynamicTextTemplate(Regex("^Повторний вхід пропущено\\. Акаунтів, які ще потребують входу: (\\d+)\\. Локальні дані збережено\\.$"), R.string.reauth_skipped, setOf(0)),
+    DynamicTextTemplate(Regex("^Вхід виконано\\. Ще (\\d+) акаунтів потребують повторної авторизації\\.$"), R.string.reauth_remaining, setOf(0)),
+    DynamicTextTemplate(Regex("^Вхід для (.+) виконано\\. Переходимо до наступного акаунта\\.$"), R.string.reauth_next_account),
+    DynamicTextTemplate(Regex("^Нова версія: (.+)$"), R.string.new_version),
+    DynamicTextTemplate(Regex("^Розмір APK: (.+) МБ$"), R.string.apk_size),
+    DynamicTextTemplate(Regex("^Встановлено останню версію MojaSzkola: (.+)\\.$"), R.string.installed_latest_version),
+    DynamicTextTemplate(Regex("^Неочікувана помилка під час входу\\. Тип: (.+)\\. Текст помилки не містить даних відповіді сервера\\.$"), R.string.unexpected_login_error),
+    DynamicTextTemplate(Regex("^Повторний вхід: (.+)$"), R.string.reauth_dialog_title),
+    DynamicTextTemplate(Regex("^Поточна версія: (.+)$"), R.string.current_version)
+)
+
+internal fun dynamicTextArguments(text: String): Pair<Int, List<Any>>? {
+    for (template in dynamicTemplates) {
+        val match = template.pattern.matchEntire(text) ?: continue
+        val args = match.groupValues.drop(1).mapIndexed { index, value ->
+            if (index in template.integerGroups) value.toInt() else value
+        }
+        return template.resourceId to args
+    }
+    return null
+}
+
 @Composable
 internal fun Text(
     text: String,
@@ -217,9 +281,11 @@ internal fun Text(
 ) {
     val exactResource = textResourceId(text)
     val dynamicResource = if (exactResource == null) dynamicTextResource(text) else null
+    val templateResource = if (exactResource == null && dynamicResource == null) dynamicTextArguments(text) else null
     val localized = when {
         exactResource != null -> stringResource(exactResource)
         dynamicResource != null -> stringResource(dynamicResource.first) + dynamicResource.second
+        templateResource != null -> stringResource(templateResource.first, *templateResource.second.toTypedArray())
         else -> text
     }
     MaterialText(

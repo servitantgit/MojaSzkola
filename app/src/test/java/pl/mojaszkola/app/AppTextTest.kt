@@ -17,6 +17,7 @@ class AppTextTest {
         assertEquals(R.string.empty_librus_response, textResourceId("Порожня відповідь Librus"))
         assertEquals(R.string.partial_update, textResourceId("Оновлено не всі дані"))
         assertEquals(R.string.authorization_label, textResourceId("Авторизація"))
+        assertEquals(R.string.local_data_load_failed, textResourceId("Не вдалося завантажити локальні дані MojaSzkola."))
     }
 
     @Test
@@ -27,6 +28,14 @@ class AppTextTest {
         assertEquals(R.string.week_substitutions_prefix to "2. Перевір, що змінилося.", dynamicTextResource("Заміни цього тижня: 2. Перевір, що змінилося."))
         assertEquals(R.string.last_update_prefix to "03.12.2026, 08:15", dynamicTextResource("Останнє оновлення: 03.12.2026, 08:15"))
         assertEquals(R.string.unavailable_repository_detail to "; reason=timeout", dynamicTextResource("Репозиторій повернув Unavailable; точний HTTP-статус поточний шар даних не передає.; reason=timeout"))
+    }
+
+    @Test
+    fun formatsDynamicAccountAndUpdateMessages() {
+        assertEquals(R.string.account_number to listOf(3), dynamicTextArguments("Обліковий запис 3"))
+        assertEquals(R.string.reauth_remaining to listOf(2), dynamicTextArguments("Вхід виконано. Ще 2 акаунтів потребують повторної авторизації."))
+        assertEquals(R.string.current_version to listOf("0.1.33"), dynamicTextArguments("Поточна версія: 0.1.33"))
+        assertEquals(R.string.sync_all_accounts_summary to listOf(4, 1, 2, 0), dynamicTextArguments("Синхронізація всіх акаунтів: оновлено 4, потрібен повторний вхід 1, тимчасово недоступні 2, уже синхронізуються 0."))
     }
 
     @Test
