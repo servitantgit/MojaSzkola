@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-04
+
+- Add an independent selectable background/accent color for each child account, with a fixed localized palette and light/dark theme adaptation; store the preference locally and clear it when the account is removed.
+- Bump Android `versionName` to `0.1.36` and `versionCode` to `38`.
+
 - Display homework and exam dates with the localized weekday on a separate line below the date to preserve horizontal space for assignment details.
 
 ## [0.1.35] - 2026-12-03

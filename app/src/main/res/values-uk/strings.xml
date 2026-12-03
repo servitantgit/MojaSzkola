@@ -231,4 +231,15 @@
     <string name="no_school_lessons">Шкільних уроків немає.</string>
     <string name="lesson_details">Деталі уроку</string>
     <string name="lesson_assignments">Завдання до цього уроку</string>
+    <string name="child_theme_color">Колір оформлення дитини</string>
+    <string name="theme_color_blue">Синій</string>
+    <string name="theme_color_turquoise">Бірюзовий</string>
+    <string name="theme_color_green">Зелений</string>
+    <string name="theme_color_amber">Бурштиновий</string>
+    <string name="theme_color_orange">Помаранчевий</string>
+    <string name="theme_color_coral">Кораловий</string>
+    <string name="theme_color_pink">Рожевий</string>
+    <string name="theme_color_purple">Фіолетовий</string>
+    <string name="theme_color_indigo">Індиго</string>
+    <string name="theme_color_slate">Сланцевий</string>
 </resources>

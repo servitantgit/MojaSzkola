@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -67,6 +68,35 @@ import pl.mojaszkola.app.update.AppUpdateDownloadState
 import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
 
+
+private fun blendThemeColor(base: Color, tint: Color, amount: Float): Color = Color(
+    red = base.red + (tint.red - base.red) * amount,
+    green = base.green + (tint.green - base.green) * amount,
+    blue = base.blue + (tint.blue - base.blue) * amount,
+    alpha = base.alpha + (tint.alpha - base.alpha) * amount
+)
+
+private fun childColorScheme(base: ColorScheme, option: ChildThemeColor, darkTheme: Boolean): ColorScheme {
+    val accent = if (darkTheme) option.darkAccent else option.lightAccent
+    val onAccent = if (darkTheme) Color(0xFF17202B) else Color.White
+    return base.copy(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = blendThemeColor(base.primaryContainer, accent, if (darkTheme) 0.34f else 0.22f),
+        onPrimaryContainer = base.onSurface,
+        secondary = accent,
+        onSecondary = onAccent,
+        secondaryContainer = blendThemeColor(base.surfaceVariant, accent, 0.22f),
+        onSecondaryContainer = base.onSurface,
+        background = blendThemeColor(base.background, accent, if (darkTheme) 0.075f else 0.055f),
+        surface = blendThemeColor(base.surface, accent, if (darkTheme) 0.055f else 0.035f),
+        surfaceVariant = blendThemeColor(base.surfaceVariant, accent, if (darkTheme) 0.16f else 0.11f),
+        outline = blendThemeColor(base.outline, accent, 0.2f),
+        surfaceTint = accent
+    )
+}
+
+private fun childThemePreferenceKey(accountId: String): String = "child_theme_$accountId"
 
 private val MojaSzkolaColorScheme = lightColorScheme(
     primary = Color(0xFF586AF5), onPrimary = Color.White,
@@ -217,6 +247,13 @@ private fun MojaSzkolaApp(
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
+    var childThemeColorId by remember(activeAccountId) {
+        mutableStateOf(
+            activeAccountId?.let {
+                appearancePreferences.getString(childThemePreferenceKey(it), ChildThemePalette.DEFAULT_ID)
+            } ?: ChildThemePalette.DEFAULT_ID
+        )
+    }
     var pendingAccountRemoval by remember { mutableStateOf<pl.mojaszkola.app.data.LibrusAccountEntry?>(null) }
     var reauthQueue by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var reauthIndex by remember { mutableIntStateOf(0) }
@@ -320,7 +357,9 @@ private fun MojaSzkolaApp(
         }
     }
 
-    MaterialTheme(colorScheme = if (darkTheme) MojaSzkolaDarkColorScheme else MojaSzkolaColorScheme, shapes = MojaSzkolaShapes) {
+    val baseColorScheme = if (darkTheme) MojaSzkolaDarkColorScheme else MojaSzkolaColorScheme
+    val activeColorScheme = childColorScheme(baseColorScheme, ChildThemePalette.resolve(childThemeColorId), darkTheme)
+    MaterialTheme(colorScheme = activeColorScheme, shapes = MojaSzkolaShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
                 bottomBar = {
@@ -436,6 +475,15 @@ private fun MojaSzkolaApp(
                         onDarkThemeChange = { enabled ->
                             darkTheme = enabled
                             appearancePreferences.edit().putBoolean("dark_theme", enabled).apply()
+                        },
+                        childThemeColorId = childThemeColorId,
+                        onChildThemeColorChange = { colorId ->
+                            childThemeColorId = ChildThemePalette.resolve(colorId).id
+                            activeAccountId?.let { accountId ->
+                                appearancePreferences.edit()
+                                    .putString(childThemePreferenceKey(accountId), childThemeColorId)
+                                    .apply()
+                            }
                         },
                         restoredStatus = restoredStatus,
                         restoredLocally = restoredLocally,
@@ -827,6 +875,7 @@ private fun MojaSzkolaApp(
                             try {
                                 val wasActive = account.accountId == activeAccountId
                                 onRemoveAccount(account.accountId)
+                                appearancePreferences.edit().remove(childThemePreferenceKey(account.accountId)).apply()
                                 val snapshot = onAccountSnapshot()
                                 accounts = snapshot.accounts
                                 activeAccountId = snapshot.activeAccountId

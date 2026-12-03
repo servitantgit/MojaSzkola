@@ -231,4 +231,15 @@
     <string name="no_school_lessons">Brak lekcji szkolnych.</string>
     <string name="lesson_details">Szczegóły lekcji</string>
     <string name="lesson_assignments">Zadania do tej lekcji</string>
+    <string name="child_theme_color">Kolor motywu dziecka</string>
+    <string name="theme_color_blue">Niebieski</string>
+    <string name="theme_color_turquoise">Turkusowy</string>
+    <string name="theme_color_green">Zielony</string>
+    <string name="theme_color_amber">Bursztynowy</string>
+    <string name="theme_color_orange">Pomarańczowy</string>
+    <string name="theme_color_coral">Koralowy</string>
+    <string name="theme_color_pink">Różowy</string>
+    <string name="theme_color_purple">Fioletowy</string>
+    <string name="theme_color_indigo">Indygo</string>
+    <string name="theme_color_slate">Łupkowy</string>
 </resources>

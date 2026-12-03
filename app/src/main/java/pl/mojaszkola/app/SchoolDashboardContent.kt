@@ -101,7 +101,9 @@ internal fun SchoolDashboardContent(
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     darkTheme: Boolean,
-    onDarkThemeChange: (Boolean) -> Unit
+    onDarkThemeChange: (Boolean) -> Unit,
+    childThemeColorId: String,
+    onChildThemeColorChange: (String) -> Unit
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
@@ -111,7 +113,7 @@ internal fun SchoolDashboardContent(
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange
+                dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
         }
     }
@@ -128,7 +130,9 @@ private fun AccountSettingsContent(
     onRefreshAll: () -> Unit,
     syncDiagnostics: List<SyncDiagnostic>,
     darkTheme: Boolean,
-    onDarkThemeChange: (Boolean) -> Unit
+    onDarkThemeChange: (Boolean) -> Unit,
+    childThemeColorId: String,
+    onChildThemeColorChange: (String) -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -200,7 +204,21 @@ private fun AccountSettingsContent(
         }
         }
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.child_theme_color), fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChildThemePalette.options.forEach { option ->
+                        FilterChip(
+                            selected = childThemeColorId == option.id,
+                            onClick = { onChildThemeColorChange(option.id) },
+                            label = { Text(stringResource(option.labelRes)) }
+                        )
+                    }
+                }
+                HorizontalDivider()
                 Text("Мова інтерфейсу", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = selectedLanguage == AppLocale.POLISH, onClick = { AppLocale.setLanguage(context, AppLocale.POLISH) }, label = { Text("Polski") })
