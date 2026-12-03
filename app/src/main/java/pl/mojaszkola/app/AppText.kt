@@ -213,6 +213,7 @@ private val textResources = mapOf(
 
 private val dynamicPrefixes = listOf(
     "Учитель: " to R.string.teacher_label,
+    "Місце: " to R.string.place_label,
     "Кабінет: " to R.string.room_label,
     "Предмет: " to R.string.subject_prefix,
     "Примітка: " to R.string.note_label,
