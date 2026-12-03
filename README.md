@@ -20,7 +20,7 @@ With JDK 17 installed, run:
 ./gradlew assembleDebug testDebugUnitTest
 ```
 
-GitHub Actions runs the release build and unit tests for release commits on `main`, then publishes the signed APK and SHA-256 checksum to GitHub Releases.
+GitHub Actions runs the release build and unit tests for release commits on `main`, then publishes the signed APK and SHA-256 checksum to the public [MojaSkola-releases](https://github.com/servitantgit/MojaSkola-releases) repository. The application source remains private.
 
 ## Privacy and architecture
 
