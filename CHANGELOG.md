@@ -1,11 +1,15 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.1.35] - 2026-12-03
+
 - Show the localized weekday alongside the date for homework and exams.
 - Show homework and test icons beside matching timetable lessons; tapping any lesson opens its details and the associated assignment/test descriptions, matched by exact date and subject.
 - Add account-specific recurring additional activities to the timetable, with weekday, title, teacher, and place; store them encrypted on-device and support adding, editing, and deleting them.
 - Add an About section in Settings with the author attribution and a link to the public project page.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
+- Bump Android `versionName` to `0.1.35` and `versionCode` to `37`.
 
 ## [0.1.34] - 2026-12-03
 
@@ -79,19 +83,19 @@
 - This release adds diagnostics only; the Librus session lifecycle is unchanged and behavior against a live Librus account has not been tested.
 - Bump Android `versionName` to `0.1.23` and `versionCode` to `25`.
 
-## [0.1.22] - 2026-12-02
+## [0.1.22] - 2026-12-03
 
 - Move the “Мій простір” header above the child/account selector in Settings.
 - Compact update controls and move update results, version, and APK size into a dialog; launch Android installer automatically after verified download.
 - Bump Android `versionName` to `0.1.22` and `versionCode` to `24`.
 
-## [0.1.21] - 2026-12-02
+## [0.1.21] - 2026-12-03
 
 - Simplify the timetable view by removing the duplicate page title and lesson counts while keeping week and day dates.
 - Move synchronization diagnostics exclusively to Settings and collapse the details until the user expands the card; top-align the dashboard/settings content.
 - Bump Android `versionName` to `0.1.21` and `versionCode` to `23`.
 
-## [0.1.20] - 2026-12-02
+## [0.1.20] - 2026-12-03
 
 - Renew idle Librus Synergia sessions through the `/refreshToken` flow before foreground sync; verify the returned `oauth_token`, persist rotated auth cookies, discard expired cookies individually during restore, and retry one mid-sync 401 without immediately forcing password login.
 - Add structured synchronization diagnostics with stable three-digit codes, account/module context, user-facing explanations, and safe technical details. Show detected problems in the dashboard without exposing credentials, cookies, URLs, or response bodies.
