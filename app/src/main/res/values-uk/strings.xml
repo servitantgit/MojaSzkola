@@ -229,4 +229,6 @@
     <string name="edit">Змінити</string>
     <string name="save">Зберегти</string>
     <string name="no_school_lessons">Шкільних уроків немає.</string>
+    <string name="lesson_details">Деталі уроку</string>
+    <string name="lesson_assignments">Завдання до цього уроку</string>
 </resources>

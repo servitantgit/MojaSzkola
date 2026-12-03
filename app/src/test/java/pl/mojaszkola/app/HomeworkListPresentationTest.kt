@@ -4,6 +4,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusTimetableLesson
 
 class HomeworkListPresentationTest {
     @Test fun hidesPastItemsFromDefaultListAndKeepsTodayAndFuture() {
@@ -70,4 +71,26 @@ class HomeworkListPresentationTest {
         assertEquals(listOf("invalid"), sections.currentAndFuture.map { it.id })
         assertEquals(emptyList<String>(), sections.past)
     }
+    @Test fun linksHomeworkAndExamsOnlyToSameDateAndSubject() {
+        val lesson = LibrusTimetableLesson(
+            date = "2026-12-08", number = 2, subject = "Mathematics", teacher = "Teacher",
+            room = "12", start = "09:00", end = "09:45", cancelled = false, substitution = false,
+            originalSubject = null, originalTeacher = null, originalRoom = null
+        )
+        val items = listOf(
+            LibrusHomework("hw", "Mathematics", "Solve exercises", "2026-12-08", ""),
+            LibrusHomework("exam", " mathematics ", "Chapter test", "08.12.2026", "", kind = "exam"),
+            LibrusHomework("other-day", "Mathematics", "Tomorrow", "2026-12-09", ""),
+            LibrusHomework("other-subject", "Biology", "Same date", "2026-12-08", "")
+        )
+        assertEquals(listOf("hw", "exam"), homeworkForLesson(items, lesson.date, lesson.subject).map { it.id })
+    }
+
+    @Test fun doesNotGuessLessonAssociationWhenDateOrSubjectIsMissingOrInvalid() {
+        val item = LibrusHomework("hw", "Mathematics", "Solve exercises", "2026-12-08", "")
+        assertEquals(emptyList<String>(), homeworkForLesson(listOf(item), "invalid", "Mathematics").map { it.id })
+        assertEquals(emptyList<String>(), homeworkForLesson(listOf(item), "2026-12-08", "").map { it.id })
+        assertEquals(emptyList<String>(), homeworkForLesson(listOf(item.copy(date = "not-a-date")), "2026-12-08", "Mathematics").map { it.id })
+    }
+
 }

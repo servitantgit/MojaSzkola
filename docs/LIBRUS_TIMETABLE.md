@@ -30,6 +30,10 @@ After a validated login or restored session, the app loads the current Monday-to
 
 The week controls request the previous or next Monday-based week, or return to the current week. Controls are disabled while a request is running, and the previous week's lessons are cleared when switching so they cannot be mistaken for the newly selected week. Requests continue to use the authenticated Librus transport. The timetable screen keeps the week range and day/date selector, without repeating the page title or displaying lesson-count badges.
 
+## Homework and exam indicators
+
+The timetable compares each lesson with the locally loaded homework/exam list using the exact lesson date and subject name (case-insensitive, trimmed). Matching homework is marked with a pencil icon and matching tests with a notebook icon; both can appear on one lesson. Tapping any lesson opens its details and the matching assignment/test descriptions. Records without a valid matching date or subject are not attached, so the UI does not guess associations.
+
 ## Not implemented yet
 
 - Bell schedule enrichment.

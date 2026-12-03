@@ -196,6 +196,8 @@ private val textResources = mapOf(
     "Оновлення MojaSzkola" to R.string.update_app,
     "Перевірка…" to R.string.checking,
     "Перевірити оновлення" to R.string.check_updates,
+    "Деталі уроку" to R.string.lesson_details,
+    "Завдання до цього уроку" to R.string.lesson_assignments,
     "Додаткові заняття" to R.string.additional_lessons,
     "Додати заняття" to R.string.add_additional_lesson,
     "Редагувати заняття" to R.string.edit_additional_lesson,

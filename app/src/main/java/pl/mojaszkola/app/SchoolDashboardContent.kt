@@ -106,7 +106,7 @@ internal fun SchoolDashboardContent(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
-            1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
+            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
@@ -419,13 +419,13 @@ private fun OverviewSectionTitle(title: String, action: String, onClick: () -> U
 
 @Composable
 private fun TimetableContent(
-    timetable: LibrusTimetableWeek?, loading: Boolean, status: String?,
+    timetable: LibrusTimetableWeek?, homework: List<LibrusHomework>, loading: Boolean, status: String?,
     weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit,
     activeAccountId: String?,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit
 ) {
-    var selectedSubstitution by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusTimetableLesson?>(null) }
+    var selectedLesson by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusTimetableLesson?>(null) }
     var additionalLessons by remember(activeAccountId) { mutableStateOf(emptyList<AdditionalLesson>()) }
     var additionalLessonsLoading by remember(activeAccountId) { mutableStateOf(activeAccountId != null) }
     var additionalLessonsMessage by remember(activeAccountId) { mutableStateOf<String?>(null) }
@@ -568,10 +568,11 @@ private fun TimetableContent(
                     }
                     selectedLessons.forEachIndexed { lessonIndex, lesson ->
                         if (lessonIndex > 0) HorizontalDivider()
+                        val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
                         Row(
-                            Modifier.fillMaxWidth().clickable(enabled = lesson.substitution) {
-                                selectedSubstitution = lesson
-                            }.padding(vertical = if (lesson.substitution) 4.dp else 0.dp),
+                            Modifier.fillMaxWidth().clickable {
+                                selectedLesson = lesson
+                            }.padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Column(Modifier.weight(0.27f)) {
@@ -583,7 +584,7 @@ private fun TimetableContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Column(Modifier.weight(0.73f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(lesson.subject, fontWeight = FontWeight.Medium)
                                 val details = listOf(
                                     lesson.room.takeIf { it.isNotBlank() }?.let { "Каб. $it" },
@@ -607,6 +608,20 @@ private fun TimetableContent(
                                 )
                                 lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let {
                                     Text(it, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            if (linkedHomework.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.semantics {
+                                        contentDescription = linkedHomework.map {
+                                            if (it.kind == "exam") "Контрольна робота" else "Домашнє завдання"
+                                        }.distinct().joinToString(", ")
+                                    },
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (linkedHomework.any { it.kind == "homework" }) Text("✏️")
+                                    if (linkedHomework.any { it.kind == "exam" }) Text("📝")
                                 }
                             }
                         }
@@ -716,35 +731,57 @@ private fun TimetableContent(
             }
         )
     }
-    selectedSubstitution?.let { lesson ->
+    selectedLesson?.let { lesson ->
+        val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
         AlertDialog(
-            onDismissRequest = { selectedSubstitution = null },
-            title = { Text("Заміна уроку") },
+            onDismissRequest = { selectedLesson = null },
+            title = { Text("Деталі уроку") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        listOf(lesson.number?.let { "Урок №$it" }, formatDay(lesson.date), time.takeIf { it.isNotBlank() })
+                        listOf(lesson.number?.let { "Урок №$it" }, formatDay(lesson.date),
+                            listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–").takeIf { it.isNotBlank() })
                             .filterNotNull().joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("БУЛО", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Предмет: ${lesson.originalSubject ?: "Не вказано"}")
-                    Text("Учитель: ${lesson.originalTeacher ?: "Не вказано"}")
-                    Text("Кабінет: ${lesson.originalRoom ?: "Не вказано"}")
-                    HorizontalDivider()
-                    Text("СТАЛО", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
                     Text("Предмет: ${lesson.subject}")
                     Text("Учитель: ${lesson.teacher.ifBlank { "Не вказано" }}")
                     Text("Кабінет: ${lesson.room.ifBlank { "Не вказано" }}")
-                    lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let {
+                    if (lesson.cancelled) Text("Скасовано", color = MaterialTheme.colorScheme.error)
+                    if (lesson.substitution) {
                         HorizontalDivider()
-                        Text("Примітка: $it", style = MaterialTheme.typography.bodySmall)
+                        Text("БУЛО", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Предмет: ${lesson.originalSubject ?: "Не вказано"}")
+                        Text("Учитель: ${lesson.originalTeacher ?: "Не вказано"}")
+                        Text("Кабінет: ${lesson.originalRoom ?: "Не вказано"}")
+                        Text("СТАЛО", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { Text("Примітка: $it") }
+                    }
+                    if (linkedHomework.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text("Завдання до цього уроку", fontWeight = FontWeight.SemiBold)
+                        linkedHomework.forEachIndexed { index, item ->
+                            if (index > 0) HorizontalDivider()
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(if (item.kind == "exam") "📝" else "✏️")
+                                Text(if (item.kind == "exam") "Контрольна робота" else "Домашнє завдання",
+                                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                            if (item.kind == "exam" && (item.category.isNotBlank() || item.time.isNotBlank())) {
+                                Text(listOf(item.category, item.time).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            item.teacher.takeIf { it.isNotBlank() }?.let {
+                                Text("Учитель: $it", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedSubstitution = null }) { Text("Закрити") } }
+            confirmButton = { TextButton(onClick = { selectedLesson = null }) { Text("Закрити") } }
         )
     }
 }

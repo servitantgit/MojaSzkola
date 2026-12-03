@@ -20,6 +20,8 @@ class AppTextTest {
         assertEquals(R.string.local_data_load_failed, textResourceId("Не вдалося завантажити локальні дані MojaSzkola."))
         assertEquals(R.string.details_label, textResourceId("Деталі ▼"))
         assertEquals(R.string.reauth_completed, textResourceId("Повторний вхід виконано. Дані акаунта синхронізовано, локальний кеш оновлено."))
+        assertEquals(R.string.lesson_details, textResourceId("Деталі уроку"))
+        assertEquals(R.string.lesson_assignments, textResourceId("Завдання до цього уроку"))
         assertEquals(R.string.additional_lessons, textResourceId("Додаткові заняття"))
         assertEquals(R.string.add_additional_lesson, textResourceId("Додати заняття"))
         assertEquals(R.string.edit_additional_lesson, textResourceId("Редагувати заняття"))

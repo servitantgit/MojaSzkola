@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusTimetableLesson
 
 internal data class HomeworkSections(
     val currentAndFuture: List<LibrusHomework>,
@@ -42,11 +43,27 @@ internal fun splitHomeworkItems(
 }
 
 /** Librus responses normally use ISO dates; tolerate the Polish display form too. */
-private fun parseHomeworkDate(raw: String): LocalDate? {
+internal fun parseHomeworkDate(raw: String): LocalDate? {
     val value = raw.trim()
     if (value.isBlank()) return null
     runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.let { return it }
     return runCatching {
         LocalDate.parse(value, DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT))
     }.getOrNull()
+}
+
+
+/** Links an assignment to a timetable lesson only when both its calendar date and subject match. */
+internal fun homeworkForLesson(
+    items: List<LibrusHomework>,
+    lessonDate: String,
+    lessonSubject: String
+): List<LibrusHomework> {
+    val date = parseHomeworkDate(lessonDate) ?: return emptyList()
+    val subject = lessonSubject.trim()
+    if (subject.isBlank()) return emptyList()
+    return items.filter { item ->
+        parseHomeworkDate(item.date) == date &&
+            item.subject.trim().equals(subject, ignoreCase = true)
+    }
 }

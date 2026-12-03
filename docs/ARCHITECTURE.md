@@ -56,6 +56,10 @@ The initial Room cache stores a module identifier, a non-sensitive logical cache
 
 Users can create recurring additional activities for each child account with a weekday, title, teacher, and place. Activities are stored in the account-scoped encrypted local module cache, never sent to Librus, and cleared when that child account is permanently removed. The timetable shows activities for the selected weekday in a separate section after Librus lessons. They have no configured time slot, so the app does not infer a time or treat them as timetable conflicts. The user can add, edit, and delete entries.
 
+## Timetable homework and exam indicators
+
+Each timetable lesson is matched to locally cached homework and exam entries by exact calendar date and subject name (case-insensitive after trimming). A pencil icon marks homework and a notebook icon marks a test; both indicators may appear together. Tapping any lesson opens its details and all matching assignment/test descriptions. Missing or invalid dates and blank subjects are not guessed. The feature uses the existing on-device homework cache and introduces no additional network requests.
+
 ## Application updates
 
 The Settings screen checks the GitHub Releases API at `https://api.github.com/repos/servitantgit/MojaSkola-releases/releases/latest` for the newest published release with a matching `mojaszkola-<version>.apk` asset. Release metadata and APK assets live in the public `servitantgit/MojaSkola-releases` repository; application source remains in the private `servitantgit/MojaSzkola` repository. The release workflow writes to the public repository using the `RELEASES_REPO_TOKEN` Actions secret, scoped to that repository. Semantic version comparison includes prerelease identifiers, so a newer release candidate can be offered without treating an older stable/prerelease as newer by string sorting. Draft releases, non-matching APK names, mismatched asset/tag versions, and non-GitHub HTTPS asset URLs are ignored.
