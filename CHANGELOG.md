@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Add an About section in Settings with the author attribution and a link to the public project page.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.33] - 2026-12-03

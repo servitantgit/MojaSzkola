@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,9 @@ import kotlinx.coroutines.delay
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
+
+internal const val APP_AUTHOR = "Servitant"
+internal const val APP_PROJECT_URL = "https://github.com/servitantgit/MojaSkola-releases"
 
 /** Removes insignificant decimal zeroes from numeric grade labels without changing their value. */
 internal fun formatGradeValue(value: String): String {
@@ -113,6 +117,7 @@ private fun AccountSettingsContent(
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         Card(Modifier.fillMaxWidth()) {
@@ -178,6 +183,15 @@ private fun AccountSettingsContent(
                 }
             }
         }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Про застосунок", fontWeight = FontWeight.SemiBold)
+                Text("Автор: $APP_AUTHOR", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
+                    Text("Сторінка проєкту")
+                }
+            }
         }
     }
 }

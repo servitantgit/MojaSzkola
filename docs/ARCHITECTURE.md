@@ -228,3 +228,8 @@ Cached fallback is explicitly marked on typed module success results via `fromCa
 ## Grade color classification
 
 Only point grades carry a percentage for color classification. The percentage is calculated from Librus `PointGrades.GradeValue` divided by the matching `PointGrades/Categories.ValueTo`; a plain numeric-looking display value is not assumed to be a percentage. Ordinary 1–6, symbolic, descriptive, free-text, and behaviour grades use a fixed neutral gray unless Librus provides a verified point percentage. The color bands are 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green. Numeric grade labels are presentation-formatted to remove insignificant trailing decimal zeroes (for example, `87.00` displays as `87`) without modifying stored values or percentage calculations.
+
+
+## Project attribution
+
+The Settings screen includes an About section identifying the application author as **Servitant** and linking to the public project and releases repository: https://github.com/servitantgit/MojaSkola-releases. The public releases repository contains a `NOTICE` file with the same attribution. The source repository remains private.
