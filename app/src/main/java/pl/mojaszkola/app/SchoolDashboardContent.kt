@@ -527,8 +527,8 @@ private fun TimetableContent(
 
         if (!loading && days.isEmpty() && status.isNullOrBlank()) {
             EmptyState("На цей тиждень занять не знайдено.")
-        } else {
-            Row(
+        }
+        Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -653,7 +653,6 @@ private fun TimetableContent(
                     }
                 }
             }
-        }
     }
     if (showAdditionalLessonDialog) {
         AlertDialog(
