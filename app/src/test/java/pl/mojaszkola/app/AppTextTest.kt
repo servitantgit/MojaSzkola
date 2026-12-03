@@ -28,6 +28,7 @@ class AppTextTest {
         assertEquals(R.string.teacher, textResourceId("Учитель"))
         assertEquals(R.string.place, textResourceId("Місце проведення"))
         assertEquals(R.string.save, textResourceId("Зберегти"))
+        assertEquals(R.string.no_school_lessons, textResourceId("Шкільних уроків немає."))
     }
 
     @Test

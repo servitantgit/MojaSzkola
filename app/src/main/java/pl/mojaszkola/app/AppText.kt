@@ -207,7 +207,8 @@ private val textResources = mapOf(
     "Не вдалося завантажити додаткові заняття." to R.string.additional_lessons_load_failed,
     "Не вдалося зберегти додаткове заняття." to R.string.additional_lesson_save_failed,
     "Змінити" to R.string.edit,
-    "Зберегти" to R.string.save
+    "Зберегти" to R.string.save,
+    "Шкільних уроків немає." to R.string.no_school_lessons
 )
 
 private val dynamicPrefixes = listOf(

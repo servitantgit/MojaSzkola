@@ -58,6 +58,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import java.util.UUID
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
@@ -447,6 +448,8 @@ private fun TimetableContent(
         if (accountId != null) {
             try {
                 additionalLessons = onLoadAdditionalLessons(accountId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 additionalLessonsMessage = "Не вдалося завантажити додаткові заняття."
             } finally {
@@ -465,6 +468,8 @@ private fun TimetableContent(
                 additionalLessons = updated
                 showAdditionalLessonDialog = false
                 additionalLessonFormError = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 additionalLessonsMessage = "Не вдалося зберегти додаткове заняття."
             } finally {
@@ -525,9 +530,6 @@ private fun TimetableContent(
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
 
-        if (!loading && days.isEmpty() && status.isNullOrBlank()) {
-            EmptyState("На цей тиждень занять не знайдено.")
-        }
         Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -559,7 +561,7 @@ private fun TimetableContent(
                     HorizontalDivider()
                     if (selectedLessons.isEmpty()) {
                         Text(
-                            "Немає уроків або запланованих занять",
+                            "Шкільних уроків немає.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

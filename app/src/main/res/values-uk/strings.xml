@@ -228,4 +228,5 @@
     <string name="additional_lesson_save_failed">Не вдалося зберегти додаткове заняття.</string>
     <string name="edit">Змінити</string>
     <string name="save">Зберегти</string>
+    <string name="no_school_lessons">Шкільних уроків немає.</string>
 </resources>

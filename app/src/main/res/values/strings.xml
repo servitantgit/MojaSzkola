@@ -228,4 +228,5 @@
     <string name="additional_lesson_save_failed">Nie udało się zapisać zajęć dodatkowych.</string>
     <string name="edit">Edytuj</string>
     <string name="save">Zapisz</string>
+    <string name="no_school_lessons">Brak lekcji szkolnych.</string>
 </resources>
