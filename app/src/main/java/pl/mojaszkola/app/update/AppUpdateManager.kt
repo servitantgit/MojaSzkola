@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 
 internal const val APP_RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSkola-releases/releases/latest"
 
- data class AppUpdateRelease(
+data class AppUpdateRelease(
     val version: String,
     val name: String,
     val releaseUrl: String,
