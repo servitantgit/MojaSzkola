@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 
 private val textResources = mapOf(
-    "Предмет: " to R.string.subject_prefix,
     "Деталі ▼" to R.string.details_label,
     "Повторний вхід виконано. Дані акаунта синхронізовано, локальний кеш оновлено." to R.string.reauth_completed,
     "Увійти й синхронізувати" to R.string.login_and_sync_button,
@@ -53,7 +52,6 @@ private val textResources = mapOf(
     "Сесія цього акаунту Librus завершилася. Увійдіть знову, щоб оновити його дані. Локальний кеш збережено." to R.string.reauth_dialog_message,
     "Вхід і синхронізація…" to R.string.login_and_sync,
     " Вхід і синхронізація…" to R.string.login_and_sync,
-    "Увійти й синхронізувати" to R.string.login_and_sync_button,
     "Пропустити" to R.string.skip,
     "Обліковий запис" to R.string.account_label,
     "Авторизація" to R.string.authorization_label,
@@ -179,7 +177,6 @@ private val textResources = mapOf(
     "Предмет" to R.string.subject,
     "Учитель: " to R.string.teacher_label,
     "Кабінет: " to R.string.room_label,
-    "Предмет: " to R.string.subject_prefix,
     "Не вказано" to R.string.not_specified,
     "Примітка: " to R.string.note_label,
     "Додані цього тижня" to R.string.added_this_week,

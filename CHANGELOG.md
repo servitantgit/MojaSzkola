@@ -1,7 +1,7 @@
 # Changelog
 
 ## [Unreleased]
-- Add Polish as the default interface language, retain Ukrainian as a selectable language in Settings, persist the language choice, and move translated interface labels into Android string resources, localize dashboard dates and weekday names, and add language-aware lesson-count plurals, and localize synchronization diagnostics and translate login, account, session, and app-update messages, and localize homework, exam, and diagnostic count plurals.
+- Add Polish as the default interface language, retain Ukrainian as a selectable language in Settings, persist the language choice, and move translated interface labels into Android string resources, localize dashboard dates and weekday names, and add language-aware lesson-count plurals, and localize synchronization diagnostics and translate login, account, session, and app-update messages, and localize homework, exam, and diagnostic count plurals, and add tests for the Polish default and supported language selection.
 - Add an About section in Settings with the author attribution and a link to the public project page.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
