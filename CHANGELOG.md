@@ -26,6 +26,8 @@
 - Calculate point-grade color percentages from Librus `GradeValue` and category `ValueTo` metadata; do not infer percentages from ordinary or descriptive grade labels.
 
 ## [Unreleased]
+- Read app updates from the public `servitantgit/MojaSkola-releases` repository instead of the private source repository.
+- Publish signed APK releases separately from the private source code repository.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.26] - 2026-12-03
