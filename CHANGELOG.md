@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Add account-specific recurring additional activities to the timetable, with weekday, title, teacher, and place; store them encrypted on-device and support adding, editing, and deleting them.
 - Add an About section in Settings with the author attribution and a link to the public project page.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 

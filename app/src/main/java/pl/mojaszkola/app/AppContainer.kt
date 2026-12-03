@@ -449,7 +449,7 @@ class AppContainer(
             logoutLibrusAccount(accountId)
             librusCredentialStore.clear(id)
             val scoped = accountScopedModuleCache(id)
-            listOf("timetable", "homework", "grades", "profile", "class").forEach(scoped::clearModule)
+            listOf("timetable", "homework", "grades", "profile", "class", "additional_lessons").forEach(scoped::clearModule)
             accountRuntimes.remove(id)
             accountCoordinators.remove(id)
             librusAccountRegistry.remove(accountId)
@@ -815,6 +815,21 @@ class AppContainer(
         }
         return if (transientFailure) AccountSyncOutcome.Unavailable else AccountSyncOutcome.Updated
     }
+    /** User-created recurring activities are encrypted and isolated per child account. */
+    fun loadAdditionalLessons(accountId: String): List<AdditionalLesson> {
+        val cache = accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+        val payload = cache.read("additional_lessons", "all") ?: return emptyList()
+        return runCatching { Json.decodeFromString<List<AdditionalLesson>>(payload) }
+            .getOrElse { cache.delete("additional_lessons", "all"); emptyList() }
+    }
+
+    fun saveAdditionalLessons(accountId: String, lessons: List<AdditionalLesson>) {
+        require(lessons.map { it.id }.distinct().size == lessons.size) { "Duplicate additional lesson ID" }
+        require(lessons.all { validateAdditionalLesson(it) == null }) { "Invalid additional lesson" }
+        accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+            .save("additional_lessons", "all", Json.encodeToString(lessons))
+    }
+
     val librusAuthenticationCoordinator: LibrusAuthenticationCoordinator by lazy {
         LibrusAuthenticationCoordinator(
             loadCatalog = protocolCatalogRepository::refresh,

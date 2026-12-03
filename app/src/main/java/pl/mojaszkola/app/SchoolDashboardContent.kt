@@ -24,6 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.TextButton
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,9 +57,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.UUID
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
+
+import pl.mojaszkola.app.AdditionalLesson
 
 internal const val APP_AUTHOR = "Servitant"
 internal const val APP_PROJECT_URL = "https://github.com/servitantgit/MojaSkola-releases"
@@ -90,13 +96,16 @@ internal fun SchoolDashboardContent(
     onTabSelected: (Int) -> Unit,
     childName: String,
     selectedHomeworkKind: String,
+    activeAccountId: String?,
+    onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
+    onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
-            1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
+            1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
@@ -410,9 +419,59 @@ private fun OverviewSectionTitle(title: String, action: String, onClick: () -> U
 @Composable
 private fun TimetableContent(
     timetable: LibrusTimetableWeek?, loading: Boolean, status: String?,
-    weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit
+    weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit,
+    activeAccountId: String?,
+    onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
+    onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit
 ) {
     var selectedSubstitution by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusTimetableLesson?>(null) }
+    var additionalLessons by remember(activeAccountId) { mutableStateOf(emptyList<AdditionalLesson>()) }
+    var additionalLessonsLoading by remember(activeAccountId) { mutableStateOf(activeAccountId != null) }
+    var additionalLessonsMessage by remember(activeAccountId) { mutableStateOf<String?>(null) }
+    var additionalLessonsSaving by remember { mutableStateOf(false) }
+    var showAdditionalLessonDialog by remember { mutableStateOf(false) }
+    var editingAdditionalLessonId by remember { mutableStateOf<String?>(null) }
+    var additionalLessonTitle by remember { mutableStateOf("") }
+    var additionalLessonTeacher by remember { mutableStateOf("") }
+    var additionalLessonPlace by remember { mutableStateOf("") }
+    var additionalLessonWeekday by remember { mutableStateOf(DayOfWeek.MONDAY.value) }
+    var additionalLessonFormError by remember { mutableStateOf<String?>(null) }
+    var weekdayMenuExpanded by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(activeAccountId) {
+        additionalLessons = emptyList()
+        additionalLessonsMessage = null
+        additionalLessonsLoading = activeAccountId != null
+        val accountId = activeAccountId
+        if (accountId != null) {
+            try {
+                additionalLessons = onLoadAdditionalLessons(accountId)
+            } catch (_: Exception) {
+                additionalLessonsMessage = "Не вдалося завантажити додаткові заняття."
+            } finally {
+                additionalLessonsLoading = false
+            }
+        }
+    }
+
+    fun persistAdditionalLessons(updated: List<AdditionalLesson>) {
+        val accountId = activeAccountId ?: return
+        coroutineScope.launch {
+            additionalLessonsSaving = true
+            additionalLessonsMessage = null
+            try {
+                onSaveAdditionalLessons(accountId, updated)
+                additionalLessons = updated
+                showAdditionalLessonDialog = false
+                additionalLessonFormError = null
+            } catch (_: Exception) {
+                additionalLessonsMessage = "Не вдалося зберегти додаткове заняття."
+            } finally {
+                additionalLessonsSaving = false
+            }
+        }
+    }
     val monday = remember(weekStart) {
         runCatching { LocalDate.parse(weekStart) }.getOrElse { LocalDate.now().with(DayOfWeek.MONDAY) }
     }
@@ -421,6 +480,16 @@ private fun TimetableContent(
         !it.isBefore(monday) && !it.isAfter(monday.plusDays(6))
     } ?: monday
     var selectedDay by remember(weekStart) { mutableStateOf(defaultSelectedDay) }
+
+    fun openAdditionalLessonEditor(lesson: AdditionalLesson?) {
+        editingAdditionalLessonId = lesson?.id
+        additionalLessonTitle = lesson?.title.orEmpty()
+        additionalLessonTeacher = lesson?.teacher.orEmpty()
+        additionalLessonPlace = lesson?.place.orEmpty()
+        additionalLessonWeekday = lesson?.weekday ?: selectedDay.dayOfWeek.value
+        additionalLessonFormError = null
+        showAdditionalLessonDialog = true
+    }
     val weekDates = (0L..6L).map(monday::plusDays)
     val dayLabels = weekDates.map { localizedWeekdayLabel(it.dayOfWeek, Locale.getDefault()) }
     val days = timetable?.days.orEmpty()
@@ -540,9 +609,111 @@ private fun TimetableContent(
                             }
                         }
                     }
+
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Додаткові заняття", fontWeight = FontWeight.SemiBold)
+                        TextButton(enabled = activeAccountId != null && !additionalLessonsLoading && !additionalLessonsSaving,
+                            onClick = { openAdditionalLessonEditor(null) }) { Text("Додати заняття") }
+                    }
+                    additionalLessonsMessage?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (additionalLessonsLoading) {
+                        Text("Завантаження…", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        val dayAdditionalLessons = additionalLessonsForWeekday(additionalLessons, selectedDay.dayOfWeek.value)
+                        if (dayAdditionalLessons.isEmpty()) {
+                            Text("На цей день додаткових занять немає.", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        dayAdditionalLessons.forEach { lesson ->
+                            HorizontalDivider()
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(lesson.title, fontWeight = FontWeight.Medium)
+                                    Text("Учитель: ${lesson.teacher}", style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Місце: ${lesson.place}", style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Column {
+                                    TextButton(enabled = !additionalLessonsSaving,
+                                        onClick = { openAdditionalLessonEditor(lesson) }) { Text("Змінити") }
+                                    TextButton(enabled = !additionalLessonsSaving,
+                                        onClick = { persistAdditionalLessons(additionalLessons.filterNot { it.id == lesson.id }) }) {
+                                        Text("Видалити")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+    if (showAdditionalLessonDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!additionalLessonsSaving) showAdditionalLessonDialog = false },
+            title = { Text(if (editingAdditionalLessonId == null) "Додати заняття" else "Редагувати заняття") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("День тижня", style = MaterialTheme.typography.labelMedium)
+                    Box {
+                        TextButton(onClick = { weekdayMenuExpanded = true }) {
+                            Text(DayOfWeek.of(additionalLessonWeekday).getDisplayName(TextStyle.FULL, Locale.getDefault()))
+                        }
+                        DropdownMenu(expanded = weekdayMenuExpanded, onDismissRequest = { weekdayMenuExpanded = false }) {
+                            DayOfWeek.values().forEach { day ->
+                                DropdownMenuItem(
+                                    text = { Text(day.getDisplayName(TextStyle.FULL, Locale.getDefault())) },
+                                    onClick = { additionalLessonWeekday = day.value; weekdayMenuExpanded = false }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = additionalLessonTitle,
+                        onValueChange = { additionalLessonTitle = it; additionalLessonFormError = null },
+                        label = { Text("Назва заняття") }, singleLine = true, enabled = !additionalLessonsSaving)
+                    OutlinedTextField(value = additionalLessonTeacher,
+                        onValueChange = { additionalLessonTeacher = it; additionalLessonFormError = null },
+                        label = { Text("Учитель") }, singleLine = true, enabled = !additionalLessonsSaving)
+                    OutlinedTextField(value = additionalLessonPlace,
+                        onValueChange = { additionalLessonPlace = it; additionalLessonFormError = null },
+                        label = { Text("Місце проведення") }, singleLine = true, enabled = !additionalLessonsSaving)
+                    additionalLessonFormError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = !additionalLessonsSaving && additionalLessonTitle.isNotBlank() &&
+                    additionalLessonTeacher.isNotBlank() && additionalLessonPlace.isNotBlank(),
+                    onClick = {
+                        val lesson = AdditionalLesson(
+                            id = editingAdditionalLessonId ?: UUID.randomUUID().toString(),
+                            weekday = additionalLessonWeekday,
+                            title = additionalLessonTitle.trim(),
+                            teacher = additionalLessonTeacher.trim(),
+                            place = additionalLessonPlace.trim()
+                        )
+                        val validationError = validateAdditionalLesson(lesson)
+                        if (validationError != null) additionalLessonFormError = validationError
+                        else {
+                            val updated = if (editingAdditionalLessonId == null) additionalLessons + lesson
+                                else additionalLessons.map { if (it.id == lesson.id) lesson else it }
+                            persistAdditionalLessons(updated)
+                        }
+                    }) { Text("Зберегти") }
+            },
+            dismissButton = {
+                TextButton(enabled = !additionalLessonsSaving,
+                    onClick = { showAdditionalLessonDialog = false }) { Text("Скасувати") }
+            }
+        )
     }
     selectedSubstitution?.let { lesson ->
         AlertDialog(
@@ -897,3 +1068,7 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
 
 internal fun localizedWeekdayLabel(day: DayOfWeek, locale: Locale): String =
     day.getDisplayName(TextStyle.SHORT, locale).uppercase(locale).replace(".", "")
+
+
+internal fun additionalLessonsForWeekday(lessons: List<AdditionalLesson>, weekday: Int): List<AdditionalLesson> =
+    lessons.filter { it.weekday == weekday }.sortedBy { it.title.lowercase(Locale.ROOT) }

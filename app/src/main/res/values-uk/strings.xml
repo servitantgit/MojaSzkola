@@ -214,4 +214,18 @@
         <item quantity="many">%d проблем · натисніть, щоб переглянути</item>
         <item quantity="other">%d проблем · натисніть, щоб переглянути</item>
     </plurals>
+
+    <string name="additional_lessons">Додаткові заняття</string>
+    <string name="add_additional_lesson">Додати заняття</string>
+    <string name="edit_additional_lesson">Редагувати заняття</string>
+    <string name="weekday">День тижня</string>
+    <string name="additional_lesson_title">Назва заняття</string>
+    <string name="teacher">Учитель</string>
+    <string name="place">Місце проведення</string>
+    <string name="place_label">Місце: </string>
+    <string name="no_additional_lessons">На цей день додаткових занять немає.</string>
+    <string name="additional_lessons_load_failed">Не вдалося завантажити додаткові заняття.</string>
+    <string name="additional_lesson_save_failed">Не вдалося зберегти додаткове заняття.</string>
+    <string name="edit">Змінити</string>
+    <string name="save">Зберегти</string>
 </resources>

@@ -214,4 +214,18 @@
         <item quantity="many">%d problemów · dotknij, aby wyświetlić</item>
         <item quantity="other">%d problemów · dotknij, aby wyświetlić</item>
     </plurals>
+
+    <string name="additional_lessons">Zajęcia dodatkowe</string>
+    <string name="add_additional_lesson">Dodaj zajęcia</string>
+    <string name="edit_additional_lesson">Edytuj zajęcia</string>
+    <string name="weekday">Dzień tygodnia</string>
+    <string name="additional_lesson_title">Nazwa zajęć</string>
+    <string name="teacher">Nauczyciel</string>
+    <string name="place">Miejsce</string>
+    <string name="place_label">Miejsce: </string>
+    <string name="no_additional_lessons">Brak zajęć dodatkowych w tym dniu.</string>
+    <string name="additional_lessons_load_failed">Nie udało się wczytać zajęć dodatkowych.</string>
+    <string name="additional_lesson_save_failed">Nie udało się zapisać zajęć dodatkowych.</string>
+    <string name="edit">Edytuj</string>
+    <string name="save">Zapisz</string>
 </resources>

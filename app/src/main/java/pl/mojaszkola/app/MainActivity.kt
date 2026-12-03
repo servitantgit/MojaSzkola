@@ -141,6 +141,12 @@ class MainActivity : ComponentActivity() {
                 onLoadCachedDashboard = { accountId, weekStart ->
                     withContext(Dispatchers.IO) { container.loadCachedLibrusDashboard(accountId, weekStart) }
                 },
+                onLoadAdditionalLessons = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
+                },
+                onSaveAdditionalLessons = { accountId, lessons ->
+                    withContext(Dispatchers.IO) { container.saveAdditionalLessons(accountId, lessons) }
+                },
                 onRefreshAllAccounts = { weekStart ->
                     withContext(Dispatchers.IO) { container.refreshAllRegisteredAccounts(weekStart) }
                 },
@@ -181,6 +187,8 @@ private fun MojaSzkolaApp(
     onRemoveAccount: suspend (String) -> Unit,
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
     onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
+    onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
+    onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
@@ -485,6 +493,9 @@ private fun MojaSzkolaApp(
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
+                        activeAccountId = activeAccountId,
+                        onLoadAdditionalLessons = onLoadAdditionalLessons,
+                        onSaveAdditionalLessons = onSaveAdditionalLessons,
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null

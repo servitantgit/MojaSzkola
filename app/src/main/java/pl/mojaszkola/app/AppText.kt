@@ -176,6 +176,7 @@ private val textResources = mapOf(
     "СТАЛО" to R.string.now,
     "Предмет" to R.string.subject,
     "Учитель: " to R.string.teacher_label,
+    "Місце: " to R.string.place_label,
     "Кабінет: " to R.string.room_label,
     "Не вказано" to R.string.not_specified,
     "Примітка: " to R.string.note_label,
@@ -194,7 +195,19 @@ private val textResources = mapOf(
     "Проблеми синхронізації" to R.string.sync_problems,
     "Оновлення MojaSzkola" to R.string.update_app,
     "Перевірка…" to R.string.checking,
-    "Перевірити оновлення" to R.string.check_updates
+    "Перевірити оновлення" to R.string.check_updates,
+    "Додаткові заняття" to R.string.additional_lessons,
+    "Додати заняття" to R.string.add_additional_lesson,
+    "Редагувати заняття" to R.string.edit_additional_lesson,
+    "День тижня" to R.string.weekday,
+    "Назва заняття" to R.string.additional_lesson_title,
+    "Учитель" to R.string.teacher,
+    "Місце проведення" to R.string.place,
+    "На цей день додаткових занять немає." to R.string.no_additional_lessons,
+    "Не вдалося завантажити додаткові заняття." to R.string.additional_lessons_load_failed,
+    "Не вдалося зберегти додаткове заняття." to R.string.additional_lesson_save_failed,
+    "Змінити" to R.string.edit,
+    "Зберегти" to R.string.save
 )
 
 private val dynamicPrefixes = listOf(
