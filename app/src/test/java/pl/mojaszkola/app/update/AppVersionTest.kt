@@ -6,6 +6,14 @@ import org.junit.Test
 
 class AppVersionTest {
     @Test
+    fun checksUpdatesFromThePublicReleaseRepository() {
+        assertEquals(
+            "https://api.github.com/repos/servitantgit/MojaSkola-releases/releases/latest",
+            APP_RELEASES_API
+        )
+    }
+
+    @Test
     fun comparesNumericPartsNumerically() {
         assertEquals(1, compareAppVersions("0.1.10", "0.1.9"))
         assertEquals(-1, compareAppVersions("1.2.0", "1.10.0"))
