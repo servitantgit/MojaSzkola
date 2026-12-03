@@ -42,6 +42,18 @@ class AppTextTest {
     }
 
     @Test
+    fun translatesAllParameterizedAccountAndUpdateMessages() {
+        assertEquals(R.string.reauth_skipped to listOf(2), dynamicTextArguments("Повторний вхід пропущено. Акаунтів, які ще потребують входу: 2. Локальні дані збережено."))
+        assertEquals(R.string.reauth_next_account to listOf("Anna"), dynamicTextArguments("Вхід для Anna виконано. Переходимо до наступного акаунта."))
+        assertEquals(R.string.new_version to listOf("0.1.34"), dynamicTextArguments("Нова версія: 0.1.34"))
+        assertEquals(R.string.apk_size to listOf("14.2"), dynamicTextArguments("Розмір APK: 14.2 МБ"))
+        assertEquals(R.string.installed_latest_version to listOf("0.1.33"), dynamicTextArguments("Встановлено останню версію MojaSzkola: 0.1.33."))
+        assertEquals(R.string.unexpected_login_error to listOf("IOException"), dynamicTextArguments("Неочікувана помилка під час входу. Тип: IOException. Текст помилки не містить даних відповіді сервера."))
+        assertEquals(R.string.reauth_dialog_title to listOf("Anna"), dynamicTextArguments("Повторний вхід: Anna"))
+        assertNull(dynamicTextArguments("Unmapped dynamic message"))
+    }
+
+    @Test
     fun weekdayAbbreviationsFollowSelectedLocale() {
         assertEquals("PON", localizedWeekdayLabel(DayOfWeek.MONDAY, Locale.forLanguageTag("pl")))
         assertEquals("ПН", localizedWeekdayLabel(DayOfWeek.MONDAY, Locale.forLanguageTag("uk")))
