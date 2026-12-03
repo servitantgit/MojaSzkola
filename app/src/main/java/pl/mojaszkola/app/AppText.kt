@@ -39,7 +39,7 @@ private val textResources = mapOf(
     "Подробиці ▼" to R.string.details_expand,
     "Згорнути ▲" to R.string.collapse,
     "Профіль" to R.string.profile,
-    "Клас" to R.string.class,
+    "Клас" to R.string.school_class,
     "Розклад" to R.string.timetable,
     "Оцінки" to R.string.grades,
     "Завдання" to R.string.tasks,
