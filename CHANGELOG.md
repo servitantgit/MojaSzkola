@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+- Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
+
+## [0.1.33] - 2026-12-03
+
+- Point the in-app updater to the public `servitantgit/MojaSkola-releases` repository so installed versions can discover future APK releases.
+- Keep application source in the private `servitantgit/MojaSzkola` repository and publish signed APKs plus SHA-256 checksums in the public releases repository.
+- Bump Android `versionName` to `0.1.33` and `versionCode` to `35`.
+
 ## [0.1.32] - 2026-12-03
 
 - Trim insignificant trailing zeroes from numeric grade labels without changing stored values or percentage coloring.
@@ -24,11 +33,6 @@
 ## [0.1.30] - 2026-12-03
 
 - Calculate point-grade color percentages from Librus `GradeValue` and category `ValueTo` metadata; do not infer percentages from ordinary or descriptive grade labels.
-
-## [Unreleased]
-- Read app updates from the public `servitantgit/MojaSkola-releases` repository instead of the private source repository.
-- Publish signed APK releases separately from the private source code repository.
-- Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.26] - 2026-12-03
 
