@@ -174,7 +174,7 @@
     <string name="reauth_session_failed">Не вдалося підтвердити сесію Librus після входу.</string>
     <string name="account_login_mismatch">Цей логін не відповідає вибраному акаунту дитини.</string>
     <string name="reauth_failed_credentials">Не вдалося виконати повторний вхід. Перевірте введені дані.</string>
-    <string name="reauth_failed_network">Не вдалося виконати повторний вхід. Перевірте з'єднання та спробуйте ще раз.</string>
+    <string name="reauth_failed_network">Не вдалося виконати повторний вхід. Перевірте з’єднання та спробуйте ще раз.</string>
     <string name="delete_account_confirmation">Буде видалено сесію та локальний кеш цього облікового запису. Інші облікові записи не зміняться.</string>
     <string name="previous_account_deleted">Попередній обліковий запис видалено. Відкрито локальні дані наступного.</string>
     <string name="reauth_dialog_message">Сесія цього акаунту Librus завершилася. Увійдіть знову, щоб оновити його дані. Локальний кеш збережено.</string>
