@@ -233,3 +233,8 @@ Only point grades carry a percentage for color classification. The percentage is
 ## Project attribution
 
 The Settings screen includes an About section identifying the application author as **Servitant** and linking to the public project and releases repository: https://github.com/servitantgit/MojaSkola-releases. The public releases repository contains a `NOTICE` file with the same attribution. The source repository remains private.
+
+
+## Interface language
+
+The app defaults to Polish on a fresh installation. The selected interface language is stored locally in the `mojaszkola_language` preferences and can be changed between Polish and Ukrainian in Settings. `MainActivity.attachBaseContext` applies the saved locale before UI composition; changing the selection recreates the Activity. UI copy is routed through a shared Compose text localization layer. Librus-provided content, including subject and teacher names and assignment descriptions, remains in the language supplied by Librus.

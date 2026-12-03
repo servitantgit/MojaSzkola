@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Add Polish as the default interface language, retain Ukrainian as a selectable language in Settings, and persist the language choice.
 - Add an About section in Settings with the author attribution and a link to the public project page.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 

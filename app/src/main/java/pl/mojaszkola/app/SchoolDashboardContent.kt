@@ -27,8 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +119,8 @@ private fun AccountSettingsContent(
     onDarkThemeChange: (Boolean) -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val selectedLanguage = AppLocale.language(context)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         Card(Modifier.fillMaxWidth()) {
@@ -186,6 +189,12 @@ private fun AccountSettingsContent(
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Мова інтерфейсу", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = selectedLanguage == AppLocale.POLISH, onClick = { AppLocale.setLanguage(context, AppLocale.POLISH) }, label = { Text("Polski") })
+                    FilterChip(selected = selectedLanguage == AppLocale.UKRAINIAN, onClick = { AppLocale.setLanguage(context, AppLocale.UKRAINIAN) }, label = { Text("Українська") })
+                }
+                HorizontalDivider()
                 Text("Про застосунок", fontWeight = FontWeight.SemiBold)
                 Text("Автор: $APP_AUTHOR", style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
