@@ -1,28 +1,26 @@
 package pl.mojaszkola.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AppTextTest {
     @Test
-    fun polishLanguageTranslatesKnownInterfaceLabels() {
-        assertEquals("Plan lekcji", localizedText("Розклад", AppLocale.POLISH))
-        assertEquals("Oceny", localizedText("Оцінки", AppLocale.POLISH))
-        assertEquals("Więcej", localizedText("Ще", AppLocale.POLISH))
+    fun mapsInterfaceLabelsToAndroidStringResources() {
+        assertEquals(R.string.timetable, textResourceId("Розклад"))
+        assertEquals(R.string.grades, textResourceId("Оцінки"))
+        assertEquals(R.string.more, textResourceId("Ще"))
     }
 
     @Test
-    fun polishLanguageTranslatesDynamicLabelPrefixes() {
-        assertEquals("Nauczyciel: Jan Kowalski", localizedText("Учитель: Jan Kowalski", AppLocale.POLISH))
+    fun mapsDynamicLabelsToLocalizedResourceAndPreservesValue() {
+        assertEquals(R.string.teacher_label to "Jan Kowalski", dynamicTextResource("Учитель: Jan Kowalski"))
+        assertEquals(R.string.date_label to "2026-12-03", dynamicTextResource("Дата: 2026-12-03"))
     }
 
     @Test
-    fun ukrainianLanguageKeepsOriginalText() {
-        assertEquals("Розклад", localizedText("Розклад", AppLocale.UKRAINIAN))
-    }
-
-    @Test
-    fun unknownTextIsNotModified() {
-        assertEquals("Librus System", localizedText("Librus System", AppLocale.POLISH))
+    fun unknownTextDoesNotPretendToHaveTranslation() {
+        assertNull(textResourceId("Unmapped Librus message"))
+        assertNull(dynamicTextResource("Unmapped Librus message"))
     }
 }
