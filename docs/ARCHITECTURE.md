@@ -58,7 +58,7 @@ Users can create recurring additional activities for each child account with a w
 
 ## Timetable homework and exam indicators
 
-The homework and exam lists display each valid due date together with its localized weekday name, using the active app locale. ISO and Polish-formatted dates are supported; unparseable dates remain unchanged.
+The homework and exam lists display each valid due date with the date on the first line and its localized weekday directly below, using the active app locale. This compact vertical layout keeps the date from consuming horizontal space needed by assignment content. ISO and Polish-formatted dates are supported; unparseable dates remain unchanged.
 
 Each timetable lesson is matched to locally cached homework and exam entries by exact calendar date and subject name (case-insensitive after trimming). A pencil icon marks homework and a notebook icon marks a test; both indicators may appear together. Tapping any lesson opens its details and all matching assignment/test descriptions. Missing or invalid dates and blank subjects are not guessed. The feature uses the existing on-device homework cache and introduces no additional network requests.
 

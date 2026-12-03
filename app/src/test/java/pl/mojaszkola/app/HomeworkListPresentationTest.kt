@@ -71,10 +71,12 @@ class HomeworkListPresentationTest {
         assertEquals(listOf("invalid"), sections.currentAndFuture.map { it.id })
         assertEquals(emptyList<String>(), sections.past)
     }
-    @Test fun formatsHomeworkAndExamDatesWithLocalizedWeekday() {
-        assertEquals("wtorek, 08.12.2026", formatHomeworkDate("2026-12-08", java.util.Locale.forLanguageTag("pl-PL")))
-        assertEquals("вівторок, 08.12.2026", formatHomeworkDate("08.12.2026", java.util.Locale.forLanguageTag("uk-UA")))
-        assertEquals("invalid", formatHomeworkDate("invalid", java.util.Locale.forLanguageTag("uk-UA")))
+    @Test fun formatsHomeworkAndExamDateAndWeekdayAsSeparateLabels() {
+        assertEquals("08.12.2026" to "wtorek",
+            formatHomeworkDateParts("2026-12-08", java.util.Locale.forLanguageTag("pl-PL")))
+        assertEquals("08.12.2026" to "вівторок",
+            formatHomeworkDateParts("08.12.2026", java.util.Locale.forLanguageTag("uk-UA")))
+        assertEquals(null, formatHomeworkDateParts("invalid", java.util.Locale.forLanguageTag("uk-UA")))
     }
 
     @Test fun linksHomeworkAndExamsOnlyToSameDateAndSubject() {

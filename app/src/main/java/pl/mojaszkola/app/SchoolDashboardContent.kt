@@ -386,8 +386,17 @@ private fun OverviewContent(
                         style = MaterialTheme.typography.bodyMedium)
                     Text(item.text, maxLines = 2, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (item.date.isNotBlank()) Text(formatHomeworkDate(item.date), style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
+                    formatHomeworkDateParts(item.date)?.let { (date, weekday) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(date, style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
+                            Text(weekday, style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFE18A4C))
+                        }
+                    } ?: item.date.takeIf { it.isNotBlank() }?.let { date ->
+                        Text(date, style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
+                    }
                 }
                 Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1006,8 +1015,18 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
                     Text(if (item.kind == "exam") "Контрольна робота" else "Домашнє завдання",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (item.date.isNotBlank()) Text(formatHomeworkDate(item.date), style = MaterialTheme.typography.labelMedium,
-                    color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                formatHomeworkDateParts(item.date)?.let { (date, weekday) ->
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(date, style = MaterialTheme.typography.labelMedium,
+                            color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(weekday, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } ?: item.date.takeIf { it.isNotBlank() }?.let { date ->
+                    Text(date, style = MaterialTheme.typography.labelMedium,
+                        color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                }
             }
             Text(item.text, style = MaterialTheme.typography.bodyMedium)
             if (item.kind == "exam" && (item.category.isNotBlank() || item.time.isNotBlank())) {

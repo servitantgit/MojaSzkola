@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Display homework and exam dates with the localized weekday on a separate line below the date to preserve horizontal space for assignment details.
+
 ## [0.1.35] - 2026-12-03
 
 - Show the localized weekday alongside the date for homework and exams.

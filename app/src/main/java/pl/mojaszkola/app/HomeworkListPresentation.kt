@@ -2,6 +2,7 @@ package pl.mojaszkola.app
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusTimetableLesson
@@ -43,10 +44,14 @@ internal fun splitHomeworkItems(
 }
 
 /** Librus responses normally use ISO dates; tolerate the Polish display form too. */
-internal fun formatHomeworkDate(raw: String, locale: Locale = Locale.getDefault()): String {
-    val date = parseHomeworkDate(raw) ?: return raw
-    val weekday = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
-    return "$weekday, ${date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", locale))}"
+internal fun formatHomeworkDateParts(
+    raw: String,
+    locale: Locale = Locale.getDefault()
+): Pair<String, String>? {
+    val date = parseHomeworkDate(raw) ?: return null
+    val dateLabel = date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", locale))
+    val weekdayLabel = date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+    return dateLabel to weekdayLabel
 }
 
 internal fun parseHomeworkDate(raw: String): LocalDate? {
