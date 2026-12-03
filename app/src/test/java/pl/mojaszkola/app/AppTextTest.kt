@@ -14,6 +14,9 @@ class AppTextTest {
         assertEquals(R.string.more, textResourceId("Ще"))
         assertEquals(R.string.latest_grades, textResourceId("Останні оцінки"))
         assertEquals(R.string.settings_language, textResourceId("Мова інтерфейсу"))
+        assertEquals(R.string.empty_librus_response, textResourceId("Порожня відповідь Librus"))
+        assertEquals(R.string.partial_update, textResourceId("Оновлено не всі дані"))
+        assertEquals(R.string.authorization_label, textResourceId("Авторизація"))
     }
 
     @Test
@@ -23,6 +26,7 @@ class AppTextTest {
         assertEquals(R.string.greeting_prefix to "Serhii! 👋", dynamicTextResource("Привіт, Serhii! 👋"))
         assertEquals(R.string.week_substitutions_prefix to "2. Перевір, що змінилося.", dynamicTextResource("Заміни цього тижня: 2. Перевір, що змінилося."))
         assertEquals(R.string.last_update_prefix to "03.12.2026, 08:15", dynamicTextResource("Останнє оновлення: 03.12.2026, 08:15"))
+        assertEquals(R.string.unavailable_repository_detail to "; reason=timeout", dynamicTextResource("Репозиторій повернув Unavailable; точний HTTP-статус поточний шар даних не передає.; reason=timeout"))
     }
 
     @Test

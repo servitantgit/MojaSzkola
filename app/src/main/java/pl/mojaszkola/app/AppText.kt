@@ -17,6 +17,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 
 private val textResources = mapOf(
+    "Обліковий запис" to R.string.account_label,
+    "Авторизація" to R.string.authorization_label,
+    "Синхронізація" to R.string.synchronization_label,
+    "Порожня відповідь Librus" to R.string.empty_librus_response,
+    "Librus не передав очікуваних даних." to R.string.librus_expected_data_missing,
+    "Потрібна повторна авторизація" to R.string.reauthorization_required,
+    "Сесію підтверджено як завершену. Локальні дані не видалено." to R.string.session_expired_local_data_kept,
+    "AUTH_SESSION_EXPIRED; перевірка /Me підтвердила завершення сесії" to R.string.session_expired_technical,
+    "Librus відмовив у доступі" to R.string.librus_access_denied,
+    "Сервер повернув заборону доступу до цього розділу." to R.string.section_access_denied,
+    "Забагато запитів до Librus" to R.string.librus_rate_limited,
+    "Спробуйте синхронізацію пізніше." to R.string.sync_later,
+    "Помилка сервера Librus" to R.string.librus_server_error,
+    "Сервер Librus тимчасово не може обробити запит." to R.string.librus_server_unavailable,
+    "Не вдалося отримати дані" to R.string.data_fetch_failed,
+    "Мережа або сервіс тимчасово недоступні. Збережені дані залишаються доступними." to R.string.network_or_service_unavailable,
+    "Репозиторій повернув Unavailable; точний HTTP-статус поточний шар даних не передає." to R.string.unavailable_repository_detail,
+    "Не вдалося обробити відповідь" to R.string.response_processing_failed,
+    "Відповідь Librus має невідомий або непідтримуваний формат." to R.string.unknown_librus_response,
+    "Репозиторій повернув Unknown; тіло відповіді та персональні дані не записуються." to R.string.unknown_repository_detail,
+    "Оновлено не всі дані" to R.string.partial_update,
+    "Частина розділів оновилася, частина залишилася з локального кешу." to R.string.partial_update_detail,
+    "Помилка локального сховища" to R.string.local_storage_error,
+    "Не вдалося зберегти отримані дані на цьому пристрої." to R.string.local_storage_save_failed,
+    "Внутрішня помилка MojaSzkola" to R.string.internal_app_error,
+    "Застосунок не зміг завершити операцію синхронізації." to R.string.sync_operation_failed,
 
     "Мова інтерфейсу" to R.string.settings_language,
     "Українська" to R.string.ukrainian_language,
@@ -156,7 +182,10 @@ private val dynamicPrefixes = listOf(
     "Урок №" to R.string.lesson_number_prefix,
     "Згорнути минулі (" to R.string.collapse_past_prefix,
     "Показати минулі (" to R.string.show_past_prefix,
-    "Помилка " to R.string.error_prefix
+    "Помилка " to R.string.error_prefix,
+    "AUTH_SESSION_EXPIRED; перевірка /Me підтвердила завершення сесії" to R.string.session_expired_technical,
+    "Репозиторій повернув Unavailable; точний HTTP-статус поточний шар даних не передає." to R.string.unavailable_repository_detail,
+    "Репозиторій повернув Unknown; тіло відповіді та персональні дані не записуються." to R.string.unknown_repository_detail
 )
 
 internal fun textResourceId(text: String): Int? = textResources[text]

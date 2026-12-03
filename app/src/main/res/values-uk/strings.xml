@@ -122,4 +122,30 @@
         <item quantity="other">%d уроків</item>
     </plurals>
     <string name="freshness_date_time">%1$s, %2$s</string>
+    <string name="account_label">Обліковий запис</string>
+    <string name="authorization_label">Авторизація</string>
+    <string name="synchronization_label">Синхронізація</string>
+    <string name="empty_librus_response">Порожня відповідь Librus</string>
+    <string name="librus_expected_data_missing">Librus не передав очікуваних даних.</string>
+    <string name="reauthorization_required">Потрібна повторна авторизація</string>
+    <string name="session_expired_local_data_kept">Сесію підтверджено як завершену. Локальні дані не видалено.</string>
+    <string name="session_expired_technical">AUTH_SESSION_EXPIRED; перевірка /Me підтвердила завершення сесії</string>
+    <string name="librus_access_denied">Librus відмовив у доступі</string>
+    <string name="section_access_denied">Сервер повернув заборону доступу до цього розділу.</string>
+    <string name="librus_rate_limited">Забагато запитів до Librus</string>
+    <string name="sync_later">Спробуйте синхронізацію пізніше.</string>
+    <string name="librus_server_error">Помилка сервера Librus</string>
+    <string name="librus_server_unavailable">Сервер Librus тимчасово не може обробити запит.</string>
+    <string name="data_fetch_failed">Не вдалося отримати дані</string>
+    <string name="network_or_service_unavailable">Мережа або сервіс тимчасово недоступні. Збережені дані залишаються доступними.</string>
+    <string name="unavailable_repository_detail">Репозиторій повернув Unavailable; точний HTTP-статус поточний шар даних не передає.</string>
+    <string name="response_processing_failed">Не вдалося обробити відповідь</string>
+    <string name="unknown_librus_response">Відповідь Librus має невідомий або непідтримуваний формат.</string>
+    <string name="unknown_repository_detail">Репозиторій повернув Unknown; тіло відповіді та персональні дані не записуються.</string>
+    <string name="partial_update">Оновлено не всі дані</string>
+    <string name="partial_update_detail">Частина розділів оновилася, частина залишилася з локального кешу.</string>
+    <string name="local_storage_error">Помилка локального сховища</string>
+    <string name="local_storage_save_failed">Не вдалося зберегти отримані дані на цьому пристрої.</string>
+    <string name="internal_app_error">Внутрішня помилка MojaSzkola</string>
+    <string name="sync_operation_failed">Застосунок не зміг завершити операцію синхронізації.</string>
 </resources>

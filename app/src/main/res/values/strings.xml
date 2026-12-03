@@ -122,4 +122,30 @@
         <item quantity="other">%d lekcji</item>
     </plurals>
     <string name="freshness_date_time">%1$s, %2$s</string>
+    <string name="account_label">Konto</string>
+    <string name="authorization_label">Autoryzacja</string>
+    <string name="synchronization_label">Synchronizacja</string>
+    <string name="empty_librus_response">Pusta odpowiedź Librus</string>
+    <string name="librus_expected_data_missing">Librus nie przekazał oczekiwanych danych.</string>
+    <string name="reauthorization_required">Wymagane ponowne logowanie</string>
+    <string name="session_expired_local_data_kept">Potwierdzono wygaśnięcie sesji. Dane lokalne nie zostały usunięte.</string>
+    <string name="session_expired_technical">AUTH_SESSION_EXPIRED; weryfikacja /Me potwierdziła wygaśnięcie sesji</string>
+    <string name="librus_access_denied">Librus odmówił dostępu</string>
+    <string name="section_access_denied">Serwer odmówił dostępu do tej sekcji.</string>
+    <string name="librus_rate_limited">Zbyt wiele żądań do Librus</string>
+    <string name="sync_later">Spróbuj zsynchronizować później.</string>
+    <string name="librus_server_error">Błąd serwera Librus</string>
+    <string name="librus_server_unavailable">Serwer Librus nie może teraz przetworzyć żądania.</string>
+    <string name="data_fetch_failed">Nie udało się pobrać danych</string>
+    <string name="network_or_service_unavailable">Sieć lub usługa jest chwilowo niedostępna. Zapisane dane pozostają dostępne.</string>
+    <string name="unavailable_repository_detail">Repozytorium zwróciło Unavailable; bieżąca warstwa danych nie udostępnia dokładnego statusu HTTP.</string>
+    <string name="response_processing_failed">Nie udało się przetworzyć odpowiedzi</string>
+    <string name="unknown_librus_response">Odpowiedź Librus ma nieznany lub nieobsługiwany format.</string>
+    <string name="unknown_repository_detail">Repozytorium zwróciło Unknown; treść odpowiedzi i dane osobowe nie są zapisywane.</string>
+    <string name="partial_update">Nie wszystkie dane zostały zaktualizowane</string>
+    <string name="partial_update_detail">Część sekcji została zaktualizowana, pozostałe dane pochodzą z pamięci podręcznej.</string>
+    <string name="local_storage_error">Błąd pamięci lokalnej</string>
+    <string name="local_storage_save_failed">Nie udało się zapisać pobranych danych na tym urządzeniu.</string>
+    <string name="internal_app_error">Wewnętrzny błąd MojaSzkola</string>
+    <string name="sync_operation_failed">Aplikacja nie mogła zakończyć synchronizacji.</string>
 </resources>
