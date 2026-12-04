@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.53] - 2026-12-04
+
+- Match the proven WolnaSzkola mailbox session bootstrap by requesting `/refreshToken` before TokenInfo and the remaining Wiadomości handoff.
+- Preserve sanitized refresh-step diagnostics when mailbox session bootstrap fails.
+- Bump Android `versionName` to `0.1.53` and `versionCode` to `55`.
+
+# Changelog
+
 ## [0.1.51] - 2026-12-04
 
 - Add a bounded GET-only fallback for the separate Wiadomości session using the Librus AutoLoginToken handoff, messages-domain login, and inbox page.
