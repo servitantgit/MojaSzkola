@@ -57,7 +57,7 @@ Important browser evidence:
 - The user confirmed the browser request URL exactly as `https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=10&sort=date:DESC`.
 - The browser loaded `/nowy/inbox` successfully on `wiadomosci.librus.pl`.
 - The old Synergia route `/wiadomosci/5` is a distinct legacy, server-rendered inbox. Its list is an HTML table; `/js/wiadomosci.*.js` contains list-related delete/restore actions, not the new SPA list API. Do not confuse this legacy route with the current `/nowy/inbox` SPA or use it as evidence that the new API is unavailable.
-- The legacy routes observed were `/wiadomosci/5` (received), `/wiadomosci/6` (sent), `/wiadomosci/7` (trash), and `/wiadomosci/10` (notes/comments). They are background context only; the app's requested feature is the read-only received inbox.
+- The legacy routes observed were `/wiadomosci/5` (received), `/wiadomosci/6` (sent), `/wiadomosci/7` (trash), and `/wiadomosci/10` (notes/comments). The mailbox scope is now a full user-facing mailbox: received, sent, school announcements, message details, recipient discovery, composing, and replies. Trash, delete, archive, forwarding, and attachment download remain out of scope unless separately approved. The legacy Synergia HTML compose form is a verified implementation reference for message sending; independently implement its request sequence and parsing in Kotlin rather than copying source code.
 
 ### Community implementation references (unofficial)
 
@@ -81,3 +81,14 @@ The official terms at `https://synergia.librus.pl/regulamin` acknowledge a Syner
 
 
 The inbox bootstrap has a second, bounded GET-only recovery path for accounts where the ordinary hand-off plus one fresh OAuth login still leaves `/api/me` unauthorized: GET `/Auth/AutoLoginToken`, extract its opaque token in memory, GET `https://wiadomosci.librus.pl/loguj/{token}`, copy only the allowlisted session-cookie names (`DZIENNIKSID`, `SDZIENNIKSID`, `oauth_token`, `DeviceCookie`) from the Synergia host to host-only cookies for the messages host, load `/nowy/inbox`, then validate `/api/me` again. The token must never be logged or included in diagnostics. This alternative flow was observed in `adrbogacz/WolnaSzkola` (`src/librus/client.ts`, methods `bootstrapWiadomosciToken` and `wiadomosciJson`); it is an unofficial corroborating reference, not a Librus contract.
+
+
+## Mailbox implementation scope
+
+- Implement the full mailbox in native Kotlin; use other clients only to understand observed Librus request sequences and response behavior. Do not copy their source files or add their dependencies.
+- Support received messages, sent messages, school announcements, message details, recipient discovery, composing, and replies.
+- Keep POST capability isolated to an explicit mailbox transport/repository boundary. Do not broaden the general protocol request factory or authenticated transport permissions for unrelated modules.
+- Use the existing account-scoped cookie jar, session persistence, and encrypted module cache. Never expose credentials, cookie values, CSRF values, message content, or recipient identifiers in logs/diagnostics.
+- Parse compose forms and hidden fields defensively; obtain CSRF/request keys from the live form and validate all destinations against trusted Librus hosts and explicit mailbox paths.
+- Do not implement destructive mailbox actions (trash, delete, archive), forwarding, or attachment downloads without separate approval.
+- Add synthetic tests for list/detail parsing, sent/announcement loading, recipient resolution, form encoding, CSRF handling, and strict transport allowlists. Do not use personal school data in fixtures.
