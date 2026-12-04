@@ -58,7 +58,7 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(result.diagnostic.contains("body_length="))
         assertTrue(result.diagnostic.contains("denial_marker_count=1"))
         assertTrue(result.diagnostic.contains("response_cookie_names=WiadomosciSession"))
-        assertFalse(result.diagnostic.contains("session"))
+        assertFalse(result.diagnostic.contains("<html>"))
     }
 
     @Test
