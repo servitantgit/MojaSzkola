@@ -591,6 +591,13 @@ class AppContainer(
             override fun writeInbox(messages: List<LibrusMessageSummary>) {
                 cache.save("messages", "inbox", Json.encodeToString(messages))
             }
+            override fun readSent(): List<LibrusMessageSummary>? = cache.read("messages", "sent")?.let {
+                runCatching { Json.decodeFromString<List<LibrusMessageSummary>>(it) }
+                    .getOrElse { cache.delete("messages", "sent"); null }
+            }
+            override fun writeSent(messages: List<LibrusMessageSummary>) {
+                cache.save("messages", "sent", Json.encodeToString(messages))
+            }
             override fun readMessage(id: String): LibrusMessageDetail? {
                 val key = "message_" + id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(96)
                 return cache.read("messages", key)?.let {
