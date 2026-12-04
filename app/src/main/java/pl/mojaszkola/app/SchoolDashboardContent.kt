@@ -201,14 +201,14 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeading("Оформлення")
+                SectionHeading(stringResource(R.string.appearance))
                 Text(
-                    if (darkTheme) "Темну тему увімкнено" else "Зараз використовується світла тема",
+                    if (darkTheme) stringResource(R.string.dark_theme_enabled) else stringResource(R.string.light_theme_enabled),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(onClick = { onDarkThemeChange(!darkTheme) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (darkTheme) "☀️ Увімкнути світлу тему" else "🌙 Увімкнути темну тему")
+                    Text(if (darkTheme) stringResource(R.string.enable_light_theme) else stringResource(R.string.enable_dark_theme))
                 }
                 HorizontalDivider()
                 Text(stringResource(R.string.child_theme_color), fontWeight = FontWeight.SemiBold)
@@ -229,7 +229,7 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeading("Мова інтерфейсу")
+                SectionHeading(stringResource(R.string.settings_language))
                 Text(stringResource(R.string.language_settings_description), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -249,12 +249,12 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionHeading("Про застосунок")
+                SectionHeading(stringResource(R.string.about_app))
                 Text("MojaSzkola", fontWeight = FontWeight.SemiBold)
-                Text("Автор: $APP_AUTHOR", style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.author_prefix) + APP_AUTHOR, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
-                    Text("Сторінка проєкту")
+                    Text(stringResource(R.string.project_page))
                 }
             }
         }
@@ -1159,7 +1159,7 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Проблеми синхронізації", style = MaterialTheme.typography.titleMedium,
+                    Text(stringResource(R.string.sync_problems), style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                     Text(
                         pluralStringResource(R.plurals.sync_problem_count, items.size, items.size),
@@ -1167,7 +1167,7 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(if (expanded) "Згорнути ▲" else "Деталі ▼",
+                Text(if (expanded) stringResource(R.string.collapse) else stringResource(R.string.details_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary)
             }
@@ -1175,7 +1175,7 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                 items.forEachIndexed { index, item ->
                     if (index > 0) HorizontalDivider()
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Помилка ${item.code} · ${item.module}", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.error_prefix) + item.code + " · " + item.module, fontWeight = FontWeight.SemiBold)
                         Text(item.accountLabel, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(item.title, style = MaterialTheme.typography.bodyMedium)
