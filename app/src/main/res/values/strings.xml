@@ -284,4 +284,5 @@
     <string name="messages_unknown_sender">Nieznany nadawca</string>
     <string name="messages_no_subject">Bez tematu</string>
     <string name="messages_empty_body">Wiadomość nie zawiera tekstu.</string>
+    <string name="messages_diagnostic">Diagnostyka techniczna: %1$s</string>
 </resources>
