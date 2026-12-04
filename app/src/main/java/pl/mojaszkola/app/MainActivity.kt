@@ -293,7 +293,7 @@ private fun MojaSzkolaApp(
     var appUpdateChecking by remember { mutableStateOf(false) }
     var appUpdateStartingDownload by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
-    var dashboardMenuExpanded by remember { mutableStateOf(false) }
+    var accountMenuExpanded by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -403,6 +403,63 @@ private fun MojaSzkolaApp(
         }
     }
 
+    val selectAccount: (pl.mojaszkola.app.data.LibrusAccountEntry) -> Unit = { account ->
+        if (!loading && account.accountId != activeAccountId) {
+            accountMenuExpanded = false
+            loading = true
+            scope.launch {
+                try {
+                    val restoreResult = onSelectAccount(account.accountId)
+                    when (restoreResult) {
+                        SessionRestoreResult.RestoredAndValidated,
+                        SessionRestoreResult.SessionValidationUnavailable,
+                        SessionRestoreResult.SessionValidationUnknown,
+                        SessionRestoreResult.RestoredLocally,
+                        SessionRestoreResult.NoSavedSession,
+                        SessionRestoreResult.SessionExpired,
+                        SessionRestoreResult.CatalogUnavailable -> {
+                            activeAccountId = account.accountId
+                            restoredLocally = false
+                            restoredStatus = null
+                            profileStatus = null
+                            classStatus = null
+                            timetable = null
+                            timetableStatus = null
+                            grades = emptyList()
+                            gradesStatus = null
+                            homework = emptyList()
+                            homeworkStatus = null
+                            authenticated = true
+                            val refreshedAccountSnapshot = onAccountSnapshot()
+                            accounts = refreshedAccountSnapshot.accounts
+                            activeAccountId = refreshedAccountSnapshot.activeAccountId
+                            val cached = onLoadCachedDashboard(account.accountId, weekStart)
+                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                            timetable = cached.timetable
+                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                            grades = cached.grades.orEmpty()
+                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                            homework = cached.homework.orEmpty()
+                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                            restoredLocally = true
+                            restoredStatus = when {
+                                accounts.firstOrNull { it.accountId == account.accountId }?.requiresLogin == true ||
+                                    restoreResult == SessionRestoreResult.NoSavedSession ||
+                                    restoreResult == SessionRestoreResult.SessionExpired ->
+                                    "Акаунт перемкнуто. Кеш доступний; для синхронізації потрібен повторний вхід."
+                                else -> "Акаунт перемкнуто без звернення до Librus. Показано локальний кеш."
+                            }
+                            dashboardFreshness = onDashboardFreshness(weekStart)
+                        }
+                    }
+                } finally {
+                    loading = false
+                }
+            }
+        }
+    }
+
     val baseColorScheme = if (darkTheme) MojaSzkolaDarkColorScheme else MojaSzkolaColorScheme
     val activeColorScheme = childColorScheme(baseColorScheme, ChildThemePalette.resolve(childThemeColorId), darkTheme)
     MaterialTheme(colorScheme = activeColorScheme, shapes = MojaSzkolaShapes) {
@@ -414,55 +471,54 @@ private fun MojaSzkolaApp(
                             modifier = Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    listOf("Головна", "Розклад", "Оцінки", "Завдання", "Ще")
-                                        .getOrElse(dashboardTab) { "Головна" },
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                accounts.firstOrNull { it.accountId == activeAccountId }?.displayName
-                                    ?.takeIf { it.isNotBlank() }?.let { childName ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                val activeAccount = accounts.firstOrNull { it.accountId == activeAccountId }
+                                if (accounts.size > 1) {
+                                    TextButton(
+                                        onClick = { accountMenuExpanded = true },
+                                        enabled = !loading
+                                    ) {
                                         Text(
-                                            childName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            (activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: "Профіль") + "  ⌄",
                                             maxLines = 1
                                         )
                                     }
+                                } else {
+                                    Text(
+                                        activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: "Профіль",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = accountMenuExpanded,
+                                    onDismissRequest = { accountMenuExpanded = false }
+                                ) {
+                                    accounts.forEachIndexed { index, account ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    (if (account.accountId == activeAccountId) "✓ " else "") +
+                                                        account.displayName.ifBlank { "Обліковий запис ${index + 1}" }
+                                                )
+                                            },
+                                            enabled = !loading,
+                                            onClick = {
+                                                if (account.accountId == activeAccountId) {
+                                                    accountMenuExpanded = false
+                                                } else {
+                                                    selectAccount(account)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
                             }
                             TextButton(
                                 onClick = refreshAll,
                                 enabled = !refreshingAll
                             ) {
-                                Text(if (refreshingAll) "…" else "↻")
-                            }
-                            Box {
-                                TextButton(onClick = { dashboardMenuExpanded = true }) {
-                                    Text("⋮")
-                                }
-                                DropdownMenu(
-                                    expanded = dashboardMenuExpanded,
-                                    onDismissRequest = { dashboardMenuExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Підтягнути з Librus") },
-                                        enabled = !refreshingAll,
-                                        onClick = {
-                                            dashboardMenuExpanded = false
-                                            refreshAll()
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Ще") },
-                                        onClick = {
-                                            dashboardMenuExpanded = false
-                                            dashboardTab = 4
-                                        }
-                                    )
-                                }
+                                Text(if (refreshingAll) "…" else "Оновити")
                             }
                         }
                     }
@@ -496,82 +552,40 @@ private fun MojaSzkolaApp(
                     Text("Завантаження локальних даних…")
                 } else if (authenticated) {
                     if (dashboardTab == 4) {
-                    accounts.forEachIndexed { index, account ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                        Button(
-                            modifier = Modifier.weight(1f),
-                            enabled = !loading && account.accountId != activeAccountId,
-                            onClick = {
-                                loading = true
-                                scope.launch {
-                                    try {
-                                        val restoreResult = onSelectAccount(account.accountId)
-                                        when (restoreResult) {
-                                            SessionRestoreResult.RestoredAndValidated,
-                                            SessionRestoreResult.SessionValidationUnavailable,
-                                            SessionRestoreResult.SessionValidationUnknown,
-                                            SessionRestoreResult.RestoredLocally,
-                                            SessionRestoreResult.NoSavedSession,
-                                            SessionRestoreResult.SessionExpired,
-                                            SessionRestoreResult.CatalogUnavailable -> {
-                                                activeAccountId = account.accountId
-                                                restoredLocally = false
-                                                restoredStatus = null
-                                                profileStatus = null
-                                                classStatus = null
-                                                timetable = null
-                                                timetableStatus = null
-                                                grades = emptyList()
-                                                gradesStatus = null
-                                                homework = emptyList()
-                                                homeworkStatus = null
-                                                authenticated = true
-                                                val refreshedAccountSnapshot = onAccountSnapshot()
-                                                accounts = refreshedAccountSnapshot.accounts
-                                                activeAccountId = refreshedAccountSnapshot.activeAccountId
-                                                val cached = onLoadCachedDashboard(account.accountId, weekStart)
-                                                profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                                                classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
-                                                timetable = cached.timetable
-                                                timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
-                                                grades = cached.grades.orEmpty()
-                                                gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
-                                                homework = cached.homework.orEmpty()
-                                                homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
-                                                restoredLocally = true
-                                                restoredStatus = when {
-                                                    accounts.firstOrNull { it.accountId == account.accountId }?.requiresLogin == true ||
-                                                        restoreResult == SessionRestoreResult.NoSavedSession ||
-                                                        restoreResult == SessionRestoreResult.SessionExpired ->
-                                                        "Акаунт перемкнено. Кеш доступний; для синхронізації потрібен повторний вхід."
-                                                    else -> "Акаунт перемкнено без звернення до Librus. Показано локальний кеш."
-                                                }
-                                            }
-                                        }
-                                    } finally {
-                                        loading = false
+                        accounts.forEachIndexed { index, account ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        (if (account.accountId == activeAccountId) "✓ " else "") +
+                                            account.displayName.ifBlank { "Обліковий запис ${index + 1}" },
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    if (account.requiresLogin) {
+                                        Text(
+                                            "Потрібен повторний вхід для синхронізації",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
                                 }
+                                TextButton(
+                                    enabled = !loading,
+                                    onClick = { pendingAccountRemoval = account }
+                                ) { Text("Видалити") }
                             }
-                        ) {
-                            Text((if (account.accountId == activeAccountId) "✓ " else "") +
-                                account.displayName.ifBlank { "Обліковий запис ${index + 1}" })
                         }
-                        TextButton(
-                            enabled = !loading,
-                            onClick = { pendingAccountRemoval = account }
-                        ) { Text("Видалити") }
+                        if (accounts.size < 3) {
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { addingAccount = true; authenticated = false; errorMessage = null }
+                            ) { Text("Додати дитину") }
                         }
-                    }
-                    if (accounts.size < 3) {
-                        Button(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { addingAccount = true; authenticated = false; errorMessage = null }
-                        ) { Text("Додати дитину") }
-                    }
                     }
                     SchoolDashboardContent(
                         darkTheme = darkTheme,

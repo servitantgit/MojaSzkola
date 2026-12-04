@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Replace the redundant dashboard section title and overflow menu with an active-child selector and one explicit all-account refresh action; keep add/remove account management in Settings.
+
 ## [0.1.42] - 2026-12-04
 
 - Reorganize Settings into separate synchronization, appearance, interface-language, and About sections; keep diagnostics distinct and group theme mode with the per-child color palette.
