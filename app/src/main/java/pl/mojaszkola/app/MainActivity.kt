@@ -309,35 +309,35 @@ private fun MojaSzkolaApp(
                 val cached = onLoadCachedDashboard(activeAccountId!!, weekStart)
                 authenticated = true
                 restoredLocally = true
-                profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                 timetable = cached.timetable
-                timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
                 grades = cached.grades.orEmpty()
-                gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                 homework = cached.homework.orEmpty()
-                homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                 restoredStatus = when {
                     accountSnapshot.accounts.firstOrNull { it.accountId == activeAccountId }?.requiresLogin == true ->
-                        "Librus потребує повторного входу для синхронізації. Локальні дані доступні."
+                        context.getString(R.string.librus_reauth_needed_local)
                     restoreResult == SessionRestoreResult.RestoredLocally ||
                         restoreResult == SessionRestoreResult.RestoredAndValidated ->
-                        "Дані завантажено з локального сховища. Звернення до Librus не виконувалося."
+                        context.getString(R.string.loaded_from_local_storage)
                     restoreResult == SessionRestoreResult.NoSavedSession ||
                         restoreResult == SessionRestoreResult.SessionExpired ->
-                        "Сесія відсутня або завершилася. Локальні дані доступні; для синхронізації потрібен повторний вхід."
-                    else -> "Локальні дані доступні. Стан сесії буде визначено під час наступної синхронізації."
+                        context.getString(R.string.session_missing_local_available)
+                    else -> context.getString(R.string.session_state_pending)
                 }
             } else if (restoreResult == SessionRestoreResult.RestoredLocally ||
                 restoreResult == SessionRestoreResult.RestoredAndValidated) {
                 authenticated = true
                 restoredLocally = true
-                restoredStatus = "Сесію відновлено локально. Дані завантажуються лише з кешу."
+                restoredStatus = context.getString(R.string.session_restored_cache_only)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            errorMessage = "Не вдалося завантажити локальні дані MojaSzkola."
+            errorMessage = context.getString(R.string.local_data_load_failed)
         } finally {
             if (authenticated) dashboardFreshness = onDashboardFreshness(weekStart)
             restoreChecking = false
@@ -384,19 +384,16 @@ private fun MojaSzkolaApp(
                 reauthError = null
                 activeAccountId?.let { selectedId ->
                     val cached = onLoadCachedDashboard(selectedId, weekStart)
-                    profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                    classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                    profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                    classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                     timetable = cached.timetable
-                    timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                    timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
                     grades = cached.grades.orEmpty()
-                    gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                    gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                     homework = cached.homework.orEmpty()
-                    homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                    homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                 }
-                restoredStatus = "Синхронізація всіх акаунтів: оновлено " + summary.accountsUpdated +
-                    ", потрібен повторний вхід " + summary.accountsNeedingLogin +
-                    ", тимчасово недоступні " + summary.accountsUnavailable +
-                    ", уже синхронізуються " + summary.accountsAlreadySyncing + "."
+                restoredStatus = context.getString(R.string.sync_all_accounts_summary, summary.accountsUpdated, summary.accountsNeedingLogin, summary.accountsUnavailable, summary.accountsAlreadySyncing)
                 dashboardFreshness = onDashboardFreshness(weekStart)
             } finally {
                 refreshingAll = false
@@ -435,21 +432,21 @@ private fun MojaSzkolaApp(
                             accounts = refreshedAccountSnapshot.accounts
                             activeAccountId = refreshedAccountSnapshot.activeAccountId
                             val cached = onLoadCachedDashboard(account.accountId, weekStart)
-                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                            profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                            classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                             timetable = cached.timetable
-                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                            timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
                             grades = cached.grades.orEmpty()
-                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                            gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                             homework = cached.homework.orEmpty()
-                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                            homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                             restoredLocally = true
                             restoredStatus = when {
                                 accounts.firstOrNull { it.accountId == account.accountId }?.requiresLogin == true ||
                                     restoreResult == SessionRestoreResult.NoSavedSession ||
                                     restoreResult == SessionRestoreResult.SessionExpired ->
-                                    "Акаунт перемкнуто. Кеш доступний; для синхронізації потрібен повторний вхід."
-                                else -> "Акаунт перемкнуто без звернення до Librus. Показано локальний кеш."
+                                    context.getString(R.string.account_switched_reauth)
+                                else -> context.getString(R.string.account_switched_offline)
                             }
                             dashboardFreshness = onDashboardFreshness(weekStart)
                         }
@@ -480,13 +477,13 @@ private fun MojaSzkolaApp(
                                         enabled = !loading
                                     ) {
                                         Text(
-                                            (activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: "Профіль") + "  ⌄",
+                                            (activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.profile)) + "  ⌄",
                                             maxLines = 1
                                         )
                                     }
                                 } else {
                                     Text(
-                                        activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: "Профіль",
+                                        activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.profile),
                                         style = MaterialTheme.typography.titleMedium,
                                         maxLines = 1
                                     )
@@ -500,7 +497,7 @@ private fun MojaSzkolaApp(
                                             text = {
                                                 Text(
                                                     (if (account.accountId == activeAccountId) "✓ " else "") +
-                                                        account.displayName.ifBlank { "Обліковий запис ${index + 1}" }
+                                                        account.displayName.ifBlank { context.getString(R.string.account_number, index + 1) }
                                                 )
                                             },
                                             enabled = !loading,
@@ -582,7 +579,7 @@ private fun MojaSzkolaApp(
                                 ) {
                                     Text(
                                         (if (account.accountId == activeAccountId) "✓ " else "") +
-                                            account.displayName.ifBlank { "Обліковий запис ${index + 1}" },
+                                            account.displayName.ifBlank { context.getString(R.string.account_number, index + 1) },
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                     if (account.requiresLogin) {
@@ -658,7 +655,7 @@ private fun MojaSzkolaApp(
                                     val cached = selectedAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
                                     timetable = cached?.timetable
                                     timetableStatus = if (cached?.timetable == null) {
-                                        "Цей тиждень ще не завантажено. Натисніть «Завантажити тиждень», щоб отримати дані."
+                                        context.getString(R.string.week_not_loaded)
                                     } else null
                                     dashboardFreshness = onDashboardFreshness(targetWeek)
                                 } finally {
@@ -678,9 +675,9 @@ private fun MojaSzkolaApp(
                                     timetableStatus = when (resolveTimetableWeekRefreshStatus(refreshed, cached.timetable != null)) {
                                         TimetableWeekRefreshStatus.UPDATED -> null
                                         TimetableWeekRefreshStatus.CACHED_FALLBACK ->
-                                            "Не вдалося оновити розклад. Попередні дані збережено."
+                                            context.getString(R.string.timetable_refresh_failed)
                                         TimetableWeekRefreshStatus.NOT_AVAILABLE ->
-                                            "Не вдалося завантажити розклад. Перевірте з’єднання або сесію Librus."
+                                            context.getString(R.string.timetable_download_failed)
                                     }
                                     dashboardFreshness = onDashboardFreshness(weekStart)
                                     accounts = onAccountSnapshot().accounts
@@ -797,20 +794,20 @@ private fun MojaSzkolaApp(
                                         password = ""
                                         activeAccountId?.let { selectedId ->
                                             val cached = onLoadCachedDashboard(selectedId, weekStart)
-                                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                                            profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                                            classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                                             timetable = cached.timetable
-                                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                                            timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
                                             grades = cached.grades.orEmpty()
-                                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                                            gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                                             homework = cached.homework.orEmpty()
-                                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                                            homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                                         }
                                         restoredLocally = true
                                         restoredStatus = if (accounts.firstOrNull { it.accountId == activeAccountId }?.requiresLogin == true) {
-                                            "Librus потребує повторного входу для синхронізації. Локальні дані залишаються доступними."
+                                            context.getString(R.string.librus_reauth_local_kept)
                                         } else {
-                                            "Початкову синхронізацію виконано. Дані збережено локально."
+                                            context.getString(R.string.initial_sync_complete)
                                         }
                                         dashboardFreshness = onDashboardFreshness(weekStart)
                                     } catch (cancelled: CancellationException) {
@@ -917,7 +914,7 @@ private fun MojaSzkolaApp(
                         val snapshot = onAccountSnapshot()
                         accounts = snapshot.accounts
                         val remaining = snapshot.accounts.count { it.requiresLogin }
-                        restoredStatus = "Повторний вхід пропущено. Акаунтів, які ще потребують входу: $remaining. Локальні дані збережено."
+                        restoredStatus = context.getString(R.string.reauth_skipped, remaining)
                     }
                 } else {
                     reauthIndex = nextIndex
@@ -938,14 +935,14 @@ private fun MojaSzkolaApp(
                             activeAccountId = snapshot.activeAccountId
                             syncDiagnostics = clearSyncDiagnosticsForAccount(syncDiagnostics, account.displayName.ifBlank { "Обліковий запис" })
                             val cached = onLoadCachedDashboard(account.accountId, weekStart)
-                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                            profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                            classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                             timetable = cached.timetable
-                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                            timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
                             grades = cached.grades.orEmpty()
-                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                            gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                             homework = cached.homework.orEmpty()
-                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                            homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                             restoredLocally = true
                             reauthPassword = ""
                             reauthLogin = ""
@@ -956,13 +953,13 @@ private fun MojaSzkolaApp(
                                 reauthQueue = emptyList()
                                 val remaining = snapshot.accounts.count { it.requiresLogin }
                                 restoredStatus = if (remaining == 0) {
-                                    "Повторний вхід виконано. Дані акаунта синхронізовано, локальний кеш оновлено."
+                                    context.getString(R.string.reauth_completed)
                                 } else {
-                                    "Вхід виконано. Ще $remaining акаунтів потребують повторної авторизації."
+                                    context.getString(R.string.reauth_remaining, remaining)
                                 }
                             } else {
                                 reauthIndex = nextIndex
-                                restoredStatus = "Вхід для ${account.displayName} виконано. Переходимо до наступного акаунта."
+                                restoredStatus = context.getString(R.string.reauth_next_account, account.displayName)
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -1030,16 +1027,16 @@ private fun MojaSzkolaApp(
                                         onSelectAccount(nextAccountId)
                                         authenticated = true
                                         val cached = onLoadCachedDashboard(nextAccountId, weekStart)
-                                        profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                                        classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                                        profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                                        classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                                         timetable = cached.timetable
-                                        timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                                        timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
                                         grades = cached.grades.orEmpty()
-                                        gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                                        gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                                         homework = cached.homework.orEmpty()
-                                        homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                                        homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                                         restoredLocally = true
-                                        restoredStatus = "Попередній обліковий запис видалено. Відкрито локальні дані наступного."
+                                        restoredStatus = context.getString(R.string.previous_account_deleted)
                                         dashboardFreshness = onDashboardFreshness(weekStart)
                                     }
                                 }
