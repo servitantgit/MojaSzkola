@@ -288,6 +288,7 @@ private fun MessagesContent(
     var detailLoading by remember(accountId) { mutableStateOf(false) }
     var status by remember(accountId) { mutableStateOf<String?>(null) }
     var cacheNotice by remember(accountId) { mutableStateOf(false) }
+    var technicalDiagnostic by remember(accountId) { mutableStateOf<String?>(null) }
 
     fun refreshInbox() {
         val id = accountId ?: return
@@ -295,13 +296,19 @@ private fun MessagesContent(
         scope.launch {
             loading = true
             status = null
+            technicalDiagnostic = null
             try {
                 when (val result = onLoadMessages(id)) {
                     is LibrusMessagesResult.Success -> {
                         messages = result.messages
                         unreadCount = result.unreadCount
                         cacheNotice = result.fromCache
+                        technicalDiagnostic = result.diagnostic
                         if (result.messages.isEmpty()) status = context.getString(R.string.messages_empty)
+                    }
+                    is LibrusMessagesResult.Failure -> {
+                        status = context.getString(R.string.messages_unavailable)
+                        technicalDiagnostic = result.diagnostic
                     }
                     LibrusMessagesResult.Unauthorized -> status = context.getString(R.string.messages_auth_required)
                     LibrusMessagesResult.Unavailable -> status = context.getString(R.string.messages_unavailable)
@@ -336,6 +343,10 @@ private fun MessagesContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             status?.let { EmptyState(it) }
+            technicalDiagnostic?.let {
+                Text(stringResource(R.string.messages_diagnostic, it), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             messages.forEach { message ->
                 Card(
                     Modifier.fillMaxWidth().clickable(enabled = !detailLoading) {
