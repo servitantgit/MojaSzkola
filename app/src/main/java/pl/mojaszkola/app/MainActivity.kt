@@ -186,6 +186,9 @@ class MainActivity : ComponentActivity() {
                 onLoadMessages = { accountId ->
                     withContext(Dispatchers.IO) { container.loadLibrusMessages(accountId) }
                 },
+                onLoadSentMessages = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusSentMessages(accountId) }
+                },
                 onOpenMessage = { accountId, messageId ->
                     withContext(Dispatchers.IO) { container.openLibrusMessage(accountId, messageId) }
                 },
@@ -237,6 +240,7 @@ private fun MojaSzkolaApp(
     onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
     onLoadTimetableWeek: suspend (String, String) -> Boolean,
     onLoadMessages: suspend (String) -> LibrusMessagesResult,
+    onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
@@ -664,6 +668,7 @@ private fun MojaSzkolaApp(
                         onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
                         onLoadMessages = onLoadMessages,
+                        onLoadSentMessages = onLoadSentMessages,
                         onOpenMessage = onOpenMessage,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
