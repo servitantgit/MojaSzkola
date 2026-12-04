@@ -79,6 +79,38 @@ class LibrusCookieJar : CookieJar {
     fun cookieNamesForRequest(url: HttpUrl): Set<String> =
         loadForRequest(url).mapTo(sortedSetOf()) { it.name }
 
+
+    /**
+     * Copies only explicitly allowlisted session cookies between two trusted Librus hosts.
+     * The destination cookies are host-only and retain their original paths/security flags.
+     */
+    fun copyCookiesToHost(fromUrl: HttpUrl, toUrl: HttpUrl, allowedNames: Set<String>): Set<String> {
+        if (!isTrustedLibrusUrl(fromUrl) || !isTrustedLibrusUrl(toUrl)) return emptySet()
+        val copied = synchronized(this) {
+            val source = loadForRequest(fromUrl).filter { it.name in allowedNames }
+            val clones = source.map { cookie ->
+                val builder = Cookie.Builder()
+                    .name(cookie.name)
+                    .value(cookie.value)
+                    .hostOnlyDomain(toUrl.host)
+                    .path(cookie.path)
+                if (cookie.secure) builder.secure()
+                if (cookie.httpOnly) builder.httpOnly()
+                if (cookie.persistent) builder.expiresAt(cookie.expiresAt)
+                builder.build()
+            }
+            clones.forEach { cookie ->
+                val identity = CookieIdentity(cookie.name, cookie.domain, cookie.path)
+                cookies.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
+                cookies.add(cookie)
+                messagesCookieIdentities.add(identity)
+            }
+            clones.mapTo(sortedSetOf()) { it.name }
+        }
+        if (copied.isNotEmpty()) sessionCookieChangeListener?.invoke()
+        return copied
+    }
+
     /** Checks whether a named cookie is currently valid for the supplied trusted URL. */
     @Synchronized
     fun hasCookie(url: HttpUrl, name: String): Boolean =
