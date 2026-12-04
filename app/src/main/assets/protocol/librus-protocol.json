@@ -292,6 +292,12 @@
       }
     },
     {
+      "id": "messages-outbox-detail",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/outbox/messages/{id}"
+    },
+    {
       "id": "messages-detail",
       "method": "GET",
       "baseUrlId": "messages",
