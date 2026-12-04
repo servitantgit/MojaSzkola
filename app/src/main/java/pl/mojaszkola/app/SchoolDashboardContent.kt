@@ -104,6 +104,7 @@ internal fun SchoolDashboardContent(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onLoadMessages: suspend (String) -> LibrusMessagesResult,
+    onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     childName: String,
     selectedHomeworkKind: String,
@@ -123,7 +124,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> MessagesContent(activeAccountId, onLoadMessages, onOpenMessage)
+            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage)
             5 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
@@ -277,10 +278,12 @@ private fun AccountSettingsContent(
 private fun MessagesContent(
     accountId: String?,
     onLoadMessages: suspend (String) -> LibrusMessagesResult,
+    onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var selectedFolder by remember(accountId) { mutableStateOf("inbox") }
     var messages by remember(accountId) { mutableStateOf<List<LibrusMessageSummary>>(emptyList()) }
     var unreadCount by remember(accountId) { mutableStateOf<Int?>(null) }
     var selectedMessage by remember(accountId) { mutableStateOf<LibrusMessageDetail?>(null) }
@@ -298,13 +301,13 @@ private fun MessagesContent(
             status = null
             technicalDiagnostic = null
             try {
-                when (val result = onLoadMessages(id)) {
+                when (val result = if (selectedFolder == "sent") onLoadSentMessages(id) else onLoadMessages(id)) {
                     is LibrusMessagesResult.Success -> {
                         messages = result.messages
                         unreadCount = result.unreadCount
                         cacheNotice = result.fromCache
                         technicalDiagnostic = result.diagnostic
-                        if (result.messages.isEmpty()) status = context.getString(R.string.messages_empty)
+                        if (result.messages.isEmpty()) status = if (selectedFolder == "sent") "Надісланих повідомлень немає." else context.getString(R.string.messages_empty)
                     }
                     is LibrusMessagesResult.Failure -> {
                         status = context.getString(R.string.messages_unavailable)
@@ -320,7 +323,7 @@ private fun MessagesContent(
         }
     }
 
-    LaunchedEffect(accountId) { refreshInbox() }
+    LaunchedEffect(accountId, selectedFolder) { refreshInbox() }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectedMessage == null) {
@@ -337,6 +340,18 @@ private fun MessagesContent(
                     Text(if (loading) stringResource(R.string.loading) else stringResource(R.string.messages_refresh))
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = selectedFolder == "inbox",
+                    onClick = { if (selectedFolder != "inbox") { selectedFolder = "inbox"; messages = emptyList(); status = null } },
+                    label = { Text("Вхідні") }
+                )
+                FilterChip(
+                    selected = selectedFolder == "sent",
+                    onClick = { if (selectedFolder != "sent") { selectedFolder = "sent"; messages = emptyList(); status = null } },
+                    label = { Text("Надіслані") }
+                )
+            }
             if (cacheNotice) {
                 Text(stringResource(R.string.messages_cache),
                     style = MaterialTheme.typography.bodySmall,
@@ -349,7 +364,7 @@ private fun MessagesContent(
             }
             messages.forEach { message ->
                 Card(
-                    Modifier.fillMaxWidth().clickable(enabled = !detailLoading) {
+                    Modifier.fillMaxWidth().clickable(enabled = !detailLoading && selectedFolder == "inbox") {
                         val id = accountId ?: return@clickable
                         scope.launch {
                             detailLoading = true
@@ -375,7 +390,7 @@ private fun MessagesContent(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(message.sender.ifBlank { context.getString(R.string.messages_unknown_sender) },
+                            Text(message.sender.ifBlank { if (selectedFolder == "sent") "Одержувач" else context.getString(R.string.messages_unknown_sender) },
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = if (message.isUnread) FontWeight.Bold else FontWeight.Medium)
