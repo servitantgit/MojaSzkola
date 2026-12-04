@@ -121,8 +121,12 @@ class LibrusMessagesSessionBootstrapTest {
                 "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" -> LibrusAuthenticationHttpResponse(
                     200, "{}", "application/json", null, request.url
                 )
-                "/wiadomosci2", "/wiadomosci3" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
-                "/api/me" -> LibrusAuthenticationHttpResponse(401, null, "text/html", null, request.url)
+                "/wiadomosci2" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/wiadomosci3" -> {
+                    addMessagesCookie(jar)
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                }
+                "/api/me" -> LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
                 else -> error("Unexpected endpoint")
             }
         }
@@ -132,6 +136,10 @@ class LibrusMessagesSessionBootstrapTest {
         assertFalse(result.ready)
         assertTrue(result.requiresReauthentication)
         assertTrue(result.diagnostic.contains("messages_api_me_status=401"))
+        assertTrue(result.diagnostic.contains("messages_cookie_names=WiadomosciSession"))
+        assertTrue(result.diagnostic.contains("wiadomosci2=status=200"))
+        assertTrue(result.diagnostic.contains("wiadomosci3=status=200"))
+        assertTrue(result.diagnostic.contains("final_endpoint=synergia.librus.pl/wiadomosci3"))
         assertFalse(result.diagnostic.contains("LID-AUTH-USER-TEST-123"))
     }
 
