@@ -168,12 +168,6 @@ class LibrusMessagesSessionBootstrap(
             HANDOFF_COOKIE_NAMES
         )
 
-        val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
-            ?: return Result(false, "messages_inbox_page=transport_error")
-        if (inboxPage.statusCode !in 200..299) {
-            return Result(false, "messages_inbox_page=${stage(inboxPage, includePath = true)}")
-        }
-
         // The reference opens the inbox and then runs its normal Wiadomości
         // bootstrap again; /api/me is checked by establishWithDiagnostics().
         val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
