@@ -194,8 +194,16 @@ class LibrusMessagesSessionBootstrapTest {
                 )
                 "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" ->
                     LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
-                "/wiadomosci2", "/wiadomosci3" ->
+                "/wiadomosci2" ->
                     LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/wiadomosci3" -> {
+                    jar.saveFromResponse(
+                        "https://synergia.librus.pl/".toHttpUrl(),
+                        listOf(Cookie.Builder().name("SDZIENNIKSID").value("synthetic-session")
+                            .hostOnlyDomain("synergia.librus.pl").path("/").secure().build())
+                    )
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                }
                 "/api/me" -> {
                     meRequests++
                     if (meRequests < 3) LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
@@ -219,6 +227,8 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
         assertTrue(visited.contains("/loguj/autologin-test-token"))
         assertTrue(visited.contains("/nowy/inbox"))
+        assertTrue(jar.hasCookie(messagesUrl, "SDZIENNIKSID"))
+        assertTrue(result.diagnostic.contains("messages_handoff_copied_cookie_names=SDZIENNIKSID"))
         assertTrue(result.diagnostic.contains("auto_login_token=success"))
         assertFalse(result.diagnostic.contains("autologin-test-token"))
     }
