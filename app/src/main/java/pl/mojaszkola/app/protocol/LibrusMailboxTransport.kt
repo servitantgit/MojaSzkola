@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.FormBody
@@ -96,7 +97,7 @@ class LibrusMailboxTransport internal constructor(
             throw CatalogValidationException("Mailbox request host is not allowed")
         }
 
-        val allowedHeaders = setOf("accept", "content-type", "referer", "requestkey", "user-agent")
+        val allowedHeaders = setOf("accept", "content-type", "referer", "requestkey", "user-agent", "x-requested-with")
         if (request.headers.names().any { it.lowercase() !in allowedHeaders }) {
             throw CatalogValidationException("Mailbox request contains unsupported headers")
         }
@@ -116,14 +117,14 @@ class LibrusMailboxTransport internal constructor(
     }
 
     private fun validateComposePost(request: Request, host: String, path: String) {
-        if (host != SYNERGIA_HOST || path != COMPOSE_SUBMIT_PATH) {
+        if (host != SYNERGIA_HOST || path !in setOf(COMPOSE_SUBMIT_PATH, RECIPIENTS_SUBMIT_PATH)) {
             throw CatalogValidationException("Mailbox POST destination is not allowed")
         }
-        val referer = request.header("Referer")?.let { runCatching { HttpUrl.get(it) }.getOrNull() }
-            ?: throw CatalogValidationException("Mailbox compose Referer is missing")
+        val referer = request.header("Referer")?.toHttpUrlOrNull()
+            ?: throw CatalogValidationException("Mailbox form Referer is missing")
         if (referer.scheme != "https" || referer.host != SYNERGIA_HOST || referer.port != 443 ||
             !COMPOSE_REFERER.matches(referer.encodedPath)
-        ) throw CatalogValidationException("Mailbox compose Referer is not allowed")
+        ) throw CatalogValidationException("Mailbox form Referer is not allowed")
 
         val body = request.body as? FormBody
             ?: throw CatalogValidationException("Mailbox POST must use URL-encoded form data")
@@ -131,13 +132,22 @@ class LibrusMailboxTransport internal constructor(
             throw CatalogValidationException("Mailbox form size is invalid")
         }
         val fields = (0 until body.size).mapTo(mutableSetOf()) { body.encodedName(it) }
-        val hasRecipient = "DoKogo" in fields || "DoKogo[]" in fields
-        if (!hasRecipient || "temat" !in fields || "tresc" !in fields || "wyslij" !in fields) {
-            throw CatalogValidationException("Mailbox compose form is incomplete")
+        if (request.header("Content-Type")?.substringBefore(';') != "application/x-www-form-urlencoded") {
+            throw CatalogValidationException("Mailbox form content type is invalid")
         }
-        if (request.header("Accept")?.contains("text/html", ignoreCase = true) != true ||
-            request.header("Content-Type")?.substringBefore(';') != "application/x-www-form-urlencoded"
-        ) throw CatalogValidationException("Mailbox compose headers are invalid")
+
+        if (path == COMPOSE_SUBMIT_PATH) {
+            val hasRecipient = "DoKogo" in fields || "DoKogo[]" in fields
+            if (!hasRecipient || "temat" !in fields || "tresc" !in fields || "wyslij" !in fields ||
+                request.header("Accept")?.contains("text/html", ignoreCase = true) != true
+            ) throw CatalogValidationException("Mailbox compose form is incomplete")
+        } else {
+            val required = setOf("poprzednia", "tabZaznaczonych", "czyWirtualneKlasy", "idGrupy")
+            if (!fields.containsAll(required) ||
+                request.header("Accept")?.contains("text/html", ignoreCase = true) != true ||
+                request.header("X-Requested-With")?.equals("XMLHttpRequest", ignoreCase = true) != true
+            ) throw CatalogValidationException("Mailbox recipient lookup form is incomplete")
+        }
     }
 
     private fun isAllowedReadPath(host: String, path: String): Boolean {
@@ -147,7 +157,7 @@ class LibrusMailboxTransport internal constructor(
                 path.startsWith("/api/inbox/") ||
                 path.startsWith("/api/outbox/") ||
                 path.startsWith("/api/sent/") ||
-                path.startsWith("/api/receivers/") ||
+                path.startsWith("/api/receivers") ||
                 path == "/api/tags"
         }
         return path == "/wiadomosci/5" ||
@@ -163,6 +173,7 @@ class LibrusMailboxTransport internal constructor(
         private const val MESSAGES_HOST = "wiadomosci.librus.pl"
         private const val SYNERGIA_HOST = "synergia.librus.pl"
         private const val COMPOSE_SUBMIT_PATH = "/wiadomosci/5"
+        private const val RECIPIENTS_SUBMIT_PATH = "/getRecipients"
         private val COMPOSE_REFERER = Regex("^/wiadomosci/(?:2/5|3/5/\\d+|2/5/\\d+)$")
         private val REDIRECT_CODES = 300..399
         private const val MAILBOX_USER_AGENT =
