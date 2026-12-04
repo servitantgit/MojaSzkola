@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-04
+
+- Resolve relative OAuth `goTo` targets against the scoped authorization URL used by the current Librus reference flow.
+- Extend safe inbox bootstrap diagnostics with the presence of the Synergia `oauth_token` and a messages-domain cookie, without exposing cookie values.
+- Add unit coverage for query-relative OAuth redirects and the new diagnostic fields.
+- Bump Android `versionName` to `0.1.49` and `versionCode` to `51`.
+
 ## [0.1.48] - 2026-12-04
 
 - Treat the observed HTTP 200 `Brak dostępu` response from the Wiadomości bootstrap as an expired-session signal; silently reauthenticate once with the account's locally encrypted credentials and retry the bootstrap once.
