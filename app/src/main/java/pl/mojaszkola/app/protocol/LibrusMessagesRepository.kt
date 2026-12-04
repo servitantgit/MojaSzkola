@@ -59,6 +59,8 @@ sealed interface LibrusMessageDetailResult {
 interface LibrusMessagesCache {
     fun readInbox(): List<LibrusMessageSummary>?
     fun writeInbox(messages: List<LibrusMessageSummary>)
+    fun readSent(): List<LibrusMessageSummary>? = null
+    fun writeSent(messages: List<LibrusMessageSummary>) {}
     fun readMessage(id: String): LibrusMessageDetail?
     fun writeMessage(message: LibrusMessageDetail)
 }
@@ -100,6 +102,46 @@ class LibrusMessagesRepository(
         val unreadCount = loadUnreadCount()
         return LibrusMessagesResult.Success(parsed, unreadCount)
     }
+
+    /** Loads the independently paginated sent folder from the observed messages SPA API. */
+    fun loadSent(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
+        require(page >= 1 && limit in 1..100)
+        val request = runCatching {
+            requestFactory.create(
+                SENT_ENDPOINT_ID,
+                queryParameters = mapOf("page" to page.toString(), "limit" to limit.toString(), "sort" to "date:DESC")
+            ).newBuilder()
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Referer", MESSAGES_INBOX_REFERER)
+                .build()
+        }.getOrElse { return withSentDiagnostic("sent_request_build=${it::class.simpleName}") }
+        val response = runCatching { executor.execute(request) }
+            .getOrElse { return withSentDiagnostic("sent_transport_exception=${it::class.simpleName}") }
+        val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
+        val contentType = response.contentType?.substringBefore(';')?.take(80) ?: "missing"
+        if (response.statusCode == 401) return LibrusMessagesResult.Unauthorized
+        if (response.statusCode !in 200..299) {
+            return withSentDiagnostic("sent_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
+        }
+        if (!isJson(response.contentType) || response.body.isNullOrBlank()) {
+            return withSentDiagnostic("sent_content_type=$contentType; endpoint=$endpoint")
+        }
+        val root = runCatching { json.parseToJsonElement(response.body!!) as? JsonObject }.getOrNull()
+            ?: return withSentDiagnostic("sent_json=invalid_object; endpoint=$endpoint")
+        val collection = root["data"] as? JsonArray
+            ?: return withSentDiagnostic("sent_json=data_array_missing; endpoint=$endpoint")
+        val parsed = collection.mapNotNull { parseSummary(it, sent = true) }
+        if (collection.isNotEmpty() && parsed.isEmpty()) {
+            return withSentDiagnostic("sent_json=unrecognized_message_fields; item_count=${collection.size}; endpoint=$endpoint")
+        }
+        runCatching { cache.writeSent(parsed) }
+        return LibrusMessagesResult.Success(parsed, null)
+    }
+
+    private fun withSentDiagnostic(diagnostic: String): LibrusMessagesResult =
+        runCatching { cache.readSent() }.getOrNull()?.let {
+            LibrusMessagesResult.Success(it, null, true, diagnostic)
+        } ?: LibrusMessagesResult.Failure(diagnostic)
 
     /** Fetching full details intentionally uses Librus' read endpoint and marks the message read. */
     fun openMessage(id: String): LibrusMessageDetailResult {
@@ -151,11 +193,14 @@ class LibrusMessagesRepository(
         runCatching { cache.readMessage(id) }.getOrNull()?.let { LibrusMessageDetailResult.Success(it, true) }
             ?: LibrusMessageDetailResult.Unavailable
 
-    private fun parseSummary(element: JsonElement): LibrusMessageSummary? {
+    private fun parseSummary(element: JsonElement, sent: Boolean = false): LibrusMessageSummary? {
         val item = element as? JsonObject ?: return null
         val id = item.string("messageId")
         if (id.isBlank()) return null
-        val sender = item.string("senderName").ifBlank {
+        val sender = if (sent) {
+            sequenceOf("recipientName", "receiverName", "toName").map(item::string).firstOrNull(String::isNotBlank)
+                ?: listOf(item.string("recipientFirstName"), item.string("recipientLastName")).filter(String::isNotBlank).joinToString(" ")
+        } else item.string("senderName").ifBlank {
             listOf(item.string("senderFirstName"), item.string("senderLastName")).filter(String::isNotBlank).joinToString(" ")
         }
         return LibrusMessageSummary(
@@ -224,6 +269,7 @@ class LibrusMessagesRepository(
         const val INBOX_ENDPOINT_ID = "messages-inbox"
         const val UNREAD_COUNT_ENDPOINT_ID = "messages-unread-count"
         const val MESSAGE_DETAIL_ENDPOINT_ID = "messages-detail"
+        const val SENT_ENDPOINT_ID = "messages-outbox"
         private const val MESSAGES_INBOX_REFERER = "https://wiadomosci.librus.pl/nowy/inbox"
     }
 }
