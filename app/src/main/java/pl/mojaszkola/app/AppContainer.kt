@@ -742,6 +742,37 @@ class AppContainer(
             }
         } finally { lock.unlock() }
     }
+    fun openLibrusSentMessage(accountId: String, messageId: String): LibrusMessageDetailResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return LibrusMessageDetailResult.Unavailable
+        return try {
+            when (prepareMessagesSession(accountId, id)) {
+                MessagesSessionPreparation.Ready -> Unit
+                MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
+                MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
+            }
+            if (!bootstrapMessagesSession(id).ready) return LibrusMessageDetailResult.Unavailable
+            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                ?: return LibrusMessageDetailResult.Unavailable
+            val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
+            when (val result = repository.openSentMessage(messageId)) {
+                LibrusMessageDetailResult.Unauthorized -> {
+                    if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
+                        if (bootstrapMessagesSession(id).ready) repository.openSentMessage(messageId)
+                        else LibrusMessageDetailResult.Unavailable
+                    } else {
+                        if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) {
+                            librusAccountRegistry.markRequiresLogin(accountId)
+                        }
+                        LibrusMessageDetailResult.Unauthorized
+                    }
+                }
+                else -> result
+            }
+        } finally { lock.unlock() }
+    }
+
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
         val id = LibrusAccountId.fromValue(accountId)
         val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusTimetableResult.Unknown }
