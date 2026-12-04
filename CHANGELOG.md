@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.39] - 2026-12-04
+
+- Replace the permanent app-name heading with a compact section header showing the active child, a sync shortcut, and an overflow menu for settings/account management.
 - Retry the selected timetable-week request once after a transient network failure or HTTP 5xx during synchronization, before falling back to cached data.
+- Bump Android `versionName` to `0.1.39` and `versionCode` to `41`.
 
 ## [0.1.38] - 2026-12-04
 
