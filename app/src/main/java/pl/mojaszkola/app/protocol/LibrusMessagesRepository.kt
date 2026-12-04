@@ -143,28 +143,38 @@ class LibrusMessagesRepository(
             LibrusMessagesResult.Success(it, null, true, diagnostic)
         } ?: LibrusMessagesResult.Failure(diagnostic)
 
-    /** Fetching full details intentionally uses Librus' read endpoint and marks the message read. */
-    fun openMessage(id: String): LibrusMessageDetailResult {
+    /** Fetching incoming details intentionally uses Librus' read endpoint and marks the message read. */
+    fun openMessage(id: String): LibrusMessageDetailResult =
+        openMessageFromFolder(id, MESSAGE_DETAIL_ENDPOINT_ID, sent = false)
+
+    /** Sent messages use their own detail route and must not mutate inbox read state. */
+    fun openSentMessage(id: String): LibrusMessageDetailResult =
+        openMessageFromFolder(id, SENT_DETAIL_ENDPOINT_ID, sent = true)
+
+    private fun openMessageFromFolder(id: String, endpointId: String, sent: Boolean): LibrusMessageDetailResult {
         if (!id.matches(Regex("[A-Za-z0-9_-]{1,96}"))) return LibrusMessageDetailResult.Unknown
+        val cacheId = if (sent) "sent_$id" else id
         val request = runCatching {
-            withMessagesHeaders(requestFactory.create(MESSAGE_DETAIL_ENDPOINT_ID, pathParameters = mapOf("id" to id)))
+            withMessagesHeaders(requestFactory.create(endpointId, pathParameters = mapOf("id" to id)))
         }.getOrNull() ?: return LibrusMessageDetailResult.Unknown
         val response = runCatching { executor.execute(request) }.getOrNull()
-            ?: return cachedMessage(id)
+            ?: return cachedMessage(cacheId)
         if (response.statusCode == 401 || response.statusCode == 403) return LibrusMessageDetailResult.Unauthorized
         if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) {
-            return cachedMessage(id)
+            return cachedMessage(cacheId)
         }
         val root = runCatching { json.parseToJsonElement(response.body!!) as? JsonObject }.getOrNull()
             ?: return LibrusMessageDetailResult.Unknown
         val data = root["data"] as? JsonObject ?: return LibrusMessageDetailResult.Unknown
-        val message = parseDetail(data) ?: return LibrusMessageDetailResult.Unknown
-        runCatching { cache.writeMessage(message) }
-        runCatching {
-            val current = cache.readInbox().orEmpty()
-            cache.writeInbox(current.map { item ->
-                if (item.id == id) item.copy(readAt = message.readAt ?: item.readAt ?: "read") else item
-            })
+        val message = parseDetail(data, sent) ?: return LibrusMessageDetailResult.Unknown
+        runCatching { cache.writeMessage(message.copy(id = cacheId)) }
+        if (!sent) {
+            runCatching {
+                val current = cache.readInbox().orEmpty()
+                cache.writeInbox(current.map { item ->
+                    if (item.id == id) item.copy(readAt = message.readAt ?: item.readAt ?: "read") else item
+                })
+            }
         }
         return LibrusMessageDetailResult.Success(message)
     }
@@ -214,10 +224,13 @@ class LibrusMessagesRepository(
         )
     }
 
-    private fun parseDetail(item: JsonObject): LibrusMessageDetail? {
+    private fun parseDetail(item: JsonObject, sent: Boolean = false): LibrusMessageDetail? {
         val id = item.string("messageId")
         if (id.isBlank()) return null
-        val sender = item.string("senderName").ifBlank {
+        val sender = if (sent) {
+            sequenceOf("recipientName", "receiverName", "toName").map(item::string).firstOrNull(String::isNotBlank)
+                ?: listOf(item.string("recipientFirstName"), item.string("recipientLastName")).filter(String::isNotBlank).joinToString(" ")
+        } else item.string("senderName").ifBlank {
             listOf(item.string("senderFirstName"), item.string("senderLastName")).filter(String::isNotBlank).joinToString(" ")
         }
         return LibrusMessageDetail(
@@ -270,6 +283,7 @@ class LibrusMessagesRepository(
         const val UNREAD_COUNT_ENDPOINT_ID = "messages-unread-count"
         const val MESSAGE_DETAIL_ENDPOINT_ID = "messages-detail"
         const val SENT_ENDPOINT_ID = "messages-outbox"
+        const val SENT_DETAIL_ENDPOINT_ID = "messages-outbox-detail"
         private const val MESSAGES_INBOX_REFERER = "https://wiadomosci.librus.pl/nowy/inbox"
     }
 }
