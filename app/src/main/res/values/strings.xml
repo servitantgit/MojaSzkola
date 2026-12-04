@@ -72,6 +72,7 @@
     <string name="checking">Sprawdzanie…</string>
     <string name="check_updates">Sprawdź aktualizacje</string>
     <string name="settings_language">Język interfejsu</string>
+    <string name="language_settings_description">Wybierz język menu i komunikatów systemowych.</string>
     <string name="ukrainian_language">Ukraiński</string>
     <string name="restored_local_data">Sesja została przywrócona lokalnie. Dane mogą pochodzić z pamięci podręcznej.</string>
     <string name="saved_data_display">Wyświetlane są dane zapisane na urządzeniu.</string>

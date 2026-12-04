@@ -56,4 +56,18 @@ class SyncDiagnosticCatalogTest {
         assertEquals("004", SyncDiagnosticCatalog.create("", "", SyncDiagnosticCodes.RATE_LIMITED).code)
         assertEquals("005", SyncDiagnosticCatalog.create("", "", SyncDiagnosticCodes.LIBRUS_SERVER_ERROR).code)
     }
+    @Test
+    fun diagnosticCatalogUsesSelectedDefaultLocaleForPolishMessages() {
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("pl"))
+            val diagnostic = SyncDiagnosticCatalog.create("Dziecko", "Оцінки", SyncDiagnosticCodes.SESSION_EXPIRED)
+            assertEquals("Wymagane ponowne logowanie", diagnostic.title)
+            assertEquals("Oceny", diagnostic.module)
+            assert(diagnostic.message.contains("Dane lokalne nie zostały usunięte"))
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
+
 }

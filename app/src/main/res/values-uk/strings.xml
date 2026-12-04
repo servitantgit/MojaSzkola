@@ -72,6 +72,7 @@
     <string name="checking">Перевірка…</string>
     <string name="check_updates">Перевірити оновлення</string>
     <string name="settings_language">Мова інтерфейсу</string>
+    <string name="language_settings_description">Оберіть мову меню та системних повідомлень.</string>
     <string name="ukrainian_language">Українська</string>
     <string name="restored_local_data">Сесію відновлено локально. Дані можуть бути з кешу.</string>
     <string name="saved_data_display">Відображаються збережені на пристрої дані.</string>

@@ -294,6 +294,7 @@ private fun MojaSzkolaApp(
     var appUpdateStartingDownload by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -514,11 +515,29 @@ private fun MojaSzkolaApp(
                                     }
                                 }
                             }
-                            TextButton(
-                                onClick = refreshAll,
-                                enabled = !refreshingAll
-                            ) {
-                                Text(if (refreshingAll) "…" else "Оновити")
+                            Box {
+                                TextButton(onClick = { languageMenuExpanded = true }) {
+                                    Text(if (AppLocale.language(context) == AppLocale.POLISH) "PL  ⌄" else "UK  ⌄")
+                                }
+                                DropdownMenu(
+                                    expanded = languageMenuExpanded,
+                                    onDismissRequest = { languageMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Polski") },
+                                        onClick = {
+                                            languageMenuExpanded = false
+                                            AppLocale.setLanguage(context, AppLocale.POLISH)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Українська") },
+                                        onClick = {
+                                            languageMenuExpanded = false
+                                            AppLocale.setLanguage(context, AppLocale.UKRAINIAN)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

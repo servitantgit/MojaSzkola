@@ -147,7 +147,7 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeading("Синхронізація")
+                SectionHeading(stringResource(R.string.synchronization_label))
                 Text(
                     restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
                     else "Відображаються збережені на пристрої дані.",
@@ -167,26 +167,26 @@ private fun AccountSettingsContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Останнє оновлення Librus", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.last_librus_update), fontWeight = FontWeight.SemiBold)
                         Text(
-                            latestUpdate?.let { formatFreshness(it) } ?: "Ще не оновлювалося",
+                            latestUpdate?.let { formatFreshness(it) } ?: stringResource(R.string.never_updated),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
-                        if (freshnessExpanded) "Згорнути ▲" else "Подробиці ▼",
+                        if (freshnessExpanded) stringResource(R.string.collapse) else stringResource(R.string.details_expand),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 if (freshnessExpanded) {
-                    listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
-                        "Оцінки" to "grades", "Завдання" to "homework").forEach { (label, key) ->
+                    listOf(stringResource(R.string.profile) to "profile", stringResource(R.string.school_class) to "class", stringResource(R.string.timetable) to "timetable",
+                        stringResource(R.string.grades) to "grades", stringResource(R.string.tasks) to "homework").forEach { (label, key) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(label, style = MaterialTheme.typography.bodySmall)
                             Text(
-                                dashboardFreshness[key]?.let { formatFreshness(it) } ?: "Не оновлювалося",
+                                dashboardFreshness[key]?.let { formatFreshness(it) } ?: stringResource(R.string.not_updated),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -194,7 +194,7 @@ private fun AccountSettingsContent(
                     }
                 }
                 Button(onClick = onRefreshAll, enabled = !refreshingAll, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
+                    Text(if (refreshingAll) stringResource(R.string.updating) else stringResource(R.string.sync_from_librus))
                 }
             }
         }
@@ -230,7 +230,7 @@ private fun AccountSettingsContent(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeading("Мова інтерфейсу")
-                Text("Оберіть мову меню та системних повідомлень.", style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.language_settings_description), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
