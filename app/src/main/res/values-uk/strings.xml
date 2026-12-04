@@ -284,4 +284,5 @@
     <string name="messages_unknown_sender">Невідомий відправник</string>
     <string name="messages_no_subject">Без теми</string>
     <string name="messages_empty_body">Повідомлення не містить тексту.</string>
+    <string name="messages_diagnostic">Технічна діагностика: %1$s</string>
 </resources>
