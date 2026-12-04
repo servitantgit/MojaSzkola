@@ -70,6 +70,10 @@ class LibrusCookieJar : CookieJar {
         return REQUIRED_SESSION_COOKIES.all { it in names }
     }
 
+    /** Checks whether at least one valid cookie will be sent to the supplied trusted URL. */
+    @Synchronized
+    fun hasAnyCookie(url: HttpUrl): Boolean = loadForRequest(url).isNotEmpty()
+
     /** Checks whether a named cookie is currently valid for the supplied trusted URL. */
     @Synchronized
     fun hasCookie(url: HttpUrl, name: String): Boolean =

@@ -31,7 +31,7 @@ import pl.mojaszkola.app.protocol.LibrusMessagesResult
 import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessageDetail
 import pl.mojaszkola.app.protocol.LibrusMessageSummary
-import okhttp3.Request
+import pl.mojaszkola.app.protocol.LibrusMessagesSessionBootstrap
 import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusTimetableRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableCache
@@ -603,13 +603,8 @@ class AppContainer(
     }
 
     /** Establishes Librus' separate messages-domain session on demand. */
-    private fun bootstrapMessagesSession(id: LibrusAccountId) {
-        runCatching {
-            accountTransport(id).execute(
-                Request.Builder().url("https://synergia.librus.pl/wiadomosci3").get().build()
-            )
-        }
-    }
+    private fun bootstrapMessagesSession(id: LibrusAccountId): Boolean =
+        LibrusMessagesSessionBootstrap(accountTransport(id), accountRuntime(id).cookieJar).establish()
 
     fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
         val id = LibrusAccountId.fromValue(accountId)
@@ -621,14 +616,13 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Unavailable
             }
-            bootstrapMessagesSession(id)
+            if (!bootstrapMessagesSession(id)) return LibrusMessagesResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessagesResult.Unavailable
             val repository = LibrusMessagesRepository(requestFactory, accountTransport(id), messagesCache(id))
             when (val result = repository.loadInbox()) {
                 LibrusMessagesResult.Unauthorized -> {
                     if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        bootstrapMessagesSession(id)
-                        repository.loadInbox()
+                        if (bootstrapMessagesSession(id)) repository.loadInbox() else LibrusMessagesResult.Unavailable
                     }
                     else {
                         if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) librusAccountRegistry.markRequiresLogin(accountId)
@@ -650,14 +644,13 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
             }
-            bootstrapMessagesSession(id)
+            if (!bootstrapMessagesSession(id)) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
             val repository = LibrusMessagesRepository(requestFactory, accountTransport(id), messagesCache(id))
             when (val result = repository.openMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
                     if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        bootstrapMessagesSession(id)
-                        repository.openMessage(messageId)
+                        if (bootstrapMessagesSession(id)) repository.openMessage(messageId) else LibrusMessageDetailResult.Unavailable
                     }
                     else {
                         if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) librusAccountRegistry.markRequiresLogin(accountId)

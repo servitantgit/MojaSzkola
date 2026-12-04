@@ -49,7 +49,7 @@ Community implementations observed these read endpoints:
 - `GET /inbox/messages/{messageId}` — full message details. Fetching details is observed to update the message's read state.
 - `GET /inbox/messages?unreadOnly=1&page=1&limit=20` — unread-only list.
 
-The messages service uses a separate domain session. A community client documents a Synergia OAuth bootstrap through `GET https://synergia.librus.pl/wiadomosci3`, which establishes the MultiDomainLogon session for `wiadomosci.librus.pl`. This is observed behavior, not an official endpoint contract.
+The messages service uses a separate domain session. A community client documents a Synergia OAuth bootstrap through `GET https://synergia.librus.pl/wiadomosci3`, which establishes the MultiDomainLogon session for `wiadomosci.librus.pl`. This is observed behavior, not an official endpoint contract. The Android client must validate the bootstrap response and confirm that a valid cookie will be sent to the messages API host before calling the inbox API; otherwise a failed cross-domain handoff can be misreported as a bad Synergia login.
 
 References:
 - https://github.com/emsi/librus_pyapi
