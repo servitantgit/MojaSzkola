@@ -93,6 +93,7 @@ class LibrusMessagesSessionBootstrapTest {
             visited
         )
         assertTrue(result.diagnostic.contains("messages_session=ready"))
+        assertTrue(result.diagnostic.contains("messages_refresh_token=status=200"))
         assertTrue(result.diagnostic.contains("messages_cookie_present=true"))
         assertFalse(result.diagnostic.contains("LID-AUTH-USER-TEST-123"))
     }
