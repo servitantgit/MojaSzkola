@@ -107,6 +107,15 @@ jobs:
           cp "$APK" "release/mojaszkola-$RELEASE_VERSION.apk"
           sha256sum "release/mojaszkola-$RELEASE_VERSION.apk" > "release/mojaszkola-$RELEASE_VERSION.apk.sha256"
 
+      - name: Upload signed APK for personal testing
+        if: steps.release.outputs.publish == 'true' && contains(github.event.head_commit.message, '[publish-release]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: mojaszkola-release-apk
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Verify public releases repository credential
         if: steps.release.outputs.publish == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
         env:
