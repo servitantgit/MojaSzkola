@@ -20,6 +20,7 @@ class LibrusMessagesRepositoryTest {
             {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
             {"id":"messages-unread-count","method":"GET","baseUrlId":"messages","path":"/inbox/unreadMessagesCount"},
             {"id":"messages-outbox","method":"GET","baseUrlId":"messages","path":"/outbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
+            {"id":"messages-outbox-detail","method":"GET","baseUrlId":"messages","path":"/outbox/messages/{id}"},
             {"id":"messages-detail","method":"GET","baseUrlId":"messages","path":"/inbox/messages/{id}"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -110,6 +111,27 @@ class LibrusMessagesRepositoryTest {
         assertEquals("Test message", result.message.body)
         assertEquals("2026-12-04 10:05", result.message.readAt)
         assertFalse(cache.inbox!!.single().isUnread)
+    }
+
+    @Test fun opensSentMessageWithoutChangingInboxReadState() {
+        val cache = MemoryCache()
+        cache.inbox = listOf(LibrusMessageSummary("17", "Jan Nowak", "Spotkanie", "Treść", "2026-12-04", null))
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            assertEquals("/api/outbox/messages/sent-9", request.url.encodedPath)
+            LibrusAuthenticationHttpResponse(
+                200,
+                """{"data":{"messageId":"sent-9","recipientName":"Anna Kowalska","topic":"Odpowiedź","Message":"VGVzdCBzZW50","sendDate":"2026-12-04 11:00","attachments":[]}}""",
+                "application/json", null, request.url
+            )
+        }, cache)
+
+        val result = repository.openSentMessage("sent-9") as LibrusMessageDetailResult.Success
+
+        assertEquals("sent-9", result.message.id)
+        assertEquals("Anna Kowalska", result.message.sender)
+        assertEquals("Test sent", result.message.body)
+        assertEquals("Test sent", cache.details["sent_sent-9"]?.body)
+        assertTrue(cache.inbox!!.single().isUnread)
     }
 
     @Test fun unauthorizedInboxDoesNotReplaceExistingCache() {
