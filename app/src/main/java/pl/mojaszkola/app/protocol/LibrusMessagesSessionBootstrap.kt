@@ -34,6 +34,8 @@ class LibrusMessagesSessionBootstrap(
         }
         val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
         val contentType = response.contentType?.substringBefore(';')?.take(80) ?: "missing"
+        val oauthTokenPresent = cookieJar.hasCookie(SYNERGIA_OAUTH_URL, OAUTH_TOKEN_COOKIE)
+        val messagesCookiePresent = cookieJar.hasAnyCookie(MESSAGES_API_URL)
         if (response.statusCode !in 200..299) {
             return Result(false, "bootstrap_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
         }
@@ -45,16 +47,15 @@ class LibrusMessagesSessionBootstrap(
             val responseCookies = response.setCookieNames.sorted().joinToString(",").ifBlank { "none" }
             return Result(
                 ready = false,
-                diagnostic = "bootstrap_access_denied=true; http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint; body_length=${body.length}; denial_marker_count=$markerCount; response_cookie_names=$responseCookies",
+                diagnostic = "bootstrap_access_denied=true; http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint; body_length=${body.length}; denial_marker_count=$markerCount; response_cookie_names=$responseCookies; oauth_token_present=$oauthTokenPresent; messages_cookie_present=$messagesCookiePresent",
                 requiresReauthentication = true
             )
         }
 
-        val cookieAvailable = cookieJar.hasAnyCookie(MESSAGES_API_URL)
-        if (!cookieAvailable) {
-            return Result(false, "bootstrap_cookie_for_messages_host=false; http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
+        if (!messagesCookiePresent) {
+            return Result(false, "bootstrap_cookie_for_messages_host=false; http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint; oauth_token_present=$oauthTokenPresent")
         }
-        return Result(true, "bootstrap=ok; http_status=${response.statusCode}; endpoint=$endpoint; cookie_for_messages_host=true")
+        return Result(true, "bootstrap=ok; http_status=${response.statusCode}; endpoint=$endpoint; oauth_token_present=$oauthTokenPresent; cookie_for_messages_host=true")
     }
 
     /**
@@ -82,6 +83,8 @@ class LibrusMessagesSessionBootstrap(
     companion object {
         private const val BOOTSTRAP_URL = "https://synergia.librus.pl/wiadomosci3"
         private const val ACCESS_DENIED_TEXT = "Brak dostępu"
+        private const val OAUTH_TOKEN_COOKIE = "oauth_token"
+        private val SYNERGIA_OAUTH_URL = "https://synergia.librus.pl/OAuth/Authorization".toHttpUrl()
         private val MESSAGES_API_URL = "https://wiadomosci.librus.pl/api/".toHttpUrl()
     }
 }
