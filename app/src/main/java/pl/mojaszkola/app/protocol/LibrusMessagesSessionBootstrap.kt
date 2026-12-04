@@ -28,25 +28,33 @@ class LibrusMessagesSessionBootstrap(
     fun establish(): Boolean = establishWithDiagnostics().ready
 
     fun establishWithDiagnostics(): Result {
+        // Match the proven WolnaSzkola activation order: refresh the Synergia OAuth
+        // cookie before TokenInfo/UserInfo and the two cross-domain hand-off pages.
+        // This is best-effort, as in the reference client; /api/me remains authoritative.
+        val refreshToken = execute(REFRESH_TOKEN_ENDPOINT_ID)
+        val refreshTrace = refreshToken?.let {
+            "messages_refresh_token=${stage(it, includePath = true)}"
+        } ?: "messages_refresh_token=transport_error"
+
         val tokenInfo = execute(TOKEN_INFO_ENDPOINT_ID)
-            ?: return Result(false, "messages_token_info=transport_error")
+            ?: return Result(false, "messages_token_info=transport_error; $refreshTrace")
         if (tokenInfo.statusCode !in 200..299 || !isJson(tokenInfo.contentType) || tokenInfo.body.isNullOrBlank()) {
-            return Result(false, "messages_token_info=${stage(tokenInfo, includePath = true)}")
+            return Result(false, "messages_token_info=${stage(tokenInfo, includePath = true)}; $refreshTrace")
         }
 
         val tokenInfoObject = runCatching {
             json.parseToJsonElement(tokenInfo.body!!) as? JsonObject
-        }.getOrNull() ?: return Result(false, "messages_token_info_json=invalid")
+        }.getOrNull() ?: return Result(false, "messages_token_info_json=invalid; $refreshTrace")
         val tokenData = tokenInfoObject["data"] as? JsonObject ?: tokenInfoObject
         val userIdentifier = (tokenData["UserIdentifier"] as? JsonPrimitive)?.content?.trim().orEmpty()
         if (!userIdentifier.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
-            return Result(false, "messages_user_identifier=missing_or_invalid")
+            return Result(false, "messages_user_identifier=missing_or_invalid; $refreshTrace")
         }
 
         val userInfo = execute(USER_INFO_ENDPOINT_ID, mapOf("id" to userIdentifier))
-            ?: return Result(false, "messages_user_info=transport_error")
+            ?: return Result(false, "messages_user_info=transport_error; $refreshTrace")
         if (userInfo.statusCode !in 200..299) {
-            return Result(false, "messages_user_info=${stage(userInfo)}")
+            return Result(false, "messages_user_info=${stage(userInfo)}; $refreshTrace")
         }
 
         val wiadomosci2 = execute(WIADOMOSCI2_ENDPOINT_ID)
@@ -70,7 +78,7 @@ class LibrusMessagesSessionBootstrap(
         if (me.statusCode == 401 || me.statusCode == 403) {
             return Result(
                 ready = false,
-                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $handoffTrace",
+                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $refreshTrace; $handoffTrace",
                 requiresReauthentication = true
             )
         }
@@ -90,7 +98,7 @@ class LibrusMessagesSessionBootstrap(
 
         return Result(
             ready = true,
-            diagnostic = "messages_session=ready; token_info=${stage(tokenInfo, includePath = true)}; $handoffTrace; api_me_status=${me.statusCode}; messages_cookie_present=$cookiePresent; $cookieTrace"
+            diagnostic = "messages_session=ready; token_info=${stage(tokenInfo, includePath = true)}; $handoffTrace; api_me_status=${me.statusCode}; messages_cookie_present=$cookiePresent; $cookieTrace; $refreshTrace"
         )
     }
 
@@ -210,6 +218,7 @@ class LibrusMessagesSessionBootstrap(
     }
 
     companion object {
+        const val REFRESH_TOKEN_ENDPOINT_ID = "messages-refresh-token"
         const val TOKEN_INFO_ENDPOINT_ID = "token-info"
         const val USER_INFO_ENDPOINT_ID = "messages-user-info"
         const val WIADOMOSCI2_ENDPOINT_ID = "messages-bootstrap-wiadomosci2"
