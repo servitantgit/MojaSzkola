@@ -200,7 +200,9 @@ class LibrusMessagesSessionBootstrap(
     /** Emits only status, media type, and an allowlisted final host/path. Never emits query strings or bodies. */
     private fun stage(response: LibrusAuthenticationHttpResponse, includePath: Boolean = false): String {
         val endpoint = if (includePath) {
-            "${response.finalUrl.host}${response.finalUrl.encodedPath}"
+            val path = response.finalUrl.encodedPath
+            val safePath = path.takeIf { it in SAFE_DIAGNOSTIC_PATHS } ?: "/<redacted>"
+            "${response.finalUrl.host}$safePath"
         } else {
             response.finalUrl.host
         }
@@ -220,5 +222,11 @@ class LibrusMessagesSessionBootstrap(
         private val SYNERGIA_ROOT_URL = "https://synergia.librus.pl/".toHttpUrl()
         private val MESSAGES_ROOT_URL = "https://wiadomosci.librus.pl/".toHttpUrl()
         private val HANDOFF_COOKIE_NAMES = setOf("DZIENNIKSID", "SDZIENNIKSID", "oauth_token", "DeviceCookie")
+        private val SAFE_DIAGNOSTIC_PATHS = setOf(
+            "/gateway/api/2.0/Auth/TokenInfo/",
+            "/wiadomosci2",
+            "/wiadomosci3",
+            "/nowy/inbox"
+        )
     }
 }
