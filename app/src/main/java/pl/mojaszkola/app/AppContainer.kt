@@ -629,7 +629,8 @@ class AppContainer(
 
     /** Establishes Librus' separate messages-domain session on demand. */
     private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result =
-        LibrusMessagesSessionBootstrap(accountTransport(id), accountRuntime(id).cookieJar).establishWithDiagnostics()
+        LibrusMessagesSessionBootstrap(accountTransport(id), accountRuntime(id).cookieJar)
+            .establishWithRecovery { tryAutomaticLibrusReauthentication(id) }
 
     fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
         val id = LibrusAccountId.fromValue(accountId)
