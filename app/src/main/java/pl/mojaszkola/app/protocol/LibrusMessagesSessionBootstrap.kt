@@ -31,7 +31,7 @@ class LibrusMessagesSessionBootstrap(
         val tokenInfo = execute(TOKEN_INFO_ENDPOINT_ID)
             ?: return Result(false, "messages_token_info=transport_error")
         if (tokenInfo.statusCode !in 200..299 || !isJson(tokenInfo.contentType) || tokenInfo.body.isNullOrBlank()) {
-            return Result(false, "messages_token_info_status=${tokenInfo.statusCode}; content_type=${safeContentType(tokenInfo.contentType)}")
+            return Result(false, "messages_token_info=${stage(tokenInfo, includePath = true)}")
         }
 
         val tokenInfoObject = runCatching {
@@ -46,33 +46,42 @@ class LibrusMessagesSessionBootstrap(
         val userInfo = execute(USER_INFO_ENDPOINT_ID, mapOf("id" to userIdentifier))
             ?: return Result(false, "messages_user_info=transport_error")
         if (userInfo.statusCode !in 200..299) {
-            return Result(false, "messages_user_info_status=${userInfo.statusCode}")
+            return Result(false, "messages_user_info=${stage(userInfo)}")
         }
 
         val wiadomosci2 = execute(WIADOMOSCI2_ENDPOINT_ID)
             ?: return Result(false, "messages_handoff_wiadomosci2=transport_error")
+        if (wiadomosci2.statusCode !in 200..299) {
+            return Result(false, "messages_handoff_wiadomosci2=${stage(wiadomosci2, includePath = true)}")
+        }
         val wiadomosci3 = execute(WIADOMOSCI3_ENDPOINT_ID)
             ?: return Result(false, "messages_handoff_wiadomosci3=transport_error")
+        if (wiadomosci3.statusCode !in 200..299) {
+            return Result(false, "messages_handoff_wiadomosci3=${stage(wiadomosci3, includePath = true)}")
+        }
 
         val me = execute(MESSAGES_ME_ENDPOINT_ID)
             ?: return Result(false, "messages_api_me=transport_error")
         val contentType = safeContentType(me.contentType)
-        val cookiePresent = cookieJar.hasAnyCookie(MESSAGES_API_URL)
+        val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
+        val cookiePresent = cookieNames.isNotEmpty()
+        val handoffTrace = "user_info=${stage(userInfo)}; wiadomosci2=${stage(wiadomosci2, includePath = true)}; wiadomosci3=${stage(wiadomosci3, includePath = true)}"
+        val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
         if (me.statusCode == 401 || me.statusCode == 403) {
             return Result(
                 ready = false,
-                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent",
+                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $handoffTrace",
                 requiresReauthentication = true
             )
         }
         if (me.statusCode !in 200..299) {
-            return Result(false, "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent")
+            return Result(false, "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $handoffTrace")
         }
         if (!isJson(me.contentType) || me.body.isNullOrBlank()) {
             val htmlResponse = me.contentType?.contains("text/html", ignoreCase = true) == true
             return Result(
                 ready = false,
-                diagnostic = "messages_api_me_content_type=$contentType; messages_cookie_present=$cookiePresent",
+                diagnostic = "messages_api_me_content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $handoffTrace",
                 requiresReauthentication = htmlResponse
             )
         }
@@ -81,7 +90,7 @@ class LibrusMessagesSessionBootstrap(
 
         return Result(
             ready = true,
-            diagnostic = "messages_session=ready; token_info_status=${tokenInfo.statusCode}; user_info_status=${userInfo.statusCode}; wiadomosci2_status=${wiadomosci2.statusCode}; wiadomosci3_status=${wiadomosci3.statusCode}; api_me_status=${me.statusCode}; messages_cookie_present=$cookiePresent"
+            diagnostic = "messages_session=ready; token_info=${stage(tokenInfo, includePath = true)}; $handoffTrace; api_me_status=${me.statusCode}; messages_cookie_present=$cookiePresent; $cookieTrace"
         )
     }
 
@@ -113,6 +122,16 @@ class LibrusMessagesSessionBootstrap(
 
     private fun safeContentType(value: String?): String =
         value?.substringBefore(';')?.take(80) ?: "missing"
+
+    /** Emits only status, media type, and an allowlisted final host/path. Never emits query strings or bodies. */
+    private fun stage(response: LibrusAuthenticationHttpResponse, includePath: Boolean = false): String {
+        val endpoint = if (includePath) {
+            "${response.finalUrl.host}${response.finalUrl.encodedPath}"
+        } else {
+            response.finalUrl.host
+        }
+        return "status=${response.statusCode},content_type=${safeContentType(response.contentType)},final_endpoint=$endpoint"
+    }
 
     companion object {
         const val TOKEN_INFO_ENDPOINT_ID = "token-info"
