@@ -62,6 +62,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusMessagesResult
 import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessageSummary
@@ -91,6 +92,7 @@ internal fun SchoolDashboardContent(
     weekStart: String, currentWeekStart: String,
     grades: List<LibrusGrade>, gradesLoading: Boolean, gradesStatus: String?,
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
+    announcements: List<LibrusSchoolNotice>, announcementsStatus: String?,
     profileStatus: String?, classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     timetableUpdatedAt: Long?,
@@ -118,7 +120,9 @@ internal fun SchoolDashboardContent(
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
             1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
-            3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
+            3 -> if (selectedHomeworkKind == "announcements") {
+                SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
+            } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> MessagesContent(activeAccountId, onLoadMessages, onOpenMessage)
             5 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
@@ -1155,6 +1159,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
 @Composable
 internal fun HomeworkTypeSwitcher(
     items: List<LibrusHomework>,
+    announcementsCount: Int,
     selectedKind: String,
     onSelected: (String) -> Unit
 ) {
@@ -1173,6 +1178,15 @@ internal fun HomeworkTypeSwitcher(
             selected = selectedKind == "exam",
             onClick = { onSelected("exam") },
             label = { Text(pluralStringResource(R.plurals.exam_count, items.count { it.kind == "exam" }, items.count { it.kind == "exam" }), maxLines = 1) }
+        )
+        FilterChip(
+            modifier = Modifier.weight(1f),
+            selected = selectedKind == "announcements",
+            onClick = { onSelected("announcements") },
+            label = {
+                val label = stringResource(R.string.school_notices)
+                Text(if (announcementsCount > 0) "${label} · $announcementsCount" else label, maxLines = 1)
+            }
         )
     }
 }
@@ -1215,6 +1229,63 @@ private fun HomeworkContent(
                     else "Показати минулі (${sections.past.size})")
             }
             if (showPast) sections.past.forEach { item -> HomeworkItemCard(item, past = true) }
+        }
+    }
+}
+
+@Composable
+private fun SchoolNoticesContent(
+    notices: List<LibrusSchoolNotice>,
+    loading: Boolean,
+    status: String?
+) {
+    val ordered = notices.sortedByDescending { it.creationDate }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeading(stringResource(R.string.school_notices))
+        Text(
+            stringResource(R.string.announcements_read_only_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (loading) Text(stringResource(R.string.announcements_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
+        if (!loading && notices.isEmpty() && status.isNullOrBlank()) {
+            EmptyState(stringResource(R.string.announcements_empty))
+        }
+        ordered.forEach { notice ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        notice.subject.ifBlank { stringResource(R.string.announcement_no_title) },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (notice.creationDate.isNotBlank()) {
+                        Text(
+                            stringResource(R.string.announcement_published, notice.creationDate.take(10)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        notice.content.ifBlank { stringResource(R.string.announcement_empty_body) },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    val validity = listOfNotNull(
+                        notice.startDate.takeIf { it.isNotBlank() }?.let { stringResource(R.string.announcement_valid_from, it.take(10)) },
+                        notice.endDate.takeIf { it.isNotBlank() }?.let { stringResource(R.string.announcement_valid_until, it.take(10)) }
+                    )
+                    if (validity.isNotEmpty()) {
+                        Text(validity.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        stringResource(if (notice.wasRead) R.string.announcement_read else R.string.announcement_unread),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

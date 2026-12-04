@@ -90,3 +90,8 @@ The in-memory `LibrusCookieJar` compares the required `DZIENNIKSID` and `SDZIENN
 ## Account logout and removal
 
 The **Log out** action clears the selected account's cookie jar and encrypted session snapshot only. It retains the account registry entry and that account's offline module cache. **Remove account** is a separate, explicitly confirmed action that also clears the account-scoped module cache and removes the registry entry. Operations are isolated to the selected account. A fresh local installation uses the ordinary Librus login flow; no session migration is required.
+
+
+## School notices
+
+The bundled catalog declares the GET-only `school-notices` endpoint at the Synergia gateway path `/SchoolNotices`. `LibrusSchoolNoticesRepository` parses the `SchoolNotices` collection and retains only the supported notice fields: `Id`, `Subject`, `Content`, `CreationDate`, `StartDate`, `EndDate`, and `WasRead`. Notices are cached in the account-scoped encrypted Room module `announcements`. The client does not call the separate POST mark-as-read endpoint. Tests use synthetic JSON and do not contact Librus.

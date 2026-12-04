@@ -26,6 +26,10 @@ import pl.mojaszkola.app.protocol.LibrusHomeworkCache
 import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusHomeworkResult
 import pl.mojaszkola.app.protocol.LibrusMessagesRepository
+import pl.mojaszkola.app.protocol.LibrusSchoolNoticesRepository
+import pl.mojaszkola.app.protocol.LibrusSchoolNoticesCache
+import pl.mojaszkola.app.protocol.LibrusSchoolNoticesResult
+import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusMessagesCache
 import pl.mojaszkola.app.protocol.LibrusMessagesResult
 import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
@@ -77,7 +81,8 @@ data class CachedLibrusDashboard(
     val classMetadata: LibrusClassMetadata?,
     val timetable: LibrusTimetableWeek?,
     val grades: List<pl.mojaszkola.app.protocol.LibrusGrade>?,
-    val homework: List<pl.mojaszkola.app.protocol.LibrusHomework>?
+    val homework: List<pl.mojaszkola.app.protocol.LibrusHomework>?,
+    val announcements: List<LibrusSchoolNotice>?
 )
 
 /** Application-scoped dependencies. Network operations run on a background dispatcher. */
@@ -109,7 +114,7 @@ class AppContainer(
     /** Last successful cache write for each dashboard module, isolated to the selected account. */
     fun dashboardFreshness(accountId: String?, weekStart: String): Map<String, Long?> {
         val modules = listOf("profile" to "current", "class" to "current", "timetable" to weekStart,
-            "grades" to "current", "homework" to "current")
+            "grades" to "current", "homework" to "current", "announcements" to "current")
         val cache = accountId?.let { accountScopedModuleCache(LibrusAccountId.fromValue(it)) }
         return modules.associate { (module, key) ->
             module to if (cache == null) moduleCache.updatedAt(module, key) else cache.updatedAt(module, key)
@@ -324,7 +329,7 @@ class AppContainer(
     /** Clears the authenticated session and all user-specific offline snapshots. Call on Dispatchers.IO. */
     fun logoutLibrus() {
         librusAuthenticationCoordinator.logout()
-        listOf("timetable", "homework", "grades", "profile", "class", "messages").forEach(moduleCache::clearModule)
+        listOf("timetable", "homework", "grades", "profile", "class", "messages", "announcements").forEach(moduleCache::clearModule)
     }
 
 
@@ -458,7 +463,7 @@ class AppContainer(
             logoutLibrusAccount(accountId)
             librusCredentialStore.clear(id)
             val scoped = accountScopedModuleCache(id)
-            listOf("timetable", "homework", "grades", "profile", "class", "messages", "additional_lessons").forEach(scoped::clearModule)
+            listOf("timetable", "homework", "grades", "profile", "class", "messages", "announcements", "additional_lessons").forEach(scoped::clearModule)
             accountRuntimes.remove(id)
             accountCoordinators.remove(id)
             librusAccountRegistry.remove(accountId)
@@ -491,7 +496,8 @@ class AppContainer(
             classMetadata = read("class", "current") { Json.decodeFromString<LibrusClassMetadata>(it) },
             timetable = read("timetable", weekStart) { Json.decodeFromString<LibrusTimetableWeek>(it) },
             grades = gradesSnapshot?.grades,
-            homework = read("homework", "current") { Json.decodeFromString<List<pl.mojaszkola.app.protocol.LibrusHomework>>(it) }
+            homework = read("homework", "current") { Json.decodeFromString<List<pl.mojaszkola.app.protocol.LibrusHomework>>(it) },
+            announcements = read("announcements", "current") { Json.decodeFromString<List<LibrusSchoolNotice>>(it) }
         )
     }
 
@@ -549,6 +555,25 @@ class AppContainer(
             override fun write(items: List<pl.mojaszkola.app.protocol.LibrusHomework>) { cache.save("homework", "current", Json.encodeToString(items)) }
         }
         return LibrusHomeworkRepository(pair.second, accountTransport(id), homeworkCache).load(teacherSubjects)
+    }
+
+    /** Loads read-only school notices using the account's existing Synergia session and encrypted cache. */
+    fun loadLibrusSchoolNotices(accountId: String): LibrusSchoolNoticesResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
+            return LibrusSchoolNoticesResult.Unknown
+        } ?: return LibrusSchoolNoticesResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val noticesCache = object : LibrusSchoolNoticesCache {
+            override fun read(): List<LibrusSchoolNotice>? = cache.read("announcements", "current")?.let {
+                runCatching { Json.decodeFromString<List<LibrusSchoolNotice>>(it) }
+                    .getOrElse { cache.delete("announcements", "current"); null }
+            }
+            override fun write(notices: List<LibrusSchoolNotice>) {
+                cache.save("announcements", "current", Json.encodeToString(notices))
+            }
+        }
+        return LibrusSchoolNoticesRepository(pair.second, accountTransport(id), noticesCache).load()
     }
 
     private fun messagesCache(accountId: LibrusAccountId): LibrusMessagesCache {
@@ -946,6 +971,28 @@ class AppContainer(
             LibrusHomeworkResult.Unauthorized -> return handleUnauthorized("Завдання")
             LibrusHomeworkResult.Unavailable -> { record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusHomeworkResult.Unknown -> { record("Завдання", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
+        }
+        when (val noticesResult = loadLibrusSchoolNotices(accountId)) {
+            is LibrusSchoolNoticesResult.Success -> {
+                successfulModules++
+                if (noticesResult.fromCache) {
+                    record("Оголошення", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
+            }
+            LibrusSchoolNoticesResult.Unauthorized -> return handleUnauthorized("Оголошення")
+            LibrusSchoolNoticesResult.Forbidden -> {
+                record("Оголошення", SyncDiagnosticCodes.ACCESS_FORBIDDEN)
+                transientFailure = true
+            }
+            LibrusSchoolNoticesResult.Unavailable -> {
+                record("Оголошення", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                transientFailure = true
+            }
+            LibrusSchoolNoticesResult.Unknown -> {
+                record("Оголошення", SyncDiagnosticCodes.INVALID_RESPONSE)
+                transientFailure = true
+            }
         }
         if (transientFailure && successfulModules > 0) {
             record("Синхронізація", SyncDiagnosticCodes.PARTIAL_SYNC)

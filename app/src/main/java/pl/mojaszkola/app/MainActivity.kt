@@ -64,6 +64,7 @@ import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusMessagesResult
+import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
@@ -291,6 +292,8 @@ private fun MojaSzkolaApp(
     var homework by remember { mutableStateOf<List<LibrusHomework>>(emptyList()) }
     var homeworkStatus by remember { mutableStateOf<String?>(null) }
     var homeworkLoading by remember { mutableStateOf(false) }
+    var announcements by remember { mutableStateOf<List<LibrusSchoolNotice>>(emptyList()) }
+    var announcementsStatus by remember { mutableStateOf<String?>(null) }
     var classStatus by remember { mutableStateOf<String?>(null) }
     var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
     var timetableLoading by remember { mutableStateOf(false) }
@@ -326,6 +329,8 @@ private fun MojaSzkolaApp(
                 grades = cached.grades.orEmpty()
                 gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                 homework = cached.homework.orEmpty()
+                announcements = cached.announcements.orEmpty()
+                announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                 homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                 restoredStatus = when {
                     accountSnapshot.accounts.firstOrNull { it.accountId == activeAccountId }?.requiresLogin == true ->
@@ -401,6 +406,8 @@ private fun MojaSzkolaApp(
                     grades = cached.grades.orEmpty()
                     gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                     homework = cached.homework.orEmpty()
+                announcements = cached.announcements.orEmpty()
+                announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                     homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                 }
                 restoredStatus = context.getString(R.string.sync_all_accounts_summary, summary.accountsUpdated, summary.accountsNeedingLogin, summary.accountsUnavailable, summary.accountsAlreadySyncing)
@@ -436,6 +443,8 @@ private fun MojaSzkolaApp(
                             grades = emptyList()
                             gradesStatus = null
                             homework = emptyList()
+                            announcements = emptyList()
+                            announcementsStatus = null
                             homeworkStatus = null
                             authenticated = true
                             val refreshedAccountSnapshot = onAccountSnapshot()
@@ -449,6 +458,8 @@ private fun MojaSzkolaApp(
                             grades = cached.grades.orEmpty()
                             gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                             homework = cached.homework.orEmpty()
+                announcements = cached.announcements.orEmpty()
+                announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                             homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                             restoredLocally = true
                             restoredStatus = when {
@@ -555,6 +566,7 @@ private fun MojaSzkolaApp(
                             if (dashboardTab == 3) {
                                 HomeworkTypeSwitcher(
                                     items = homework,
+                                    announcementsCount = announcements.size,
                                     selectedKind = selectedHomeworkKind,
                                     onSelected = { selectedHomeworkKind = it }
                                 )
@@ -641,6 +653,8 @@ private fun MojaSzkolaApp(
                         homework = homework,
                         homeworkLoading = homeworkLoading,
                         homeworkStatus = homeworkStatus,
+                        announcements = announcements,
+                        announcementsStatus = announcementsStatus,
                         profileStatus = profileStatus,
                         classStatus = classStatus,
                         dashboardFreshness = dashboardFreshness,
@@ -734,6 +748,8 @@ private fun MojaSzkolaApp(
                             grades = emptyList()
                             gradesStatus = null
                             homework = emptyList()
+                            announcements = emptyList()
+                            announcementsStatus = null
                             homeworkStatus = null
                             errorMessage = null
                         }
@@ -813,6 +829,8 @@ private fun MojaSzkolaApp(
                                             grades = cached.grades.orEmpty()
                                             gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                                             homework = cached.homework.orEmpty()
+                announcements = cached.announcements.orEmpty()
+                announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                                             homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                                         }
                                         restoredLocally = true
@@ -954,6 +972,8 @@ private fun MojaSzkolaApp(
                             grades = cached.grades.orEmpty()
                             gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                             homework = cached.homework.orEmpty()
+                announcements = cached.announcements.orEmpty()
+                announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                             homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                             restoredLocally = true
                             reauthPassword = ""
@@ -1029,6 +1049,8 @@ private fun MojaSzkolaApp(
                                     grades = emptyList()
                                     gradesStatus = null
                                     homework = emptyList()
+                            announcements = emptyList()
+                            announcementsStatus = null
                                     homeworkStatus = null
                                     login = ""
                                     password = ""
@@ -1046,6 +1068,8 @@ private fun MojaSzkolaApp(
                                         grades = cached.grades.orEmpty()
                                         gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                                         homework = cached.homework.orEmpty()
+                announcements = cached.announcements.orEmpty()
+                announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                                         homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                                         restoredLocally = true
                                         restoredStatus = context.getString(R.string.previous_account_deleted)

@@ -1,7 +1,7 @@
 {
   "catalogFormatVersion": "1.0",
   "protocolId": "librus-synergia",
-  "protocolVersion": "1.1.0",
+  "protocolVersion": "1.2.0",
   "minimumEngineVersion": "1.0.0",
   "baseUrls": {
     "api": "https://api.librus.pl",
@@ -129,6 +129,12 @@
       "method": "GET",
       "baseUrlId": "gateway",
       "path": "/HomeWorks/Categories"
+    },
+    {
+      "id": "school-notices",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/SchoolNotices"
     },
     {
       "id": "units",

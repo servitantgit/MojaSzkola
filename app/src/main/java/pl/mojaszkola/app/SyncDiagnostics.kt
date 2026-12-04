@@ -34,6 +34,7 @@ object SyncDiagnosticCatalog {
             "Профіль" -> if (polish) "Profil" else module
             "Клас" -> if (polish) "Klasa" else module
             "Завдання" -> if (polish) "Zadania" else module
+            "Оголошення" -> if (polish) "Ogłoszenia" else module
             else -> module
         }
         val entry = when (code) {
