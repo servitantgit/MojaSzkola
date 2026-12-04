@@ -669,13 +669,13 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
             }
-            if (!bootstrapMessagesSession(id)) return LibrusMessageDetailResult.Unavailable
+            if (!bootstrapMessagesSession(id).ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
             val repository = LibrusMessagesRepository(requestFactory, accountTransport(id), messagesCache(id))
             when (val result = repository.openMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
                     if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        if (bootstrapMessagesSession(id)) repository.openMessage(messageId) else LibrusMessageDetailResult.Unavailable
+                        if (bootstrapMessagesSession(id).ready) repository.openMessage(messageId) else LibrusMessageDetailResult.Unavailable
                     }
                     else {
                         if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) librusAccountRegistry.markRequiresLogin(accountId)
