@@ -74,7 +74,7 @@ The official terms at `https://synergia.librus.pl/regulamin` acknowledge a Syner
 
 ### Scope guardrails
 
-- Keep inbox integration GET-only. No send, reply, forward, delete, archive, or attachment-download operations.
+- Keep inbox reads GET-only. Recipient discovery may use its observed, non-mutating POST form; sending/replying may use only the separately scoped mailbox compose POST. Do not add forwarding, delete, archive, trash, or attachment-download operations.
 - Opening a message fetches its detail and marks it read; this behavior was explicitly approved.
 - Keep inbox bootstrap/recovery isolated from other modules' authentication and synchronization behavior.
 - Do not repeat broad community-source research or browser endpoint discovery without a concrete new failure or contradictory evidence. First inspect the current implementation, its tests, and the two project documents named above.
