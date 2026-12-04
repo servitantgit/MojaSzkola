@@ -17,7 +17,7 @@ class LibrusMessagesRepositoryTest {
           "baseUrls":{"messages":"https://wiadomosci.librus.pl/api"},
           "security":{"httpsOnly":true},
           "endpoints":[
-            {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit"}},
+            {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
             {"id":"messages-unread-count","method":"GET","baseUrlId":"messages","path":"/inbox/unreadMessagesCount"},
             {"id":"messages-detail","method":"GET","baseUrlId":"messages","path":"/inbox/messages/{id}"}
           ],
@@ -41,11 +41,16 @@ class LibrusMessagesRepositoryTest {
         val cache = MemoryCache()
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
             when (request.url.encodedPath) {
-                "/api/inbox/messages" -> LibrusAuthenticationHttpResponse(
+                "/api/inbox/messages" -> {
+                    assertEquals("date:DESC", request.url.queryParameter("sort"))
+                    assertEquals("1", request.url.queryParameter("page"))
+                    assertEquals("20", request.url.queryParameter("limit"))
+                    LibrusAuthenticationHttpResponse(
                     200,
                     """{"data":[{"messageId":"17","senderName":"Jan Nowak","topic":"Spotkanie","content":"VGVzdA==","sendDate":"2026-12-04 10:00","readDate":null,"isAnyFileAttached":false}],"total":1}""",
                     "application/json", null, request.url
-                )
+                    )
+                }
                 "/api/inbox/unreadMessagesCount" -> LibrusAuthenticationHttpResponse(
                     200, """{"data":{"inbox":3}}""", "application/json", null, request.url
                 )

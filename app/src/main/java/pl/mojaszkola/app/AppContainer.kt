@@ -628,9 +628,15 @@ class AppContainer(
     }
 
     /** Establishes Librus' separate messages-domain session on demand. */
-    private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result =
-        LibrusMessagesSessionBootstrap(accountTransport(id), accountRuntime(id).cookieJar)
-            .establishWithRecovery { tryAutomaticLibrusReauthentication(id) }
+    private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result {
+        val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
+            ?: return LibrusMessagesSessionBootstrap.Result(false, "inbox_catalog=unavailable")
+        return LibrusMessagesSessionBootstrap(
+            accountTransport(id),
+            accountRuntime(id).cookieJar,
+            requestFactory
+        ).establishWithRecovery { tryAutomaticLibrusReauthentication(id) }
+    }
 
     fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
         val id = LibrusAccountId.fromValue(accountId)

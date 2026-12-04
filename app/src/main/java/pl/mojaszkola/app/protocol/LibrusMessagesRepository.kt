@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.util.Base64
+import okhttp3.Request
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
@@ -71,7 +72,7 @@ class LibrusMessagesRepository(
     fun loadInbox(page: Int = 1, limit: Int = 20): LibrusMessagesResult {
         require(page >= 1 && limit in 1..50)
         val request = runCatching {
-            requestFactory.create(INBOX_ENDPOINT_ID, queryParameters = mapOf("page" to page.toString(), "limit" to limit.toString()))
+            withMessagesHeaders(requestFactory.create(INBOX_ENDPOINT_ID, queryParameters = mapOf("page" to page.toString(), "limit" to limit.toString(), "sort" to "date:DESC")))
         }.getOrElse { return withInboxDiagnostic("inbox_request_build=${it::class.simpleName}") }
         val response = runCatching { executor.execute(request) }
             .getOrElse { return withInboxDiagnostic("inbox_transport_exception=${it::class.simpleName}") }
@@ -104,7 +105,7 @@ class LibrusMessagesRepository(
     fun openMessage(id: String): LibrusMessageDetailResult {
         if (!id.matches(Regex("[A-Za-z0-9_-]{1,96}"))) return LibrusMessageDetailResult.Unknown
         val request = runCatching {
-            requestFactory.create(MESSAGE_DETAIL_ENDPOINT_ID, pathParameters = mapOf("id" to id))
+            withMessagesHeaders(requestFactory.create(MESSAGE_DETAIL_ENDPOINT_ID, pathParameters = mapOf("id" to id)))
         }.getOrNull() ?: return LibrusMessageDetailResult.Unknown
         val response = runCatching { executor.execute(request) }.getOrNull()
             ?: return cachedMessage(id)
@@ -127,13 +128,19 @@ class LibrusMessagesRepository(
     }
 
     private fun loadUnreadCount(): Int? {
-        val request = runCatching { requestFactory.create(UNREAD_COUNT_ENDPOINT_ID) }.getOrNull() ?: return null
+        val request = runCatching { withMessagesHeaders(requestFactory.create(UNREAD_COUNT_ENDPOINT_ID)) }.getOrNull() ?: return null
         val response = runCatching { executor.execute(request) }.getOrNull() ?: return null
         if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) return null
         val root = runCatching { json.parseToJsonElement(response.body!!) as? JsonObject }.getOrNull() ?: return null
         val data = root["data"] as? JsonObject ?: return null
         return data.int("inbox")
     }
+
+    private fun withMessagesHeaders(request: Request): Request =
+        request.newBuilder()
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Referer", MESSAGES_INBOX_REFERER)
+            .build()
 
     private fun withInboxDiagnostic(diagnostic: String): LibrusMessagesResult =
         runCatching { cache.readInbox() }.getOrNull()?.let {
@@ -217,5 +224,6 @@ class LibrusMessagesRepository(
         const val INBOX_ENDPOINT_ID = "messages-inbox"
         const val UNREAD_COUNT_ENDPOINT_ID = "messages-unread-count"
         const val MESSAGE_DETAIL_ENDPOINT_ID = "messages-detail"
+        private const val MESSAGES_INBOX_REFERER = "https://wiadomosci.librus.pl/nowy/inbox"
     }
 }

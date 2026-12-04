@@ -47,6 +47,28 @@
       "url": "https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"
     },
     {
+      "id": "messages-user-info",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Auth/UserInfo/{id}"
+    },
+    {
+      "id": "messages-bootstrap-wiadomosci2",
+      "method": "GET",
+      "url": "https://synergia.librus.pl/wiadomosci2"
+    },
+    {
+      "id": "messages-bootstrap-wiadomosci3",
+      "method": "GET",
+      "url": "https://synergia.librus.pl/wiadomosci3"
+    },
+    {
+      "id": "messages-session-me",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/me"
+    },
+    {
       "id": "subjects",
       "method": "GET",
       "baseUrlId": "gateway",
@@ -229,7 +251,8 @@
       "path": "/inbox/messages",
       "query": {
         "page": "page",
-        "limit": "limit"
+        "limit": "limit",
+        "sort": "sort"
       }
     },
     {

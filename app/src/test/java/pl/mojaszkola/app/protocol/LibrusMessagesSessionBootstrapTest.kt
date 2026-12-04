@@ -8,141 +8,211 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibrusMessagesSessionBootstrapTest {
-    private val bootstrapUrl = "https://synergia.librus.pl/wiadomosci3".toHttpUrl()
     private val messagesUrl = "https://wiadomosci.librus.pl/api/".toHttpUrl()
+    private val catalog = ProtocolCatalogValidator().validate(
+        """
+        {
+          "catalogFormatVersion":"1.0",
+          "protocolId":"librus-synergia",
+          "protocolVersion":"1.0.0",
+          "minimumEngineVersion":"1.0.0",
+          "baseUrls":{
+            "gateway":"https://synergia.librus.pl/gateway/api/2.0",
+            "messages":"https://wiadomosci.librus.pl/api"
+          },
+          "security":{"httpsOnly":true},
+          "endpoints":[
+            {"id":"token-info","method":"GET","url":"https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"},
+            {"id":"messages-user-info","method":"GET","baseUrlId":"gateway","path":"/Auth/UserInfo/{id}"},
+            {"id":"messages-bootstrap-wiadomosci2","method":"GET","url":"https://synergia.librus.pl/wiadomosci2"},
+            {"id":"messages-bootstrap-wiadomosci3","method":"GET","url":"https://synergia.librus.pl/wiadomosci3"},
+            {"id":"messages-session-me","method":"GET","baseUrlId":"messages","path":"/me"}
+          ],
+          "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
+        }
+        """.trimIndent()
+    )
+    private val endpoints = ProtocolEndpointCatalog.from(catalog)
+    private val requestFactory = ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
 
     private fun addMessagesCookie(jar: LibrusCookieJar) {
         jar.saveFromResponse(
             messagesUrl,
-            listOf(Cookie.Builder().name("WiadomosciSession").value("session")
+            listOf(Cookie.Builder().name("WiadomosciSession").value("synthetic")
                 .domain("wiadomosci.librus.pl").path("/").secure().build())
         )
     }
 
-    @Test
-    fun acceptsSuccessfulBootstrapWhenMessagesCookieWasIssued() {
-        val jar = LibrusCookieJar()
-        val executor = LibrusAuthenticationExecutor { _ ->
-            addMessagesCookie(jar)
-            LibrusAuthenticationHttpResponse(200, "<html>OK</html>", "text/html", null, bootstrapUrl)
-        }
-
-        assertTrue(LibrusMessagesSessionBootstrap(executor, jar).establish())
-    }
-
-    @Test
-    fun rejectsSuccessfulBootstrapWithoutMessagesCookie() {
-        val jar = LibrusCookieJar()
-        val executor = LibrusAuthenticationExecutor { _ ->
-            LibrusAuthenticationHttpResponse(200, "<html>OK</html>", "text/html", null, bootstrapUrl)
-        }
-
-        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithDiagnostics()
-        assertFalse(result.ready)
-        assertTrue(result.diagnostic.contains("bootstrap_cookie_for_messages_host=false"))
-    }
-
-    @Test
-    fun identifiesAccessDeniedPageEvenWhenResponseIsSuccessful() {
-        val jar = LibrusCookieJar()
-        val executor = LibrusAuthenticationExecutor { _ ->
-            addMessagesCookie(jar)
-            LibrusAuthenticationHttpResponse(200, "<html>Brak dostępu</html>", "text/html", null, bootstrapUrl,
-                setCookieNames = setOf("WiadomosciSession"))
-        }
-
-        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithDiagnostics()
-        assertFalse(result.ready)
-        assertTrue(result.requiresReauthentication)
-        assertTrue(result.diagnostic.contains("bootstrap_access_denied=true"))
-        assertTrue(result.diagnostic.contains("body_length="))
-        assertTrue(result.diagnostic.contains("denial_marker_count=1"))
-        assertTrue(result.diagnostic.contains("response_cookie_names=WiadomosciSession"))
-        assertTrue(result.diagnostic.contains("oauth_token_present=false"))
-        assertTrue(result.diagnostic.contains("messages_cookie_present=true"))
-        assertFalse(result.diagnostic.contains("<html>"))
-    }
-
-    @Test
-    fun reauthenticatesOnceAndRepeatsDeniedBootstrap() {
-        val jar = LibrusCookieJar()
-        var requests = 0
-        var logins = 0
-        val executor = LibrusAuthenticationExecutor { _ ->
-            requests++
-            if (requests == 1) {
-                LibrusAuthenticationHttpResponse(200, "<html>Brak dostępu</html>", "text/html", null, bootstrapUrl)
-            } else {
-                addMessagesCookie(jar)
-                LibrusAuthenticationHttpResponse(200, "<html>OK</html>", "text/html", null, bootstrapUrl)
+    private fun successfulExecutor(jar: LibrusCookieJar, onRequest: (String) -> Unit = {}): LibrusAuthenticationExecutor =
+        LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath
+            onRequest(path)
+            when (path) {
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""",
+                    "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":{}}""", "application/json", null, request.url
+                )
+                "/wiadomosci2", "/wiadomosci3" -> {
+                    if (path == "/wiadomosci3") addMessagesCookie(jar)
+                    LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
+                }
+                "/api/me" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":{"authenticated":true}}""", "application/json", null, request.url
+                )
+                else -> error("Unexpected endpoint: ${request.url}")
             }
         }
 
-        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithRecovery {
+    @Test
+    fun activatesUserVisitsBothHandoffPagesAndValidatesMessagesSession() {
+        val jar = LibrusCookieJar()
+        val visited = mutableListOf<String>()
+        val bootstrap = LibrusMessagesSessionBootstrap(successfulExecutor(jar, visited::add), jar, requestFactory)
+
+        val result = bootstrap.establishWithDiagnostics()
+
+        assertTrue(result.ready)
+        assertEquals(
+            listOf(
+                "/gateway/api/2.0/Auth/TokenInfo/",
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123",
+                "/wiadomosci2",
+                "/wiadomosci3",
+                "/api/me"
+            ),
+            visited
+        )
+        assertTrue(result.diagnostic.contains("messages_session=ready"))
+        assertTrue(result.diagnostic.contains("messages_cookie_present=true"))
+        assertFalse(result.diagnostic.contains("LID-AUTH-USER-TEST-123"))
+    }
+
+    @Test
+    fun rejectsMissingUserIdentifierWithoutVisitingHandoff() {
+        val jar = LibrusCookieJar()
+        var handoffRequests = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath == "/gateway/api/2.0/Auth/TokenInfo/") {
+                LibrusAuthenticationHttpResponse(200, """{"Scopes":["mydata"]}""", "application/json", null, request.url)
+            } else {
+                handoffRequests++
+                error("Handoff must not run without user identifier")
+            }
+        }
+
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithDiagnostics()
+
+        assertFalse(result.ready)
+        assertEquals(0, handoffRequests)
+        assertTrue(result.diagnostic.contains("messages_user_identifier=missing_or_invalid"))
+    }
+
+    @Test
+    fun marksUnauthorizedMessagesProbeForSingleReauthentication() {
+        val jar = LibrusCookieJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" -> LibrusAuthenticationHttpResponse(
+                    200, "{}", "application/json", null, request.url
+                )
+                "/wiadomosci2", "/wiadomosci3" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/api/me" -> LibrusAuthenticationHttpResponse(401, null, "text/html", null, request.url)
+                else -> error("Unexpected endpoint")
+            }
+        }
+
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithDiagnostics()
+
+        assertFalse(result.ready)
+        assertTrue(result.requiresReauthentication)
+        assertTrue(result.diagnostic.contains("messages_api_me_status=401"))
+        assertFalse(result.diagnostic.contains("LID-AUTH-USER-TEST-123"))
+    }
+
+    @Test
+    fun reauthenticatesOnceAndRepeatsCompleteHandoff() {
+        val jar = LibrusCookieJar()
+        var meRequests = 0
+        var logins = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" -> LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/api/me" -> {
+                    meRequests++
+                    if (meRequests == 1) LibrusAuthenticationHttpResponse(401, null, "text/html", null, request.url)
+                    else LibrusAuthenticationHttpResponse(200, """{"data":{}}""", "application/json", null, request.url)
+                }
+                else -> error("Unexpected endpoint")
+            }
+        }
+
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithRecovery {
             logins++
             true
         }
 
         assertTrue(result.ready)
-        assertEquals(2, requests)
+        assertEquals(2, meRequests)
         assertEquals(1, logins)
         assertTrue(result.diagnostic.contains("reauthentication=success"))
     }
 
     @Test
-    fun doesNotRepeatBootstrapWhenReauthenticationFails() {
+    fun doesNotRepeatHandoffWhenReauthenticationFails() {
         val jar = LibrusCookieJar()
-        var requests = 0
-        var logins = 0
-        val executor = LibrusAuthenticationExecutor { _ ->
-            requests++
-            LibrusAuthenticationHttpResponse(200, "<html>Brak dostępu</html>", "text/html", null, bootstrapUrl)
+        var meRequests = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" -> LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/api/me" -> {
+                    meRequests++
+                    LibrusAuthenticationHttpResponse(401, null, "text/html", null, request.url)
+                }
+                else -> error("Unexpected endpoint")
+            }
         }
 
-        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithRecovery {
-            logins++
-            false
-        }
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithRecovery { false }
 
         assertFalse(result.ready)
-        assertEquals(1, requests)
-        assertEquals(1, logins)
+        assertEquals(1, meRequests)
         assertTrue(result.diagnostic.contains("reauthentication=failed"))
     }
 
     @Test
-    fun reportsWhenBootstrapRemainsDeniedAfterReauthentication() {
+    fun rejectsHtmlLoginPageFromMessagesMeEvenWhenStatusIsSuccessful() {
         val jar = LibrusCookieJar()
-        var requests = 0
-        val executor = LibrusAuthenticationExecutor { _ ->
-            requests++
-            LibrusAuthenticationHttpResponse(200, "<html>Brak dostępu</html>", "text/html", null, bootstrapUrl)
+        val executor = LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" -> LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/api/me" -> LibrusAuthenticationHttpResponse(200, "<html>login</html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint")
+            }
         }
 
-        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithRecovery { true }
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithDiagnostics()
 
         assertFalse(result.ready)
-        assertEquals(2, requests)
-        assertTrue(result.diagnostic.contains("reauthentication=success_retry_failed"))
-    }
-
-    @Test
-    fun rejectsNonSuccessfulBootstrap() {
-        val jar = LibrusCookieJar()
-        val executor = LibrusAuthenticationExecutor { _ ->
-            LibrusAuthenticationHttpResponse(403, "Forbidden", "text/plain", null, bootstrapUrl)
-        }
-
-        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithDiagnostics()
-        assertFalse(result.ready)
-        assertTrue(result.diagnostic.contains("bootstrap_http_status=403"))
-    }
-
-    @Test
-    fun rejectsBootstrapNetworkFailure() {
-        val jar = LibrusCookieJar()
-        val executor = LibrusAuthenticationExecutor { throw java.io.IOException("offline") }
-
-        assertFalse(LibrusMessagesSessionBootstrap(executor, jar).establish())
+        assertTrue(result.requiresReauthentication)
+        assertTrue(result.diagnostic.contains("messages_api_me_content_type=text/html"))
+        assertFalse(result.diagnostic.contains("login"))
     }
 }
