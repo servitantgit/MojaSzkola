@@ -163,6 +163,7 @@ class LibrusMailboxTransport internal constructor(
         return path == "/wiadomosci/5" ||
             path == "/wiadomosci/6" ||
             path == "/wiadomosci/2/5" ||
+            path == "/wiadomosci/2/6" ||
             path.matches(Regex("^/wiadomosci/(?:1/[56]|2/5|3/[56])/\\d+$")) ||
             path == "/loguj" || path.startsWith("/loguj/")
     }
@@ -174,7 +175,7 @@ class LibrusMailboxTransport internal constructor(
         private const val SYNERGIA_HOST = "synergia.librus.pl"
         private const val COMPOSE_SUBMIT_PATH = "/wiadomosci/5"
         private const val RECIPIENTS_SUBMIT_PATH = "/getRecipients"
-        private val COMPOSE_REFERER = Regex("^/wiadomosci/(?:2/5|3/5/\\d+|2/5/\\d+)$")
+        private val COMPOSE_REFERER = Regex("^/wiadomosci/(?:2/[56]|3/[56]/\\d+|2/5/\\d+)$")
         private val REDIRECT_CODES = 300..399
         private const val MAILBOX_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
