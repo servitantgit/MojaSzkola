@@ -15,6 +15,7 @@ import pl.mojaszkola.app.data.MojaSzkolaCacheDatabase
 import pl.mojaszkola.app.data.RoomModuleCacheStorage
 import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
+import pl.mojaszkola.app.protocol.LibrusMailboxTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusClassCache
@@ -345,6 +346,10 @@ class AppContainer(
         return LibrusAuthenticationTransport(accountRuntime(accountId).cookieJar)
     }
 
+    /** Dedicated mailbox executor; write permissions never reach other repositories. */
+    private fun accountMailboxTransport(accountId: LibrusAccountId): LibrusMailboxTransport =
+        LibrusMailboxTransport(accountRuntime(accountId).cookieJar)
+
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
     private fun accountCoordinator(accountId: LibrusAccountId): LibrusAuthenticationCoordinator =
         accountCoordinators.computeIfAbsent(accountId) { id ->
@@ -652,7 +657,7 @@ class AppContainer(
             if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
                 ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
-            val repository = LibrusMessagesRepository(requestFactory, accountTransport(id), messagesCache(id))
+            val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
             when (val result = repository.loadInbox()) {
                 LibrusMessagesResult.Unauthorized -> {
                     if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
@@ -682,7 +687,7 @@ class AppContainer(
             }
             if (!bootstrapMessagesSession(id).ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
-            val repository = LibrusMessagesRepository(requestFactory, accountTransport(id), messagesCache(id))
+            val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
             when (val result = repository.openMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
                     if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
