@@ -25,3 +25,56 @@ Read this file completely before making changes. Then read `docs/ARCHITECTURE.md
 3. Inspect the current implementation and tests.
 4. State the smallest safe plan if the task has architectural impact.
 5. Implement, test, review the diff, and update docs as needed.
+
+
+## Librus Wiadomości research references
+
+Before investigating the inbox integration again, use the findings below and the detailed notes in `docs/LIBRUS_API_RESEARCH.md` and the implementation contract in the **Inbox messages** section of `docs/ARCHITECTURE.md`. These sources capture the browser investigation already performed; do not repeat the same endpoint discovery unless current behavior contradicts it.
+
+### Primary observed browser flow
+
+The current web inbox is the separate SPA at:
+
+- `https://wiadomosci.librus.pl/nowy/inbox`
+- API origin: `https://wiadomosci.librus.pl/api`
+
+The user inspected the logged-in browser's Network/XHR activity. The SPA made these GET requests:
+
+- `/api/me` — validates the messages-domain session.
+- `/api/inbox/messages?page=1&limit=10&sort=date:DESC` — observed inbox-list request. Preserve the browser-observed `sort=date:DESC` parameter and same-origin inbox Referer.
+- `/api/inbox/unreadMessagesCount` — unread count.
+- `/api/inbox/messages/senders` — sender filter data.
+- `/api/receivers/student-subjects` — recipient/subject metadata.
+- `/api/tags` — tags.
+
+The observed SPA assets included `/nowy/assets/index-*.js`, `/nowy/assets/App-*.js`, and `/nowy/config.json`. Hashed asset filenames are build-specific and are not stable references. If the API contract itself changes, inspect the current browser Network panel and current SPA bundle rather than relying on an old hash.
+
+### Authentication and cross-domain hand-off
+
+The messages API has a separate session from `synergia.librus.pl`. The current app's scoped bootstrap sequence is documented in `docs/ARCHITECTURE.md`: renew/validate the existing Synergia session, GET `/Auth/TokenInfo`, use its opaque `UserIdentifier` in GET `/Auth/UserInfo/{id}`, visit Synergia `/wiadomosci2` and `/wiadomosci3`, then validate the messages session with GET `https://wiadomosci.librus.pl/api/me`. A messages-domain cookie alone is not proof of success; the JSON `/api/me` response is the session check. Keep identifiers, tokens, cookies, credentials, and message content out of logs and diagnostics.
+
+Important browser evidence:
+- The user confirmed the browser request URL exactly as `https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=10&sort=date:DESC`.
+- The browser loaded `/nowy/inbox` successfully on `wiadomosci.librus.pl`.
+- The old Synergia route `/wiadomosci/5` is a distinct legacy, server-rendered inbox. Its list is an HTML table; `/js/wiadomosci.*.js` contains list-related delete/restore actions, not the new SPA list API. Do not confuse this legacy route with the current `/nowy/inbox` SPA or use it as evidence that the new API is unavailable.
+- The legacy routes observed were `/wiadomosci/5` (received), `/wiadomosci/6` (sent), `/wiadomosci/7` (trash), and `/wiadomosci/10` (notes/comments). They are background context only; the app's requested feature is the read-only received inbox.
+
+### Community implementation references (unofficial)
+
+Use these as corroborating implementation examples, not as an official API specification:
+
+- `https://github.com/emsi/librus_pyapi` — Synergia OAuth and MultiDomainLogon/session behavior.
+- `https://github.com/FlakM/librus-rs` — observed Librus endpoints and messages-domain hand-off.
+- `https://github.com/MichalZaniewicz/librus-synergia` — Synergia API usage.
+- `https://github.com/SimonB50/librusek` — parallel messages-client implementation examined during research.
+- `https://github.com/adrbogacz/WolnaSzkola` — parallel implementation examined for activation/reauthentication flow.
+- `https://github.com/Mati365/librus-api/issues/32` — discussion related to the separate messages session.
+
+The official terms at `https://synergia.librus.pl/regulamin` acknowledge a Synergia API, but no public official endpoint schema/OpenAPI specification was found during the research recorded in `docs/LIBRUS_API_RESEARCH.md`. Treat all concrete messages endpoints and session steps above as observed, unofficial behavior, not a guaranteed Librus contract.
+
+### Scope guardrails
+
+- Keep inbox integration GET-only. No send, reply, forward, delete, archive, or attachment-download operations.
+- Opening a message fetches its detail and marks it read; this behavior was explicitly approved.
+- Keep inbox bootstrap/recovery isolated from other modules' authentication and synchronization behavior.
+- Do not repeat broad community-source research or browser endpoint discovery without a concrete new failure or contradictory evidence. First inspect the current implementation, its tests, and the two project documents named above.
