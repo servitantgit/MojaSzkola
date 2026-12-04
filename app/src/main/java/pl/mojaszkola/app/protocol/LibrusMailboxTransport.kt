@@ -131,7 +131,7 @@ class LibrusMailboxTransport internal constructor(
         if (body.contentLength() !in 1..MAX_FORM_BYTES.toLong()) {
             throw CatalogValidationException("Mailbox form size is invalid")
         }
-        val fields = (0 until body.size).mapTo(mutableSetOf()) { body.encodedName(it) }
+        val fields = (0 until body.size).mapTo(mutableSetOf()) { body.name(it) }
         if (request.header("Content-Type")?.substringBefore(';') != "application/x-www-form-urlencoded") {
             throw CatalogValidationException("Mailbox form content type is invalid")
         }
