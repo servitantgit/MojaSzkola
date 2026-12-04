@@ -90,6 +90,17 @@ class LibrusMailboxTransportTest {
     }
 
     @Test
+    fun refusesMethodPreservingRedirectAfterComposePost() {
+        server.enqueue(MockResponse.Builder().code(307).addHeader("Location", "/wiadomosci/5").build())
+
+        assertThrows(IOException::class.java) { transport.execute(composeRequest()) }
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun rejectsPostToAnyOtherRouteBeforeNetworkAccess() {
         val request = composeRequest().newBuilder()
             .url("https://synergia.librus.pl/wiadomosci/6")
