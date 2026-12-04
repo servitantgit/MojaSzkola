@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-04
+
+- Complete the read-only Wiadomości session handoff using the observed TokenInfo, UserInfo, /wiadomosci2, /wiadomosci3, and /api/me sequence.
+- Validate the separate messages-domain session through /api/me instead of treating cookie presence or an HTML response as proof of access.
+- Match the browser inbox request with its JSON Accept header, inbox Referer, and date-descending sort parameter.
+- Keep the messages activation and recovery scoped to the inbox module; leave other Librus modules and authentication behavior unchanged.
+- Bump Android `versionName` to `0.1.50` and `versionCode` to `52`.
+
 ## [0.1.49] - 2026-12-04
 
 - Resolve relative OAuth `goTo` targets against the scoped authorization URL used by the current Librus reference flow.
