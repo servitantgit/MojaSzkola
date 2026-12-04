@@ -9,10 +9,19 @@ class LibrusLoginResponseParserTest {
     private val parser = LibrusLoginResponseParser()
 
     @Test
-    fun resolvesRelativeGoToAgainstApiRoot() {
+    fun resolvesAbsolutePathGoToAgainstScopedOAuthUrl() {
         val result = parser.parse("""{"goTo":"/OAuth/Authorization/2FA?client_id=46"}""", null)
         assertEquals(
             "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46",
+            result.destination.toString()
+        )
+    }
+
+    @Test
+    fun resolvesQueryOnlyGoToAgainstScopedOAuthAuthorizationUrl() {
+        val result = parser.parse("""{"goTo":"?code=synthetic-code"}""", null)
+        assertEquals(
+            "https://api.librus.pl/OAuth/Authorization?code=synthetic-code",
             result.destination.toString()
         )
     }
