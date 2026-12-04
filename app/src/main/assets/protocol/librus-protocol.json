@@ -281,6 +281,17 @@
       "path": "/inbox/unreadMessagesCount"
     },
     {
+      "id": "messages-outbox",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/outbox/messages",
+      "query": {
+        "page": "page",
+        "limit": "limit",
+        "sort": "sort"
+      }
+    },
+    {
       "id": "messages-detail",
       "method": "GET",
       "baseUrlId": "messages",
