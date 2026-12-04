@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-04
+
+- Add safe inbox diagnostics for the separate Librus Wiadomości bootstrap and inbox response: HTTP status, content type, final endpoint, and cookie availability, without logging response bodies or credentials.
+- Preserve cached inbox data while exposing the technical reason for failed refreshes in the Messages tab.
+- Bump Android versionName to 0.1.47 and versionCode to 49.
+
 ## [0.1.44] - 2026-12-04
 
 - Localize the dashboard status phrases, settings controls, synchronization diagnostics, and language-selection UI for Polish and Ukrainian.
