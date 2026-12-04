@@ -100,6 +100,29 @@ class LibrusMailboxTransportTest {
     }
 
     @Test
+    fun permitsRecipientLookupPostOnlyWithExpectedFormAndReferer() {
+        server.enqueue(MockResponse(code = 200, body = "<select></select>"))
+        val request = Request.Builder()
+            .url("https://synergia.librus.pl/getRecipients")
+            .header("Accept", "text/html,application/xhtml+xml,application/json")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", "https://synergia.librus.pl/wiadomosci/2/5")
+            .post(
+                FormBody.Builder()
+                    .add("poprzednia", "5")
+                    .add("tabZaznaczonych", "")
+                    .add("czyWirtualneKlasy", "false")
+                    .add("idGrupy", "0")
+                    .build()
+            )
+            .build()
+
+        assertEquals(200, transport.execute(request).statusCode)
+        assertEquals("POST", server.takeRequest().method)
+    }
+
+    @Test
     fun rejectsIncompleteComposeFormBeforeNetworkAccess() {
         val request = Request.Builder()
             .url("https://synergia.librus.pl/wiadomosci/5")
