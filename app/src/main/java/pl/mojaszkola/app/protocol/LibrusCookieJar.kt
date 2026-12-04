@@ -74,6 +74,11 @@ class LibrusCookieJar : CookieJar {
     @Synchronized
     fun hasAnyCookie(url: HttpUrl): Boolean = loadForRequest(url).isNotEmpty()
 
+    /** Returns cookie names only; values and attributes are deliberately excluded from diagnostics. */
+    @Synchronized
+    fun cookieNamesForRequest(url: HttpUrl): Set<String> =
+        loadForRequest(url).mapTo(sortedSetOf()) { it.name }
+
     /** Checks whether a named cookie is currently valid for the supplied trusted URL. */
     @Synchronized
     fun hasCookie(url: HttpUrl, name: String): Boolean =
