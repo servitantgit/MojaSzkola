@@ -58,6 +58,8 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(result.diagnostic.contains("body_length="))
         assertTrue(result.diagnostic.contains("denial_marker_count=1"))
         assertTrue(result.diagnostic.contains("response_cookie_names=WiadomosciSession"))
+        assertTrue(result.diagnostic.contains("oauth_token_present=false"))
+        assertTrue(result.diagnostic.contains("messages_cookie_present=true"))
         assertFalse(result.diagnostic.contains("<html>"))
     }
 
