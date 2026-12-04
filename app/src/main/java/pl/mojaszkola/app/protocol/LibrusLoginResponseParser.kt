@@ -52,12 +52,12 @@ class LibrusLoginResponseParser(
         val target = goTo ?: location?.takeIf(String::isNotBlank)
         return LibrusLoginResponse(
             destination = target?.let {
-                redirectResolver.resolve(API_ROOT, it)
+                redirectResolver.resolve(OAUTH_AUTHORIZATION_WITH_SCOPE_URL, it)
             }
         )
     }
 
     private companion object {
-        val API_ROOT: HttpUrl = "https://api.librus.pl/".toHttpUrl()
+        val OAUTH_AUTHORIZATION_WITH_SCOPE_URL: HttpUrl = "https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata".toHttpUrl()
     }
 }
