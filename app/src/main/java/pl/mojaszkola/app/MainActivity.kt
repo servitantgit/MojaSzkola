@@ -561,8 +561,6 @@ private fun MojaSzkolaApp(
                             }
                             DashboardNavigationBar(
                                 selectedTab = dashboardTab,
-                        onLoadMessages = onLoadMessages,
-                        onOpenMessage = onOpenMessage,
                                 onTabSelected = { dashboardTab = it }
                             )
                         }
@@ -651,6 +649,8 @@ private fun MojaSzkolaApp(
                         refreshingAll = refreshingAll,
                         onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
+                        onLoadMessages = onLoadMessages,
+                        onOpenMessage = onOpenMessage,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
