@@ -49,6 +49,9 @@ class LibrusMailboxTransport internal constructor(
         while (true) {
             client.newCall(current).execute().use { response ->
                 val location = response.header("Location")
+                if (response.code in METHOD_PRESERVING_REDIRECT_CODES && !location.isNullOrBlank()) {
+                    throw IOException("Mailbox redirect requires preserving the original method")
+                }
                 if (response.code in REDIRECT_CODES && !location.isNullOrBlank()) {
                     val target = redirectResolver.resolve(current.url, location, redirects)
                     val redirected = Request.Builder()
@@ -176,7 +179,8 @@ class LibrusMailboxTransport internal constructor(
         private const val COMPOSE_SUBMIT_PATH = "/wiadomosci/5"
         private const val RECIPIENTS_SUBMIT_PATH = "/getRecipients"
         private val COMPOSE_REFERER = Regex("^/wiadomosci/(?:2/[56]|3/[56]/\\d+|2/5/\\d+)$")
-        private val REDIRECT_CODES = 300..399
+        private val REDIRECT_CODES = 300..303
+        private val METHOD_PRESERVING_REDIRECT_CODES = 307..308
         private const val MAILBOX_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
