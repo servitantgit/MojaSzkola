@@ -107,32 +107,36 @@ class LibrusMessagesSessionBootstrap(
         val initial = establishWithDiagnostics()
         if (!initial.requiresReauthentication) return initial
 
+        // The working reference recovers the messages-domain session before
+        // attempting a full Synergia re-login: refresh OAuth, obtain AutoLoginToken,
+        // hand off to the messages host, open the inbox, then repeat the bootstrap.
+        val tokenRecovery = establishWithAutoLoginToken()
+        if (tokenRecovery.ready) {
+            return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success")
+        }
+
+        // Match the reference's second recovery attempt: only after the direct
+        // messages hand-off failed do we reauthenticate and repeat the bootstrap.
         val authenticated = runCatching(reauthenticate).getOrDefault(false)
         if (!authenticated) {
-            return initial.copy(diagnostic = "${initial.diagnostic}; reauthentication=failed")
+            return tokenRecovery.copy(
+                diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=failed; reauthentication=failed"
+            )
         }
 
         val retry = establishWithDiagnostics()
-        if (retry.ready) {
-            return retry.copy(diagnostic = "${retry.diagnostic}; reauthentication=success")
-        }
-        if (!retry.requiresReauthentication) {
-            return retry.copy(diagnostic = "${retry.diagnostic}; reauthentication=success_retry_failed")
-        }
-
-        val tokenRecovery = establishWithAutoLoginToken()
-        return if (tokenRecovery.ready) {
-            tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; reauthentication=success; auto_login_token=success")
+        return if (retry.ready) {
+            retry.copy(diagnostic = "${retry.diagnostic}; auto_login_token=failed; reauthentication=success")
         } else {
-            tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; reauthentication=success_retry_failed; auto_login_token=failed")
+            retry.copy(diagnostic = "${retry.diagnostic}; auto_login_token=failed; reauthentication=success_retry_failed")
         }
     }
 
 
     /**
-     * Alternative read-only activation path observed in a parallel Librus client.
-     * It is attempted only after the normal hand-off and one fresh OAuth login
-     * still leave the messages API unauthorized.
+     * Reproduces the working client's first recovery stage after a lost
+     * Wiadomości session: AutoLoginToken, cross-host cookie hand-off, inbox visit,
+     * and then the regular bootstrap sequence.
      */
     private fun establishWithAutoLoginToken(): Result {
         val tokenResponse = execute(AUTO_LOGIN_TOKEN_ENDPOINT_ID)
@@ -170,23 +174,19 @@ class LibrusMessagesSessionBootstrap(
             return Result(false, "messages_inbox_page=${stage(inboxPage, includePath = true)}")
         }
 
-        val me = execute(MESSAGES_ME_ENDPOINT_ID)
-            ?: return Result(false, "messages_api_me=transport_error")
+        // The reference opens the inbox and then runs its normal Wiadomości
+        // bootstrap again; /api/me is checked by establishWithDiagnostics().
+        val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
+            ?: return Result(false, "messages_inbox_page=transport_error")
+        if (inboxPage.statusCode !in 200..299) {
+            return Result(false, "messages_inbox_page=${stage(inboxPage, includePath = true)}")
+        }
+
+        val retry = establishWithDiagnostics()
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none"}}; messages_handoff_copied_cookie_names=${copiedCookieNames.joinToString(",").ifBlank { "none" }}"
-        if (me.statusCode !in 200..299 || !isJson(me.contentType) || me.body.isNullOrBlank()) {
-            return Result(
-                ready = false,
-                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=${safeContentType(me.contentType)}; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; auto_login_token_status=${tokenResponse.statusCode}; messages_login_status=${login.statusCode}; messages_inbox_page_status=${inboxPage.statusCode}",
-                requiresReauthentication = me.statusCode == 401 || me.statusCode == 403
-            )
-        }
-        runCatching { json.parseToJsonElement(me.body!!) as? JsonObject }.getOrNull()
-            ?: return Result(false, "messages_api_me_json=invalid; auto_login_token_status=${tokenResponse.statusCode}; messages_login_status=${login.statusCode}; messages_inbox_page_status=${inboxPage.statusCode}")
-
-        return Result(
-            ready = true,
-            diagnostic = "messages_session=ready; auto_login_token_status=${tokenResponse.statusCode}; messages_login=${stage(login)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; api_me_status=${me.statusCode}; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace"
+        return retry.copy(
+            diagnostic = "${retry.diagnostic}; auto_login_token_status=${tokenResponse.statusCode}; messages_login=${stage(login)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; $cookieTrace"
         )
     }
 
