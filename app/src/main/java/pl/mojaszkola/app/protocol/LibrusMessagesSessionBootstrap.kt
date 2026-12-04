@@ -148,7 +148,7 @@ class LibrusMessagesSessionBootstrap(
         val login = execute(MESSAGES_LOGIN_TOKEN_ENDPOINT_ID, mapOf("token" to token))
             ?: return Result(false, "messages_login_token=transport_error")
         if (login.statusCode !in 200..299) {
-            return Result(false, "messages_login_token=${stage(login, includePath = true)}")
+            return Result(false, "messages_login_token=${stage(login)}")
         }
         val copiedCookieNames = cookieJar.copyCookiesToHost(
             SYNERGIA_ROOT_URL,
@@ -178,7 +178,7 @@ class LibrusMessagesSessionBootstrap(
 
         return Result(
             ready = true,
-            diagnostic = "messages_session=ready; auto_login_token_status=${tokenResponse.statusCode}; messages_login=${stage(login, includePath = true)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; api_me_status=${me.statusCode}; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace"
+            diagnostic = "messages_session=ready; auto_login_token_status=${tokenResponse.statusCode}; messages_login=${stage(login)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; api_me_status=${me.statusCode}; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace"
         )
     }
 
