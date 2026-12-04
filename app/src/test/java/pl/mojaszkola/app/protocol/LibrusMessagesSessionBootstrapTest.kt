@@ -128,7 +128,9 @@ class LibrusMessagesSessionBootstrapTest {
                 "/wiadomosci2" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
                 "/wiadomosci3" -> {
                     addMessagesCookie(jar)
-                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                    LibrusAuthenticationHttpResponse(
+                        200, "", "text/html", null, "https://wiadomosci.librus.pl/loguj/redirect-token-secret".toHttpUrl()
+                    )
                 }
                 "/api/me" -> LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
                 else -> error("Unexpected endpoint")
@@ -143,8 +145,9 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(result.diagnostic.contains("messages_cookie_names=WiadomosciSession"))
         assertTrue(result.diagnostic.contains("wiadomosci2=status=200"))
         assertTrue(result.diagnostic.contains("wiadomosci3=status=200"))
-        assertTrue(result.diagnostic.contains("final_endpoint=synergia.librus.pl/wiadomosci3"))
+        assertTrue(result.diagnostic.contains("final_endpoint=wiadomosci.librus.pl/<redacted>"))
         assertFalse(result.diagnostic.contains("LID-AUTH-USER-TEST-123"))
+        assertFalse(result.diagnostic.contains("redirect-token-secret"))
     }
 
     @Test
