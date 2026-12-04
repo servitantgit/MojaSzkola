@@ -58,18 +58,18 @@ class LibrusMessagesSessionBootstrap(
         }
 
         val wiadomosci2 = execute(WIADOMOSCI2_ENDPOINT_ID)
-            ?: return Result(false, "messages_handoff_wiadomosci2=transport_error")
+            ?: return Result(false, "messages_handoff_wiadomosci2=transport_error; $refreshTrace")
         if (wiadomosci2.statusCode !in 200..299) {
-            return Result(false, "messages_handoff_wiadomosci2=${stage(wiadomosci2, includePath = true)}")
+            return Result(false, "messages_handoff_wiadomosci2=${stage(wiadomosci2, includePath = true)}; $refreshTrace")
         }
         val wiadomosci3 = execute(WIADOMOSCI3_ENDPOINT_ID)
-            ?: return Result(false, "messages_handoff_wiadomosci3=transport_error")
+            ?: return Result(false, "messages_handoff_wiadomosci3=transport_error; $refreshTrace")
         if (wiadomosci3.statusCode !in 200..299) {
-            return Result(false, "messages_handoff_wiadomosci3=${stage(wiadomosci3, includePath = true)}")
+            return Result(false, "messages_handoff_wiadomosci3=${stage(wiadomosci3, includePath = true)}; $refreshTrace")
         }
 
         val me = execute(MESSAGES_ME_ENDPOINT_ID)
-            ?: return Result(false, "messages_api_me=transport_error")
+            ?: return Result(false, "messages_api_me=transport_error; $refreshTrace")
         val contentType = safeContentType(me.contentType)
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookiePresent = cookieNames.isNotEmpty()
@@ -83,7 +83,7 @@ class LibrusMessagesSessionBootstrap(
             )
         }
         if (me.statusCode !in 200..299) {
-            return Result(false, "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $handoffTrace")
+            return Result(false, "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $refreshTrace; $handoffTrace")
         }
         if (!isJson(me.contentType) || me.body.isNullOrBlank()) {
             val htmlResponse = me.contentType?.contains("text/html", ignoreCase = true) == true
@@ -94,7 +94,7 @@ class LibrusMessagesSessionBootstrap(
             )
         }
         runCatching { json.parseToJsonElement(me.body!!) as? JsonObject }.getOrNull()
-            ?: return Result(false, "messages_api_me_json=invalid; content_type=$contentType")
+            ?: return Result(false, "messages_api_me_json=invalid; content_type=$contentType; $refreshTrace")
 
         return Result(
             ready = true,
