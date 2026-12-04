@@ -93,6 +93,32 @@ class LibrusMessagesRepositoryTest {
         assertEquals(previous, cache.inbox)
     }
 
+    @Test fun nonJsonResponseReturnsSafeDiagnosticAndPreservesCache() {
+        val cache = MemoryCache()
+        val previous = listOf(LibrusMessageSummary("old", "A", "B", "C", "D"))
+        cache.inbox = previous
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(200, "<html>login</html>", "text/html", null, request.url)
+        }, cache)
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Success
+        assertTrue(result.fromCache)
+        assertEquals(previous, result.messages)
+        assertTrue(result.diagnostic!!.contains("inbox_content_type=text/html"))
+        assertFalse(result.diagnostic!!.contains("login"))
+    }
+
+    @Test fun responseWithoutCacheReturnsDiagnosticFailure() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(503, "not logged", "text/plain", null, request.url)
+        }, MemoryCache())
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Failure
+        assertTrue(result.diagnostic.contains("inbox_http_status=503"))
+        assertTrue(result.diagnostic.contains("content_type=text/plain"))
+        assertFalse(result.diagnostic.contains("not logged"))
+    }
+
     @Test fun networkFailureFallsBackToEncryptedCache() {
         val cache = MemoryCache()
         val previous = listOf(LibrusMessageSummary("old", "A", "B", "C", "D"))
