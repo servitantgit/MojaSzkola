@@ -19,6 +19,7 @@ class LibrusMessagesRepositoryTest {
           "endpoints":[
             {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
             {"id":"messages-unread-count","method":"GET","baseUrlId":"messages","path":"/inbox/unreadMessagesCount"},
+            {"id":"messages-outbox","method":"GET","baseUrlId":"messages","path":"/outbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
             {"id":"messages-detail","method":"GET","baseUrlId":"messages","path":"/inbox/messages/{id}"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -30,9 +31,12 @@ class LibrusMessagesRepositoryTest {
 
     private class MemoryCache : LibrusMessagesCache {
         var inbox: List<LibrusMessageSummary>? = null
+        var sent: List<LibrusMessageSummary>? = null
         val details = mutableMapOf<String, LibrusMessageDetail>()
         override fun readInbox() = inbox
         override fun writeInbox(messages: List<LibrusMessageSummary>) { inbox = messages }
+        override fun readSent() = sent
+        override fun writeSent(messages: List<LibrusMessageSummary>) { sent = messages }
         override fun readMessage(id: String) = details[id]
         override fun writeMessage(message: LibrusMessageDetail) { details[message.id] = message }
     }
@@ -66,6 +70,28 @@ class LibrusMessagesRepositoryTest {
         assertEquals(3, result.unreadCount)
         assertTrue(result.messages.single().isUnread)
         assertTrue(cache.details.isEmpty())
+    }
+
+    @Test fun loadsSentFolderSeparatelyAndCachesIt() {
+        val cache = MemoryCache()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            assertEquals("/api/outbox/messages", request.url.encodedPath)
+            assertEquals("date:DESC", request.url.queryParameter("sort"))
+            LibrusAuthenticationHttpResponse(
+                200,
+                """{"data":[{"messageId":"sent-9","recipientName":"Anna Kowalska","topic":"Odpowiedź","content":"VGVzdA==","sendDate":"2026-12-04 11:00","isAnyFileAttached":false}]}""",
+                "application/json", null, request.url
+            )
+        }, cache)
+
+        val result = repository.loadSent() as LibrusMessagesResult.Success
+
+        assertEquals(1, result.messages.size)
+        assertEquals("sent-9", result.messages.single().id)
+        assertEquals("Anna Kowalska", result.messages.single().sender)
+        assertEquals("Test", result.messages.single().preview)
+        assertEquals(result.messages, cache.sent)
+        assertEquals(null, cache.inbox)
     }
 
     @Test fun openingMessageLoadsDecodedBodyAndUpdatesCachedReadState() {
