@@ -36,6 +36,28 @@ The OAuth login host commonly involved is:
 
 These addresses and observed routes should not be treated as a guaranteed public contract until Librus confirms them.
 
+## Wiadomości service (observed, unofficial)
+
+The separate inbox used by the current Librus web application is hosted at:
+
+`https://wiadomosci.librus.pl/api/`
+
+Community implementations observed these read endpoints:
+
+- `GET /inbox/messages?page=1&limit=20` — received-message summaries.
+- `GET /inbox/unreadMessagesCount` — unread counts.
+- `GET /inbox/messages/{messageId}` — full message details. Fetching details is observed to update the message's read state.
+- `GET /inbox/messages?unreadOnly=1&page=1&limit=20` — unread-only list.
+
+The messages service uses a separate domain session. A community client documents a Synergia OAuth bootstrap through `GET https://synergia.librus.pl/wiadomosci3`, which establishes the MultiDomainLogon session for `wiadomosci.librus.pl`. This is observed behavior, not an official endpoint contract.
+
+References:
+- https://github.com/emsi/librus_pyapi
+- https://github.com/FlakM/librus-rs
+- https://github.com/Mati365/librus-api/issues/32
+
+MojaSzkola uses only the inbox-list, unread-count, and message-detail GET requests. It does not implement sending, replying, forwarding, deleting, archiving, or attachment downloads. Opening a message intentionally invokes the detail GET and therefore marks it read. The separate messages-domain cookies are persisted only inside the existing encrypted account session snapshot.
+
 ## Implications for MojaSzkola
 
 MojaSzkola currently connects directly to Librus using its own Kotlin HTTP, authentication, endpoint-validation, parsing, and session code. The bundled catalog is only local endpoint metadata. No external catalog service is needed at runtime.

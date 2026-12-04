@@ -1,0 +1,106 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibrusMessagesRepositoryTest {
+    private val catalog = ProtocolCatalogValidator().validate(
+        """
+        {
+          "catalogFormatVersion":"1.0",
+          "protocolId":"librus-synergia",
+          "protocolVersion":"1.0.0",
+          "minimumEngineVersion":"1.0.0",
+          "baseUrls":{"messages":"https://wiadomosci.librus.pl/api"},
+          "security":{"httpsOnly":true},
+          "endpoints":[
+            {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit"}},
+            {"id":"messages-unread-count","method":"GET","baseUrlId":"messages","path":"/inbox/unreadMessagesCount"},
+            {"id":"messages-detail","method":"GET","baseUrlId":"messages","path":"/inbox/messages/{id}"}
+          ],
+          "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
+        }
+        """.trimIndent()
+    )
+    private val endpoints = ProtocolEndpointCatalog.from(catalog)
+    private val factory = ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
+
+    private class MemoryCache : LibrusMessagesCache {
+        var inbox: List<LibrusMessageSummary>? = null
+        val details = mutableMapOf<String, LibrusMessageDetail>()
+        override fun readInbox() = inbox
+        override fun writeInbox(messages: List<LibrusMessageSummary>) { inbox = messages }
+        override fun readMessage(id: String) = details[id]
+        override fun writeMessage(message: LibrusMessageDetail) { details[message.id] = message }
+    }
+
+    @Test fun loadsInboxAndUnreadCountWithoutOpeningMessages() {
+        val cache = MemoryCache()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/inbox/messages" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"data":[{"messageId":"17","senderName":"Jan Nowak","topic":"Spotkanie","content":"VGVzdA==","sendDate":"2026-12-04 10:00","readDate":null,"isAnyFileAttached":false}],"total":1}""",
+                    "application/json", null, request.url
+                )
+                "/api/inbox/unreadMessagesCount" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":{"inbox":3}}""", "application/json", null, request.url
+                )
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }, cache)
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Success
+        assertEquals(1, result.messages.size)
+        assertEquals("17", result.messages.single().id)
+        assertEquals("Jan Nowak", result.messages.single().sender)
+        assertEquals("Test", result.messages.single().preview)
+        assertEquals(3, result.unreadCount)
+        assertTrue(result.messages.single().isUnread)
+        assertTrue(cache.details.isEmpty())
+    }
+
+    @Test fun openingMessageLoadsDecodedBodyAndUpdatesCachedReadState() {
+        val cache = MemoryCache()
+        cache.inbox = listOf(LibrusMessageSummary("17", "Jan Nowak", "Spotkanie", "Treść", "2026-12-04", null))
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            assertEquals("/api/inbox/messages/17", request.url.encodedPath)
+            LibrusAuthenticationHttpResponse(
+                200,
+                """{"data":{"messageId":"17","senderName":"Jan Nowak","topic":"Spotkanie","Message":"VGVzdCBtZXNzYWdl","sendDate":"2026-12-04 10:00","readDate":"2026-12-04 10:05","attachments":[]}}""",
+                "application/json", null, request.url
+            )
+        }, cache)
+
+        val result = repository.openMessage("17") as LibrusMessageDetailResult.Success
+        assertEquals("Test message", result.message.body)
+        assertEquals("2026-12-04 10:05", result.message.readAt)
+        assertFalse(cache.inbox!!.single().isUnread)
+    }
+
+    @Test fun unauthorizedInboxDoesNotReplaceExistingCache() {
+        val cache = MemoryCache()
+        val previous = listOf(LibrusMessageSummary("old", "A", "B", "C", "D"))
+        cache.inbox = previous
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+        }, cache)
+
+        assertTrue(repository.loadInbox() is LibrusMessagesResult.Unauthorized)
+        assertEquals(previous, cache.inbox)
+    }
+
+    @Test fun networkFailureFallsBackToEncryptedCache() {
+        val cache = MemoryCache()
+        val previous = listOf(LibrusMessageSummary("old", "A", "B", "C", "D"))
+        cache.inbox = previous
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { throw IOException("offline") }, cache)
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Success
+        assertTrue(result.fromCache)
+        assertEquals(previous, result.messages)
+    }
+}

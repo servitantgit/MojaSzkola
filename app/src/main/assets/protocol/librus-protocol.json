@@ -1,12 +1,13 @@
 {
   "catalogFormatVersion": "1.0",
   "protocolId": "librus-synergia",
-  "protocolVersion": "1.0.0",
+  "protocolVersion": "1.1.0",
   "minimumEngineVersion": "1.0.0",
   "baseUrls": {
     "api": "https://api.librus.pl",
     "synergia": "https://synergia.librus.pl",
-    "gateway": "https://synergia.librus.pl/gateway/api/2.0"
+    "gateway": "https://synergia.librus.pl/gateway/api/2.0",
+    "messages": "https://wiadomosci.librus.pl/api"
   },
   "security": {
     "httpsOnly": true
@@ -214,6 +215,28 @@
       "method": "GET",
       "baseUrlId": "gateway",
       "path": "/BehaviourGrades/Points/Comments"
+    },
+    {
+      "id": "messages-inbox",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/inbox/messages",
+      "query": {
+        "page": "page",
+        "limit": "limit"
+      }
+    },
+    {
+      "id": "messages-unread-count",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/inbox/unreadMessagesCount"
+    },
+    {
+      "id": "messages-detail",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/inbox/messages/{id}"
     }
   ],
   "compatibility": {

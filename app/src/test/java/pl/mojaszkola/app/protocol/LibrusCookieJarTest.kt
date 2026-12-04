@@ -115,10 +115,12 @@ class LibrusCookieJarTest {
 
     @Test
     fun snapshotAndRestorePreserveCookieMatching() {
+        val messagesUrl = "https://wiadomosci.librus.pl/api/me".toHttpUrl()
         jar.saveFromResponse(apiUrl, listOf(
             cookie("hostOnly", "api-only", "api.librus.pl", hostOnly = true),
             cookie("shared", "librus-wide", "librus.pl")
         ))
+        jar.saveFromResponse(messagesUrl, listOf(cookie("WiadomosciSession", "messages", "wiadomosci.librus.pl")))
         val restored = LibrusCookieJar()
 
         restored.restoreCookies(jar.snapshotCookies())
@@ -131,6 +133,7 @@ class LibrusCookieJarTest {
             listOf("shared"),
             restored.loadForRequest(gatewayUrl).map { it.name }
         )
+        assertEquals(listOf("WiadomosciSession"), restored.loadForRequest(messagesUrl).map { it.name })
     }
 
     @Test

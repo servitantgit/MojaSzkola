@@ -62,6 +62,10 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusMessagesResult
+import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
+import pl.mojaszkola.app.protocol.LibrusMessageSummary
+import pl.mojaszkola.app.protocol.LibrusMessageDetail
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 
 import pl.mojaszkola.app.AdditionalLesson
@@ -97,6 +101,8 @@ internal fun SchoolDashboardContent(
     onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
+    onLoadMessages: suspend (String) -> LibrusMessagesResult,
+    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
@@ -113,7 +119,8 @@ internal fun SchoolDashboardContent(
             1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> AccountSettingsContent(
+            4 -> MessagesContent(activeAccountId, onLoadMessages, onOpenMessage)
+            5 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
@@ -261,6 +268,149 @@ private fun AccountSettingsContent(
     }
 }
 
+
+@Composable
+private fun MessagesContent(
+    accountId: String?,
+    onLoadMessages: suspend (String) -> LibrusMessagesResult,
+    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var messages by remember(accountId) { mutableStateOf<List<LibrusMessageSummary>>(emptyList()) }
+    var unreadCount by remember(accountId) { mutableStateOf<Int?>(null) }
+    var selectedMessage by remember(accountId) { mutableStateOf<LibrusMessageDetail?>(null) }
+    var loading by remember(accountId) { mutableStateOf(false) }
+    var detailLoading by remember(accountId) { mutableStateOf(false) }
+    var status by remember(accountId) { mutableStateOf<String?>(null) }
+    var cacheNotice by remember(accountId) { mutableStateOf(false) }
+
+    fun refreshInbox() {
+        val id = accountId ?: return
+        if (loading) return
+        scope.launch {
+            loading = true
+            status = null
+            try {
+                when (val result = onLoadMessages(id)) {
+                    is LibrusMessagesResult.Success -> {
+                        messages = result.messages
+                        unreadCount = result.unreadCount
+                        cacheNotice = result.fromCache
+                        if (result.messages.isEmpty()) status = context.getString(R.string.messages_empty)
+                    }
+                    LibrusMessagesResult.Unauthorized -> status = context.getString(R.string.messages_auth_required)
+                    LibrusMessagesResult.Unavailable -> status = context.getString(R.string.messages_unavailable)
+                    LibrusMessagesResult.Unknown -> status = context.getString(R.string.messages_unknown)
+                }
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(accountId) { refreshInbox() }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (selectedMessage == null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SectionHeading(stringResource(R.string.messages_title))
+                    unreadCount?.let {
+                        Text(stringResource(R.string.messages_unread_count, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                OutlinedButton(onClick = ::refreshInbox, enabled = !loading && accountId != null) {
+                    Text(if (loading) stringResource(R.string.loading) else stringResource(R.string.messages_refresh))
+                }
+            }
+            if (cacheNotice) {
+                Text(stringResource(R.string.messages_cache),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            status?.let { EmptyState(it) }
+            messages.forEach { message ->
+                Card(
+                    Modifier.fillMaxWidth().clickable(enabled = !detailLoading) {
+                        val id = accountId ?: return@clickable
+                        scope.launch {
+                            detailLoading = true
+                            status = null
+                            try {
+                                when (val result = onOpenMessage(id, message.id)) {
+                                    is LibrusMessageDetailResult.Success -> {
+                                        selectedMessage = result.message
+                                        if (message.isUnread) unreadCount = unreadCount?.let { (it - 1).coerceAtLeast(0) }
+                                        messages = messages.map {
+                                            if (it.id == message.id) it.copy(readAt = result.message.readAt ?: it.sentAt) else it
+                                        }
+                                    }
+                                    LibrusMessageDetailResult.Unauthorized -> status = context.getString(R.string.messages_auth_required)
+                                    LibrusMessageDetailResult.Unavailable -> status = context.getString(R.string.messages_open_failed)
+                                    LibrusMessageDetailResult.Unknown -> status = context.getString(R.string.messages_unknown)
+                                }
+                            } finally {
+                                detailLoading = false
+                            }
+                        }
+                    }
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(message.sender.ifBlank { context.getString(R.string.messages_unknown_sender) },
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (message.isUnread) FontWeight.Bold else FontWeight.Medium)
+                            if (message.isUnread) {
+                                Text(stringResource(R.string.messages_unread_label),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Text(message.subject.ifBlank { context.getString(R.string.messages_no_subject) },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold)
+                        if (message.preview.isNotBlank()) {
+                            Text(message.preview, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(message.sentAt, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (message.hasAttachments) Text("📎", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+            if (loading && messages.isEmpty()) Text(stringResource(R.string.messages_loading))
+        } else {
+            val message = selectedMessage!!
+            TextButton(onClick = { selectedMessage = null }) {
+                Text("‹  " + stringResource(R.string.messages_back))
+            }
+            SectionHeading(message.subject.ifBlank { stringResource(R.string.messages_no_subject) })
+            Text(stringResource(R.string.messages_from, message.sender),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.messages_date, message.sentAt),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider()
+            Text(message.body.ifBlank { context.getString(R.string.messages_empty_body) },
+                style = MaterialTheme.typography.bodyMedium)
+            if (message.hasAttachments) {
+                Text(stringResource(R.string.messages_attachments_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (detailLoading) Text(stringResource(R.string.messages_loading))
+    }
+}
+
 @Composable
 internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     val tabs = listOf(
@@ -268,7 +418,8 @@ internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Un
         Triple("Розклад", "🗓️", 1),
         Triple("Оцінки", "⭐", 2),
         Triple("Завдання", "📚", 3),
-        Triple("Ще", "⚙️", 4)
+        Triple(stringResource(R.string.messages_tab), "✉️", 4),
+        Triple("Ще", "⚙️", 5)
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         tabs.forEach { (label, icon, index) ->

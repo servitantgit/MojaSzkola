@@ -63,6 +63,8 @@ import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusMessagesResult
+import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
@@ -180,6 +182,12 @@ class MainActivity : ComponentActivity() {
                 onLoadTimetableWeek = { accountId, weekStart ->
                     withContext(Dispatchers.IO) { container.refreshTimetableWeek(accountId, weekStart) }
                 },
+                onLoadMessages = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusMessages(accountId) }
+                },
+                onOpenMessage = { accountId, messageId ->
+                    withContext(Dispatchers.IO) { container.openLibrusMessage(accountId, messageId) }
+                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -227,6 +235,8 @@ private fun MojaSzkolaApp(
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
     onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
     onLoadTimetableWeek: suspend (String, String) -> Boolean,
+    onLoadMessages: suspend (String) -> LibrusMessagesResult,
+    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
@@ -349,7 +359,7 @@ private fun MojaSzkolaApp(
     }
 
     LaunchedEffect(dashboardTab) {
-        if (dashboardTab == 4) appUpdateDownloadState = onAppUpdateDownloadState()
+        if (dashboardTab == 5) appUpdateDownloadState = onAppUpdateDownloadState()
     }
 
     LaunchedEffect((appUpdateDownloadState as? AppUpdateDownloadState.Downloading)?.id) {
@@ -551,6 +561,8 @@ private fun MojaSzkolaApp(
                             }
                             DashboardNavigationBar(
                                 selectedTab = dashboardTab,
+                        onLoadMessages = onLoadMessages,
+                        onOpenMessage = onOpenMessage,
                                 onTabSelected = { dashboardTab = it }
                             )
                         }
@@ -567,7 +579,7 @@ private fun MojaSzkolaApp(
                     Spacer(Modifier.height(12.dp))
                     Text("Завантаження локальних даних…")
                 } else if (authenticated) {
-                    if (dashboardTab == 4) {
+                    if (dashboardTab == 5) {
                         accounts.forEachIndexed { index, account ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -687,7 +699,7 @@ private fun MojaSzkolaApp(
                             }
                         }
                     )
-                    if (dashboardTab == 4) {
+                    if (dashboardTab == 5) {
                         AppUpdateContent(
                             currentVersion = BuildConfig.VERSION_NAME,
                             checking = appUpdateChecking,
@@ -704,7 +716,7 @@ private fun MojaSzkolaApp(
                             }
                         )
                     }
-                    if (dashboardTab == 4) {
+                    if (dashboardTab == 5) {
                     Button(onClick = {
                         scope.launch {
                             onLogout()

@@ -12,6 +12,7 @@ import okhttp3.HttpUrl
  */
 class LibrusCookieJar : CookieJar {
     private val cookies = mutableListOf<Cookie>()
+    private val messagesCookieIdentities = mutableSetOf<CookieIdentity>()
 
     @Volatile
     private var sessionCookieChangeListener: (() -> Unit)? = null
@@ -27,20 +28,23 @@ class LibrusCookieJar : CookieJar {
         val sessionCookiesChanged = synchronized(this) {
             val before = sessionCookieState()
             val now = System.currentTimeMillis()
-            this.cookies.removeAll { it.expiresAt <= now }
+            this.cookies.removeAll { cookie ->
+                if (cookie.expiresAt <= now) messagesCookieIdentities.remove(CookieIdentity(cookie.name, cookie.domain, cookie.path))
+                cookie.expiresAt <= now
+            }
 
             cookies.forEach { cookie ->
                 if (!isTrustedCookieDomain(cookie.domain) || !cookieMatchesResponseHost(cookie, url)) {
                     return@forEach
                 }
 
-                this.cookies.removeAll {
-                    it.name == cookie.name &&
-                        it.domain == cookie.domain &&
-                        it.path == cookie.path
-                }
+                val identity = CookieIdentity(cookie.name, cookie.domain, cookie.path)
+                this.cookies.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
+                if (url.host == MESSAGES_HOST) messagesCookieIdentities.add(identity)
                 if (cookie.expiresAt > now) {
                     this.cookies.add(cookie)
+                } else {
+                    messagesCookieIdentities.remove(identity)
                 }
             }
             before != sessionCookieState()
@@ -97,11 +101,15 @@ class LibrusCookieJar : CookieJar {
         }
         cookies.clear()
         cookies.addAll(unique.values)
+        messagesCookieIdentities.clear()
+        cookies.filter { it.domain == MESSAGES_HOST || it.domain.endsWith(".$MESSAGES_HOST") }
+            .forEach { messagesCookieIdentities.add(CookieIdentity(it.name, it.domain, it.path)) }
     }
 
     @Synchronized
     fun clear() {
         cookies.clear()
+        messagesCookieIdentities.clear()
     }
 
     @Synchronized
@@ -112,7 +120,7 @@ class LibrusCookieJar : CookieJar {
 
     private fun sessionCookieState(): Map<CookieIdentity, SessionCookieState> =
         cookies.asSequence()
-            .filter { it.name in PERSISTED_SESSION_COOKIES }
+            .filter { it.name in PERSISTED_SESSION_COOKIES || CookieIdentity(it.name, it.domain, it.path) in messagesCookieIdentities }
             .associate {
                 CookieIdentity(it.name, it.domain, it.path) to
                     SessionCookieState(it.value, it.hostOnly, it.expiresAt, it.secure, it.httpOnly)
@@ -157,5 +165,6 @@ class LibrusCookieJar : CookieJar {
         val REQUIRED_SESSION_COOKIES = setOf("DZIENNIKSID", "SDZIENNIKSID")
         private val PERSISTED_SESSION_COOKIES = REQUIRED_SESSION_COOKIES + setOf("oauth_token", "DeviceCookie")
         private const val MAX_RESTORED_COOKIES = 100
+        private const val MESSAGES_HOST = "wiadomosci.librus.pl"
     }
 }
