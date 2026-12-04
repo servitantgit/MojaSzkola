@@ -682,6 +682,39 @@ class AppContainer(
         } finally { lock.unlock() }
     }
 
+    fun loadLibrusSentMessages(accountId: String): LibrusMessagesResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return LibrusMessagesResult.Unavailable
+        return try {
+            when (prepareMessagesSession(accountId, id)) {
+                MessagesSessionPreparation.Ready -> Unit
+                MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
+                MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Failure("session_preparation=unavailable")
+            }
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
+            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                ?: return LibrusMessagesResult.Failure("sent_catalog=unavailable")
+            val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
+            when (val result = repository.loadSent()) {
+                LibrusMessagesResult.Unauthorized -> {
+                    if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
+                        val retryBootstrap = bootstrapMessagesSession(id)
+                        if (retryBootstrap.ready) repository.loadSent()
+                        else LibrusMessagesResult.Failure(retryBootstrap.diagnostic)
+                    } else {
+                        if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) {
+                            librusAccountRegistry.markRequiresLogin(accountId)
+                        }
+                        LibrusMessagesResult.Unauthorized
+                    }
+                }
+                else -> result
+            }
+        } finally { lock.unlock() }
+    }
+
     fun openLibrusMessage(accountId: String, messageId: String): LibrusMessageDetailResult {
         val id = LibrusAccountId.fromValue(accountId)
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
