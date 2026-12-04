@@ -32,7 +32,9 @@ class LibrusMessagesSessionBootstrapTest {
             LibrusAuthenticationHttpResponse(200, "<html>OK</html>", "text/html", null, bootstrapUrl)
         }
 
-        assertFalse(LibrusMessagesSessionBootstrap(executor, jar).establish())
+        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithDiagnostics()
+        assertFalse(result.ready)
+        assertTrue(result.diagnostic.contains("bootstrap_cookie_for_messages_host=false"))
     }
 
     @Test
@@ -47,7 +49,9 @@ class LibrusMessagesSessionBootstrapTest {
             LibrusAuthenticationHttpResponse(200, "<html>Brak dostępu</html>", "text/html", null, bootstrapUrl)
         }
 
-        assertFalse(LibrusMessagesSessionBootstrap(executor, jar).establish())
+        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithDiagnostics()
+        assertFalse(result.ready)
+        assertTrue(result.diagnostic.contains("bootstrap_access_denied=true"))
     }
 
     @Test
@@ -57,7 +61,9 @@ class LibrusMessagesSessionBootstrapTest {
             LibrusAuthenticationHttpResponse(403, "Forbidden", "text/plain", null, bootstrapUrl)
         }
 
-        assertFalse(LibrusMessagesSessionBootstrap(executor, jar).establish())
+        val result = LibrusMessagesSessionBootstrap(executor, jar).establishWithDiagnostics()
+        assertFalse(result.ready)
+        assertTrue(result.diagnostic.contains("bootstrap_http_status=403"))
     }
 
     @Test
