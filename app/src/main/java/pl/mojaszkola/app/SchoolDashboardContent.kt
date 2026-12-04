@@ -106,6 +106,7 @@ internal fun SchoolDashboardContent(
     onLoadMessages: suspend (String) -> LibrusMessagesResult,
     onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
+    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
@@ -124,7 +125,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage)
+            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage, onOpenSentMessage)
             5 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
@@ -279,7 +280,8 @@ private fun MessagesContent(
     accountId: String?,
     onLoadMessages: suspend (String) -> LibrusMessagesResult,
     onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
-    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult
+    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
+    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -364,13 +366,13 @@ private fun MessagesContent(
             }
             messages.forEach { message ->
                 Card(
-                    Modifier.fillMaxWidth().clickable(enabled = !detailLoading && selectedFolder == "inbox") {
+                    Modifier.fillMaxWidth().clickable(enabled = !detailLoading) {
                         val id = accountId ?: return@clickable
                         scope.launch {
                             detailLoading = true
                             status = null
                             try {
-                                when (val result = onOpenMessage(id, message.id)) {
+                                when (val result = if (selectedFolder == "sent") onOpenSentMessage(id, message.id) else onOpenMessage(id, message.id)) {
                                     is LibrusMessageDetailResult.Success -> {
                                         selectedMessage = result.message
                                         if (message.isUnread) unreadCount = unreadCount?.let { (it - 1).coerceAtLeast(0) }
@@ -422,7 +424,7 @@ private fun MessagesContent(
                 Text("‹  " + stringResource(R.string.messages_back))
             }
             SectionHeading(message.subject.ifBlank { stringResource(R.string.messages_no_subject) })
-            Text(stringResource(R.string.messages_from, message.sender),
+            Text(if (selectedFolder == "sent") "Кому: ${message.sender}" else stringResource(R.string.messages_from, message.sender),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.messages_date, message.sentAt),
