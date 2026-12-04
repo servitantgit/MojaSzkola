@@ -628,8 +628,8 @@ class AppContainer(
     }
 
     /** Establishes Librus' separate messages-domain session on demand. */
-    private fun bootstrapMessagesSession(id: LibrusAccountId): Boolean =
-        LibrusMessagesSessionBootstrap(accountTransport(id), accountRuntime(id).cookieJar).establish()
+    private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result =
+        LibrusMessagesSessionBootstrap(accountTransport(id), accountRuntime(id).cookieJar).establishWithDiagnostics()
 
     fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
         val id = LibrusAccountId.fromValue(accountId)
@@ -639,15 +639,19 @@ class AppContainer(
             when (prepareMessagesSession(accountId, id)) {
                 MessagesSessionPreparation.Ready -> Unit
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
-                MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Unavailable
+                MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Failure("session_preparation=unavailable")
             }
-            if (!bootstrapMessagesSession(id)) return LibrusMessagesResult.Unavailable
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessagesResult.Unavailable
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
+            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
             val repository = LibrusMessagesRepository(requestFactory, accountTransport(id), messagesCache(id))
             when (val result = repository.loadInbox()) {
                 LibrusMessagesResult.Unauthorized -> {
                     if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        if (bootstrapMessagesSession(id)) repository.loadInbox() else LibrusMessagesResult.Unavailable
+                        val retryBootstrap = bootstrapMessagesSession(id)
+                        if (retryBootstrap.ready) repository.loadInbox()
+                        else LibrusMessagesResult.Failure(retryBootstrap.diagnostic)
                     }
                     else {
                         if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) librusAccountRegistry.markRequiresLogin(accountId)
