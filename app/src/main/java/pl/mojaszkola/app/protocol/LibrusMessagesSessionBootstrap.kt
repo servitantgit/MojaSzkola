@@ -150,6 +150,11 @@ class LibrusMessagesSessionBootstrap(
         if (login.statusCode !in 200..299) {
             return Result(false, "messages_login_token=${stage(login, includePath = true)}")
         }
+        val copiedCookieNames = cookieJar.copyCookiesToHost(
+            SYNERGIA_ROOT_URL,
+            MESSAGES_ROOT_URL,
+            HANDOFF_COOKIE_NAMES
+        )
 
         val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
             ?: return Result(false, "messages_inbox_page=transport_error")
@@ -160,7 +165,7 @@ class LibrusMessagesSessionBootstrap(
         val me = execute(MESSAGES_ME_ENDPOINT_ID)
             ?: return Result(false, "messages_api_me=transport_error")
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
-        val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
+        val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none"}}; messages_handoff_copied_cookie_names=${copiedCookieNames.joinToString(",").ifBlank { "none" }}"
         if (me.statusCode !in 200..299 || !isJson(me.contentType) || me.body.isNullOrBlank()) {
             return Result(
                 ready = false,
@@ -212,5 +217,8 @@ class LibrusMessagesSessionBootstrap(
         const val MESSAGES_LOGIN_TOKEN_ENDPOINT_ID = "messages-login-token"
         const val MESSAGES_INBOX_PAGE_ENDPOINT_ID = "messages-inbox-page"
         private val MESSAGES_API_URL = "https://wiadomosci.librus.pl/api/".toHttpUrl()
+        private val SYNERGIA_ROOT_URL = "https://synergia.librus.pl/".toHttpUrl()
+        private val MESSAGES_ROOT_URL = "https://wiadomosci.librus.pl/".toHttpUrl()
+        private val HANDOFF_COOKIE_NAMES = setOf("DZIENNIKSID", "SDZIENNIKSID", "oauth_token", "DeviceCookie")
     }
 }
