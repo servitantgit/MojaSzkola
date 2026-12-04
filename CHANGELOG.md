@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Retry the selected timetable-week request once after a transient network failure or HTTP 5xx during synchronization, before falling back to cached data.
+
 ## [0.1.38] - 2026-12-04
 
 - Make timetable week navigation cache-only; add an explicit download/refresh action for the selected week, show its last successful update time, preserve cached data on failure, and synchronize only that timetable week.

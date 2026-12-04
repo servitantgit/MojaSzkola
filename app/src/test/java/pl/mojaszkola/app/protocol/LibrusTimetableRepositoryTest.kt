@@ -98,6 +98,54 @@ class LibrusTimetableRepositoryTest {
         )
     }
 
+    @Test fun retriesOneServerFailureBeforeUsingTheCachedWeek() {
+        val cache = FakeTimetableCache()
+        var timetableRequests = 0
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                timetableRequests++
+                val status = if (timetableRequests == 1) 503 else 200
+                LibrusAuthenticationHttpResponse(
+                    status,
+                    """{"Timetable":{"2026-11-30":[]}}""",
+                    "application/json", null, request.url
+                )
+            } else {
+                LibrusAuthenticationHttpResponse(404, null, "application/json", null, request.url)
+            }
+        }, cache)
+
+        val result = repository.load("2026-11-30") as LibrusTimetableResult.Success
+
+        assertEquals(2, timetableRequests)
+        assertFalse(result.fromCache)
+        assertEquals(result.week, cache.read("2026-11-30"))
+    }
+
+    @Test fun retriesOneNetworkFailureBeforeUsingTheCachedWeek() {
+        val cache = FakeTimetableCache()
+        var timetableRequests = 0
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                timetableRequests++
+                if (timetableRequests == 1) throw IOException("synthetic transient timeout")
+                LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"Timetable":{"2026-11-30":[]}}""",
+                    "application/json", null, request.url
+                )
+            } else {
+                LibrusAuthenticationHttpResponse(404, null, "application/json", null, request.url)
+            }
+        }, cache)
+
+        val result = repository.load("2026-11-30") as LibrusTimetableResult.Success
+
+        assertEquals(2, timetableRequests)
+        assertFalse(result.fromCache)
+        assertEquals(result.week, cache.read("2026-11-30"))
+    }
+
     @Test fun rejectsUnsupportedPayloadsAndNonJsonResponses() {
         assertEquals(LibrusTimetableResult.Unknown, repository(body = """{"Lessons":[]}""").load("2026-11-30"))
         assertEquals(LibrusTimetableResult.Unknown, repository(body = """{"Timetable":[]}""").load("2026-11-30"))

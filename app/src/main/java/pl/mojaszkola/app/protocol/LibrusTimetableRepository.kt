@@ -75,12 +75,25 @@ class LibrusTimetableRepository(
             return LibrusTimetableResult.Unknown
         }
 
-        val response = try {
+        val firstResponse = try {
             executor.execute(request)
         } catch (_: IOException) {
-            return cachedOrUnavailable(weekStart)
+            null
         } catch (_: CatalogValidationException) {
             return LibrusTimetableResult.Unknown
+        }
+        // Retry one transient failure before serving stale cached data. Manual sync and
+        // the selected-week action share this repository, so both get the same behavior.
+        val response = if (firstResponse == null || firstResponse.statusCode in 500..599) {
+            try {
+                executor.execute(request)
+            } catch (_: IOException) {
+                return cachedOrUnavailable(weekStart)
+            } catch (_: CatalogValidationException) {
+                return LibrusTimetableResult.Unknown
+            }
+        } else {
+            firstResponse
         }
 
         return when {
