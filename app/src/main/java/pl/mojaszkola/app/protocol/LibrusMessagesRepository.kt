@@ -228,7 +228,7 @@ class LibrusMessagesRepository(
         val id = item.string("messageId")
         if (id.isBlank()) return null
         val sender = if (sent) {
-            sequenceOf("recipientName", "receiverName", "toName").map(item::string).firstOrNull(String::isNotBlank)
+            sequenceOf("recipientName", "receiverName", "toName").map { item.string(it) }.firstOrNull(String::isNotBlank)
                 ?: listOf(item.string("recipientFirstName"), item.string("recipientLastName")).filter(String::isNotBlank).joinToString(" ")
         } else item.string("senderName").ifBlank {
             listOf(item.string("senderFirstName"), item.string("senderLastName")).filter(String::isNotBlank).joinToString(" ")
