@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-04
+
+- Treat the observed HTTP 200 `Brak dostępu` response from the Wiadomości bootstrap as an expired-session signal; silently reauthenticate once with the account's locally encrypted credentials and retry the bootstrap once.
+- Expand safe bootstrap diagnostics with response-body length, denial-marker count, and response cookie names, without logging response content or cookie values.
+- Add unit coverage for successful recovery, failed reauthentication, and repeated denial after reauthentication.
+- Bump Android `versionName` to `0.1.48` and `versionCode` to `50`.
+
 ## [0.1.47] - 2026-12-04
 
 - Add safe inbox diagnostics for the separate Librus Wiadomości bootstrap and inbox response: HTTP status, content type, final endpoint, and cookie availability, without logging response bodies or credentials.
