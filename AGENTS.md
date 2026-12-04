@@ -78,3 +78,6 @@ The official terms at `https://synergia.librus.pl/regulamin` acknowledge a Syner
 - Opening a message fetches its detail and marks it read; this behavior was explicitly approved.
 - Keep inbox bootstrap/recovery isolated from other modules' authentication and synchronization behavior.
 - Do not repeat broad community-source research or browser endpoint discovery without a concrete new failure or contradictory evidence. First inspect the current implementation, its tests, and the two project documents named above.
+
+
+The inbox bootstrap has a second, bounded GET-only recovery path for accounts where the ordinary hand-off plus one fresh OAuth login still leaves `/api/me` unauthorized: GET `/Auth/AutoLoginToken`, extract its opaque token in memory, GET `https://wiadomosci.librus.pl/loguj/{token}`, load `/nowy/inbox`, then validate `/api/me` again. The token must never be logged or included in diagnostics. This alternative flow was observed in `adrbogacz/WolnaSzkola` (`src/librus/client.ts`, methods `bootstrapWiadomosciToken` and `wiadomosciJson`); it is an unofficial corroborating reference, not a Librus contract.
