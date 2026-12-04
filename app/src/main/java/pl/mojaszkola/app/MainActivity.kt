@@ -29,6 +29,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -288,6 +290,7 @@ private fun MojaSzkolaApp(
     var appUpdateChecking by remember { mutableStateOf(false) }
     var appUpdateStartingDownload by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
+    var dashboardMenuExpanded by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -362,11 +365,105 @@ private fun MojaSzkolaApp(
         }
     }
 
+    val refreshAll: () -> Unit = {
+        if (!refreshingAll) scope.launch {
+            refreshingAll = true
+            try {
+                val summary = onRefreshAllAccounts(weekStart)
+                syncDiagnostics = summary.diagnostics
+                val postSyncSnapshot = onAccountSnapshot()
+                accounts = postSyncSnapshot.accounts
+                reauthQueue = postSyncSnapshot.accounts.filter { it.requiresLogin }
+                reauthIndex = 0
+                reauthLogin = ""
+                reauthPassword = ""
+                reauthError = null
+                activeAccountId?.let { selectedId ->
+                    val cached = onLoadCachedDashboard(selectedId, weekStart)
+                    profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                    classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                    timetable = cached.timetable
+                    timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                    grades = cached.grades.orEmpty()
+                    gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                    homework = cached.homework.orEmpty()
+                    homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                }
+                restoredStatus = "Синхронізація всіх акаунтів: оновлено " + summary.accountsUpdated +
+                    ", потрібен повторний вхід " + summary.accountsNeedingLogin +
+                    ", тимчасово недоступні " + summary.accountsUnavailable +
+                    ", уже синхронізуються " + summary.accountsAlreadySyncing + "."
+                dashboardFreshness = onDashboardFreshness(weekStart)
+            } finally {
+                refreshingAll = false
+            }
+        }
+    }
+
     val baseColorScheme = if (darkTheme) MojaSzkolaDarkColorScheme else MojaSzkolaColorScheme
     val activeColorScheme = childColorScheme(baseColorScheme, ChildThemePalette.resolve(childThemeColorId), darkTheme)
     MaterialTheme(colorScheme = activeColorScheme, shapes = MojaSzkolaShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
+                topBar = {
+                    if (!restoreChecking && authenticated) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    listOf("Головна", "Розклад", "Оцінки", "Завдання", "Ще")
+                                        .getOrElse(dashboardTab) { "Головна" },
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                accounts.firstOrNull { it.accountId == activeAccountId }?.displayName
+                                    ?.takeIf { it.isNotBlank() }?.let { childName ->
+                                        Text(
+                                            childName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                            }
+                            TextButton(
+                                onClick = refreshAll,
+                                enabled = !refreshingAll
+                            ) {
+                                Text(if (refreshingAll) "…" else "↻")
+                            }
+                            Box {
+                                TextButton(onClick = { dashboardMenuExpanded = true }) {
+                                    Text("⋮")
+                                }
+                                DropdownMenu(
+                                    expanded = dashboardMenuExpanded,
+                                    onDismissRequest = { dashboardMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Підтягнути з Librus") },
+                                        enabled = !refreshingAll,
+                                        onClick = {
+                                            dashboardMenuExpanded = false
+                                            refreshAll()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Ще") },
+                                        onClick = {
+                                            dashboardMenuExpanded = false
+                                            dashboardTab = 4
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
                 bottomBar = {
                     if (!restoreChecking && authenticated) {
                         Column {
@@ -390,8 +487,6 @@ private fun MojaSzkolaApp(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Top
             ) {
-                Text("MojaSzkola", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(24.dp))
                 if (restoreChecking) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(12.dp))
@@ -509,40 +604,7 @@ private fun MojaSzkolaApp(
                         timetableUpdatedAt = dashboardFreshness["timetable"],
                         syncDiagnostics = syncDiagnostics,
                         refreshingAll = refreshingAll,
-                        onRefreshAll = {
-                            if (!refreshingAll) scope.launch {
-                                refreshingAll = true
-                                try {
-                                    val summary = onRefreshAllAccounts(weekStart)
-                                    syncDiagnostics = summary.diagnostics
-                                    val postSyncSnapshot = onAccountSnapshot()
-                                    accounts = postSyncSnapshot.accounts
-                                    reauthQueue = postSyncSnapshot.accounts.filter { it.requiresLogin }
-                                    reauthIndex = 0
-                                    reauthLogin = ""
-                                    reauthPassword = ""
-                                    reauthError = null
-                                    activeAccountId?.let { selectedId ->
-                                        val cached = onLoadCachedDashboard(selectedId, weekStart)
-                                        profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
-                                        classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
-                                        timetable = cached.timetable
-                                        timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
-                                        grades = cached.grades.orEmpty()
-                                        gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
-                                        homework = cached.homework.orEmpty()
-                                        homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
-                                    }
-                                    restoredStatus = "Синхронізація всіх акаунтів: оновлено " + summary.accountsUpdated +
-                                        ", потрібен повторний вхід " + summary.accountsNeedingLogin +
-                                        ", тимчасово недоступні " + summary.accountsUnavailable +
-                                        ", уже синхронізуються " + summary.accountsAlreadySyncing + "."
-                                    dashboardFreshness = onDashboardFreshness(weekStart)
-                                } finally {
-                                    refreshingAll = false
-                                }
-                            }
-                        },
+                        onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
