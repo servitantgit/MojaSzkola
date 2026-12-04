@@ -105,16 +105,85 @@ class LibrusMessagesSessionBootstrap(
         }
 
         val retry = establishWithDiagnostics()
-        return if (retry.ready) {
-            retry.copy(diagnostic = "${retry.diagnostic}; reauthentication=success")
-        } else {
-            retry.copy(diagnostic = "${retry.diagnostic}; reauthentication=success_retry_failed")
+        if (retry.ready) {
+            return retry.copy(diagnostic = "${retry.diagnostic}; reauthentication=success")
         }
+        if (!retry.requiresReauthentication) {
+            return retry.copy(diagnostic = "${retry.diagnostic}; reauthentication=success_retry_failed")
+        }
+
+        val tokenRecovery = establishWithAutoLoginToken()
+        return if (tokenRecovery.ready) {
+            tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; reauthentication=success; auto_login_token=success")
+        } else {
+            tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; reauthentication=success_retry_failed; auto_login_token=failed")
+        }
+    }
+
+
+    /**
+     * Alternative read-only activation path observed in a parallel Librus client.
+     * It is attempted only after the normal hand-off and one fresh OAuth login
+     * still leave the messages API unauthorized.
+     */
+    private fun establishWithAutoLoginToken(): Result {
+        val tokenResponse = execute(AUTO_LOGIN_TOKEN_ENDPOINT_ID)
+            ?: return Result(false, "messages_auto_login_token=transport_error")
+        if (tokenResponse.statusCode !in 200..299 || !isJson(tokenResponse.contentType) || tokenResponse.body.isNullOrBlank()) {
+            return Result(false, "messages_auto_login_token=${stage(tokenResponse, includePath = true)}")
+        }
+        val payload = runCatching { json.parseToJsonElement(tokenResponse.body!!) as? JsonObject }.getOrNull()
+            ?: return Result(false, "messages_auto_login_token_json=invalid")
+        val data = payload["data"] as? JsonObject ?: payload
+        val nested = data["AutoLoginToken"] as? JsonObject
+        val token = sequenceOf(
+            data["Token"] as? JsonPrimitive,
+            (data["AutoLoginToken"] as? JsonPrimitive),
+            nested?.get("Token") as? JsonPrimitive,
+            nested?.get("token") as? JsonPrimitive
+        ).filterNotNull().map { it.content.trim() }.firstOrNull {
+            it.length in 1..2048 && it.matches(Regex("[A-Za-z0-9._~+/=-]+"))
+        } ?: return Result(false, "messages_auto_login_token=missing_or_invalid")
+
+        val login = execute(MESSAGES_LOGIN_TOKEN_ENDPOINT_ID, mapOf("token" to token))
+            ?: return Result(false, "messages_login_token=transport_error")
+        if (login.statusCode !in 200..299) {
+            return Result(false, "messages_login_token=${stage(login, includePath = true)}")
+        }
+
+        val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
+            ?: return Result(false, "messages_inbox_page=transport_error")
+        if (inboxPage.statusCode !in 200..299) {
+            return Result(false, "messages_inbox_page=${stage(inboxPage, includePath = true)}")
+        }
+
+        val me = execute(MESSAGES_ME_ENDPOINT_ID)
+            ?: return Result(false, "messages_api_me=transport_error")
+        val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
+        val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
+        if (me.statusCode !in 200..299 || !isJson(me.contentType) || me.body.isNullOrBlank()) {
+            return Result(
+                ready = false,
+                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=${safeContentType(me.contentType)}; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; auto_login_token_status=${tokenResponse.statusCode}; messages_login_status=${login.statusCode}; messages_inbox_page_status=${inboxPage.statusCode}",
+                requiresReauthentication = me.statusCode == 401 || me.statusCode == 403
+            )
+        }
+        runCatching { json.parseToJsonElement(me.body!!) as? JsonObject }.getOrNull()
+            ?: return Result(false, "messages_api_me_json=invalid; auto_login_token_status=${tokenResponse.statusCode}; messages_login_status=${login.statusCode}; messages_inbox_page_status=${inboxPage.statusCode}")
+
+        return Result(
+            ready = true,
+            diagnostic = "messages_session=ready; auto_login_token_status=${tokenResponse.statusCode}; messages_login=${stage(login, includePath = true)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; api_me_status=${me.statusCode}; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace"
+        )
     }
 
     private fun execute(endpointId: String, pathParameters: Map<String, String> = emptyMap()): LibrusAuthenticationHttpResponse? =
         runCatching {
-            executor.execute(requestFactory.create(endpointId, pathParameters = pathParameters))
+            val request = requestFactory.create(endpointId, pathParameters = pathParameters)
+            val prepared = if (endpointId == MESSAGES_LOGIN_TOKEN_ENDPOINT_ID || endpointId == MESSAGES_INBOX_PAGE_ENDPOINT_ID) {
+                request.newBuilder().header("Accept", "text/html,application/xhtml+xml").build()
+            } else request
+            executor.execute(prepared)
         }.getOrNull()
 
     private fun isJson(value: String?): Boolean =
@@ -139,6 +208,9 @@ class LibrusMessagesSessionBootstrap(
         const val WIADOMOSCI2_ENDPOINT_ID = "messages-bootstrap-wiadomosci2"
         const val WIADOMOSCI3_ENDPOINT_ID = "messages-bootstrap-wiadomosci3"
         const val MESSAGES_ME_ENDPOINT_ID = "messages-session-me"
+        const val AUTO_LOGIN_TOKEN_ENDPOINT_ID = "messages-auto-login-token"
+        const val MESSAGES_LOGIN_TOKEN_ENDPOINT_ID = "messages-login-token"
+        const val MESSAGES_INBOX_PAGE_ENDPOINT_ID = "messages-inbox-page"
         private val MESSAGES_API_URL = "https://wiadomosci.librus.pl/api/".toHttpUrl()
     }
 }
