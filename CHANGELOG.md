@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-04
+
+- Reorganize Settings into separate synchronization, appearance, interface-language, and About sections; keep diagnostics distinct and group theme mode with the per-child color palette.
+- Bump Android `versionName` to `0.1.42` and `versionCode` to `44`.
+
 ## [0.1.41] - 2026-12-04
 
 - Respect Android status-bar insets in the compact dashboard top bar so its title and actions render below the system clock and status icons.

@@ -139,74 +139,78 @@ private fun AccountSettingsContent(
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val selectedLanguage = AppLocale.language(context)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    var freshnessExpanded by remember(dashboardFreshness) { mutableStateOf(false) }
+    val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
+
         Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
-                else "Відображаються збережені на пристрої дані.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            profileStatus?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            classStatus?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            HorizontalDivider()
-            var freshnessExpanded by remember(dashboardFreshness) { mutableStateOf(false) }
-            val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
-            Row(
-                Modifier.fillMaxWidth().clickable { freshnessExpanded = !freshnessExpanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Останнє оновлення Librus", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        latestUpdate?.let { formatFreshness(it) } ?: "Ще не оновлювалося",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeading("Синхронізація")
                 Text(
-                    if (freshnessExpanded) "Згорнути ▲" else "Подробиці ▼",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
+                    else "Відображаються збережені на пристрої дані.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-            if (freshnessExpanded) {
-                listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
-                    "Оцінки" to "grades", "Завдання" to "homework").forEach { (label, key) ->
-                    val updatedAt = dashboardFreshness[key]
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(label, style = MaterialTheme.typography.bodySmall)
+                profileStatus?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+                classStatus?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth().clickable { freshnessExpanded = !freshnessExpanded },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Останнє оновлення Librus", fontWeight = FontWeight.SemiBold)
                         Text(
-                            updatedAt?.let { formatFreshness(it) } ?: "Не оновлювалося",
+                            latestUpdate?.let { formatFreshness(it) } ?: "Ще не оновлювалося",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Text(
+                        if (freshnessExpanded) "Згорнути ▲" else "Подробиці ▼",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (freshnessExpanded) {
+                    listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
+                        "Оцінки" to "grades", "Завдання" to "homework").forEach { (label, key) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(label, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                dashboardFreshness[key]?.let { formatFreshness(it) } ?: "Не оновлювалося",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Button(onClick = onRefreshAll, enabled = !refreshingAll, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
                 }
             }
-            Button(onClick = onRefreshAll, enabled = !refreshingAll) {
-                Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
-            }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Оформлення", fontWeight = FontWeight.SemiBold)
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeading("Оформлення")
                 Text(
                     if (darkTheme) "Темну тему увімкнено" else "Зараз використовується світла тема",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Button(
-                    onClick = { onDarkThemeChange(!darkTheme) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                OutlinedButton(onClick = { onDarkThemeChange(!darkTheme) }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (darkTheme) "☀️ Увімкнути світлу тему" else "🌙 Увімкнути темну тему")
                 }
-            }
-        }
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalDivider()
                 Text(stringResource(R.string.child_theme_color), fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -220,15 +224,35 @@ private fun AccountSettingsContent(
                         )
                     }
                 }
-                HorizontalDivider()
-                Text("Мова інтерфейсу", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeading("Мова інтерфейсу")
+                Text("Оберіть мову меню та системних повідомлень.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = selectedLanguage == AppLocale.POLISH, onClick = { AppLocale.setLanguage(context, AppLocale.POLISH) }, label = { Text("Polski") })
-                    FilterChip(selected = selectedLanguage == AppLocale.UKRAINIAN, onClick = { AppLocale.setLanguage(context, AppLocale.UKRAINIAN) }, label = { Text("Українська") })
+                    FilterChip(
+                        selected = selectedLanguage == AppLocale.POLISH,
+                        onClick = { AppLocale.setLanguage(context, AppLocale.POLISH) },
+                        label = { Text("Polski") }
+                    )
+                    FilterChip(
+                        selected = selectedLanguage == AppLocale.UKRAINIAN,
+                        onClick = { AppLocale.setLanguage(context, AppLocale.UKRAINIAN) },
+                        label = { Text("Українська") }
+                    )
                 }
-                HorizontalDivider()
-                Text("Про застосунок", fontWeight = FontWeight.SemiBold)
-                Text("Автор: $APP_AUTHOR", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionHeading("Про застосунок")
+                Text("MojaSzkola", fontWeight = FontWeight.SemiBold)
+                Text("Автор: $APP_AUTHOR", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
                     Text("Сторінка проєкту")
                 }

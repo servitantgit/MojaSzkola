@@ -253,3 +253,8 @@ The app defaults to Polish on a fresh installation. The selected interface langu
 ## Compact dashboard app bar
 
 The authenticated dashboard replaces the persistent application-name heading with a compact 56 dp top bar. The launcher retains the application label, while the Activity-level label and window title are empty so Android cannot render the app name as a separate in-app title. The custom top bar applies the Android status-bar inset before its 56 dp content height, keeping the title and actions below the system clock and status icons. It displays the current navigation section and active child, provides a direct shortcut for the existing manual synchronization of all registered accounts, and offers an overflow menu linking to the existing account/settings area. Bottom navigation and the underlying account-management and synchronization flows remain unchanged.
+
+
+## Settings layout
+
+The Settings destination groups controls into distinct cards: synchronization status, per-module freshness, and the explicit all-account refresh action; appearance mode and the active child's color palette; interface language; and application attribution. Synchronization diagnostics remain a separate expandable card above these sections. This is a presentation-only organization: it does not change account/session behavior, sync scope, local preference keys, language persistence, or update behavior.
