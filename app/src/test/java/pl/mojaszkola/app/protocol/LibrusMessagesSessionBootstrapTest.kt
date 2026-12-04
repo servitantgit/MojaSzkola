@@ -18,7 +18,8 @@ class LibrusMessagesSessionBootstrapTest {
           "minimumEngineVersion":"1.0.0",
           "baseUrls":{
             "gateway":"https://synergia.librus.pl/gateway/api/2.0",
-            "messages":"https://wiadomosci.librus.pl/api"
+            "messages":"https://wiadomosci.librus.pl/api",
+            "messages-app":"https://wiadomosci.librus.pl"
           },
           "security":{"httpsOnly":true},
           "endpoints":[
@@ -26,7 +27,10 @@ class LibrusMessagesSessionBootstrapTest {
             {"id":"messages-user-info","method":"GET","baseUrlId":"gateway","path":"/Auth/UserInfo/{id}"},
             {"id":"messages-bootstrap-wiadomosci2","method":"GET","url":"https://synergia.librus.pl/wiadomosci2"},
             {"id":"messages-bootstrap-wiadomosci3","method":"GET","url":"https://synergia.librus.pl/wiadomosci3"},
-            {"id":"messages-session-me","method":"GET","baseUrlId":"messages","path":"/me"}
+            {"id":"messages-session-me","method":"GET","baseUrlId":"messages","path":"/me"},
+            {"id":"messages-auto-login-token","method":"GET","baseUrlId":"gateway","path":"/Auth/AutoLoginToken"},
+            {"id":"messages-login-token","method":"GET","baseUrlId":"messages-app","path":"/loguj/{token}"},
+            {"id":"messages-inbox-page","method":"GET","baseUrlId":"messages-app","path":"/nowy/inbox"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
         }
@@ -173,6 +177,50 @@ class LibrusMessagesSessionBootstrapTest {
         assertEquals(2, meRequests)
         assertEquals(1, logins)
         assertTrue(result.diagnostic.contains("reauthentication=success"))
+    }
+
+
+    @Test
+    fun usesAutoLoginTokenFallbackAfterNormalHandoffAndReauthenticationFail() {
+        val jar = LibrusCookieJar()
+        val visited = mutableListOf<String>()
+        var meRequests = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath
+            visited += path
+            when (path) {
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" ->
+                    LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" ->
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/api/me" -> {
+                    meRequests++
+                    if (meRequests < 3) LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
+                    else LibrusAuthenticationHttpResponse(200, """{"data":{"authenticated":true}}""", "application/json", null, request.url)
+                }
+                "/gateway/api/2.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Token":"autologin-test-token"}""", "application/json", null, request.url)
+                "/loguj/autologin-test-token" -> {
+                    addMessagesCookie(jar)
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                }
+                "/nowy/inbox" -> LibrusAuthenticationHttpResponse(200, "<html>inbox</html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+            .establishWithRecovery { true }
+
+        assertTrue(result.ready)
+        assertEquals(3, meRequests)
+        assertTrue(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
+        assertTrue(visited.contains("/loguj/autologin-test-token"))
+        assertTrue(visited.contains("/nowy/inbox"))
+        assertTrue(result.diagnostic.contains("auto_login_token=success"))
+        assertFalse(result.diagnostic.contains("autologin-test-token"))
     }
 
     @Test
