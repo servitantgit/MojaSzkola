@@ -39,8 +39,10 @@ sealed interface LibrusMessagesResult {
     data class Success(
         val messages: List<LibrusMessageSummary>,
         val unreadCount: Int?,
-        val fromCache: Boolean = false
+        val fromCache: Boolean = false,
+        val diagnostic: String? = null
     ) : LibrusMessagesResult
+    data class Failure(val diagnostic: String) : LibrusMessagesResult
     data object Unauthorized : LibrusMessagesResult
     data object Unavailable : LibrusMessagesResult
     data object Unknown : LibrusMessagesResult
@@ -70,18 +72,29 @@ class LibrusMessagesRepository(
         require(page >= 1 && limit in 1..50)
         val request = runCatching {
             requestFactory.create(INBOX_ENDPOINT_ID, queryParameters = mapOf("page" to page.toString(), "limit" to limit.toString()))
-        }.getOrNull() ?: return LibrusMessagesResult.Unknown
-        val response = runCatching { executor.execute(request) }.getOrNull()
-            ?: return cachedInbox()
-        if (response.statusCode == 401 || response.statusCode == 403) return LibrusMessagesResult.Unauthorized
-        if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) {
-            return cachedInbox()
+        }.getOrElse { return withInboxDiagnostic("inbox_request_build=${it::class.simpleName}") }
+        val response = runCatching { executor.execute(request) }
+            .getOrElse { return withInboxDiagnostic("inbox_transport_exception=${it::class.simpleName}") }
+        val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
+        val contentType = response.contentType?.substringBefore(';')?.take(80) ?: "missing"
+        if (response.statusCode == 401) return LibrusMessagesResult.Unauthorized
+        if (response.statusCode !in 200..299) {
+            return withInboxDiagnostic("inbox_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
+        }
+        if (!isJson(response.contentType)) {
+            return withInboxDiagnostic("inbox_content_type=$contentType; expected=application/json; endpoint=$endpoint")
+        }
+        if (response.body.isNullOrBlank()) {
+            return withInboxDiagnostic("inbox_body=empty; http_status=${response.statusCode}; endpoint=$endpoint")
         }
         val root = runCatching { json.parseToJsonElement(response.body!!) as? JsonObject }.getOrNull()
-            ?: return LibrusMessagesResult.Unknown
-        val collection = root["data"] as? JsonArray ?: return LibrusMessagesResult.Unknown
+            ?: return withInboxDiagnostic("inbox_json=invalid_object; http_status=${response.statusCode}; endpoint=$endpoint")
+        val collection = root["data"] as? JsonArray
+            ?: return withInboxDiagnostic("inbox_json=data_array_missing; http_status=${response.statusCode}; endpoint=$endpoint")
         val parsed = collection.mapNotNull(::parseSummary)
-        if (collection.isNotEmpty() && parsed.isEmpty()) return LibrusMessagesResult.Unknown
+        if (collection.isNotEmpty() && parsed.isEmpty()) {
+            return withInboxDiagnostic("inbox_json=unrecognized_message_fields; item_count=${collection.size}; endpoint=$endpoint")
+        }
         runCatching { cache.writeInbox(parsed) }
         val unreadCount = loadUnreadCount()
         return LibrusMessagesResult.Success(parsed, unreadCount)
@@ -122,9 +135,10 @@ class LibrusMessagesRepository(
         return data.int("inbox")
     }
 
-    private fun cachedInbox(): LibrusMessagesResult =
-        runCatching { cache.readInbox() }.getOrNull()?.let { LibrusMessagesResult.Success(it, null, true) }
-            ?: LibrusMessagesResult.Unavailable
+    private fun withInboxDiagnostic(diagnostic: String): LibrusMessagesResult =
+        runCatching { cache.readInbox() }.getOrNull()?.let {
+            LibrusMessagesResult.Success(it, null, true, diagnostic)
+        } ?: LibrusMessagesResult.Failure(diagnostic)
 
     private fun cachedMessage(id: String): LibrusMessageDetailResult =
         runCatching { cache.readMessage(id) }.getOrNull()?.let { LibrusMessageDetailResult.Success(it, true) }
