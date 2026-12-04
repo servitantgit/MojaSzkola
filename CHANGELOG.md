@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-- Fix mixed Ukrainian/Polish wording in dashboard lesson status, fallback greeting, and timetable-substitution summary by localizing complete formatted phrases.
+## [0.1.44] - 2026-12-04
+
+- Localize the dashboard status phrases, settings controls, synchronization diagnostics, and language-selection UI for Polish and Ukrainian.
+- Keep the dashboard app bar compact with child selection and interface-language selection; move all-account refresh to Settings while retaining current-week refresh in the timetable.
+- Bump Android `versionName` to `0.1.44` and `versionCode` to `46`.
 
 ## [0.1.43] - 2026-12-04
 
