@@ -133,7 +133,7 @@ class LibrusCookieJarTest {
             listOf("shared"),
             restored.loadForRequest(gatewayUrl).map { it.name }
         )
-        assertEquals(listOf("WiadomosciSession"), restored.loadForRequest(messagesUrl).map { it.name })
+        assertEquals(listOf("shared", "WiadomosciSession"), restored.loadForRequest(messagesUrl).map { it.name })
     }
 
     @Test
