@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) { container.loadCachedLibrusDashboard(accountId, weekStart) }
                 },
                 onLoadTimetableWeek = { accountId, weekStart ->
-                    withContext(Dispatchers.IO) { container.refreshAccountDataInBackground(accountId, weekStart) }
+                    withContext(Dispatchers.IO) { container.refreshTimetableWeek(accountId, weekStart) }
                 },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
@@ -505,6 +505,7 @@ private fun MojaSzkolaApp(
                         profileStatus = profileStatus,
                         classStatus = classStatus,
                         dashboardFreshness = dashboardFreshness,
+                        timetableUpdatedAt = dashboardFreshness["timetable"],
                         syncDiagnostics = syncDiagnostics,
                         refreshingAll = refreshingAll,
                         onRefreshAll = {
@@ -555,18 +556,35 @@ private fun MojaSzkolaApp(
                                 timetableLoading = true
                                 try {
                                     val selectedAccountId = activeAccountId
-                                    var cached = selectedAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
-                                    if (selectedAccountId != null && cached?.timetable == null) {
-                                        // An uncached week is fetched automatically using the same account lock,
-                                        // session restoration, refresh, and retry path as manual synchronization.
-                                        onLoadTimetableWeek(selectedAccountId, targetWeek)
-                                        cached = onLoadCachedDashboard(selectedAccountId, targetWeek)
-                                    }
+                                    val cached = selectedAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
                                     timetable = cached?.timetable
                                     timetableStatus = if (cached?.timetable == null) {
-                                        "Не вдалося завантажити розклад цього тижня. Перевірте з’єднання або сесію Librus."
+                                        "Цей тиждень ще не завантажено. Натисніть «Завантажити тиждень», щоб отримати дані."
                                     } else null
                                     dashboardFreshness = onDashboardFreshness(targetWeek)
+                                } finally {
+                                    timetableLoading = false
+                                }
+                            }
+                        },
+                        onRefreshTimetableWeek = {
+                            val selectedAccountId = activeAccountId
+                            if (selectedAccountId != null && !timetableLoading) scope.launch {
+                                timetableLoading = true
+                                timetableStatus = null
+                                try {
+                                    val refreshed = onLoadTimetableWeek(selectedAccountId, weekStart)
+                                    val cached = onLoadCachedDashboard(selectedAccountId, weekStart)
+                                    timetable = cached.timetable
+                                    timetableStatus = when (resolveTimetableWeekRefreshStatus(refreshed, cached.timetable != null)) {
+                                        TimetableWeekRefreshStatus.UPDATED -> null
+                                        TimetableWeekRefreshStatus.CACHED_FALLBACK ->
+                                            "Не вдалося оновити розклад. Попередні дані збережено."
+                                        TimetableWeekRefreshStatus.NOT_AVAILABLE ->
+                                            "Не вдалося завантажити розклад. Перевірте з’єднання або сесію Librus."
+                                    }
+                                    dashboardFreshness = onDashboardFreshness(weekStart)
+                                    accounts = onAccountSnapshot().accounts
                                 } finally {
                                     timetableLoading = false
                                 }

@@ -162,7 +162,11 @@
     <string name="local_data_load_failed">Nie udało się wczytać lokalnych danych MojaSzkola.</string>
     <string name="account_switched_reauth">Konto zostało przełączone. Pamięć podręczna jest dostępna; aby synchronizować, zaloguj się ponownie.</string>
     <string name="account_switched_offline">Konto przełączono bez łączenia z Librus. Wyświetlono lokalną pamięć podręczną.</string>
-    <string name="week_not_loaded">Ten tydzień nie został jeszcze pobrany. Naciśnij „Pobierz z Librus”, aby zsynchronizować dane.</string>
+    <string name="week_not_loaded">Ten tydzień nie został jeszcze pobrany. Naciśnij „Pobierz tydzień”, aby pobrać dane.</string>
+    <string name="download_week">Pobierz tydzień</string>
+    <string name="refresh_week">Odśwież tydzień</string>
+    <string name="timetable_refresh_failed">Nie udało się odświeżyć planu. Poprzednie dane zostały zachowane.</string>
+    <string name="timetable_download_failed">Nie udało się pobrać planu. Sprawdź połączenie lub sesję Librus.</string>
     <string name="previous_account_restore_failed">Nie udało się wrócić do poprzedniego konta.</string>
     <string name="enter_login_password">Wprowadź login i hasło.</string>
     <string name="librus_reauth_local_kept">Librus wymaga ponownego logowania do synchronizacji. Dane lokalne pozostają dostępne.</string>

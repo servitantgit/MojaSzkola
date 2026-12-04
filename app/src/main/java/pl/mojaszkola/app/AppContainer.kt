@@ -593,12 +593,13 @@ class AppContainer(
      * The path restores/renews the session and uses the account lock; the requested week is cached
      * independently, while other dashboard modules retain their existing cache behavior.
      */
-    fun refreshAccountDataInBackground(accountId: String, weekStart: String): Boolean {
+    /** Refreshes only the requested timetable week using the established account/session path. */
+    fun refreshTimetableWeek(accountId: String, weekStart: String): Boolean {
         val id = LibrusAccountId.fromValue(accountId)
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return true
+        if (!lock.tryLock()) return false
         return try {
-            refreshAccountData(accountId, weekStart) != AccountSyncOutcome.Unavailable
+            refreshAccountData(accountId, weekStart, timetableOnly = true) == AccountSyncOutcome.Updated
         } finally {
             lock.unlock()
         }
@@ -631,7 +632,8 @@ class AppContainer(
         diagnostics: MutableList<SyncDiagnostic>? = null,
         sessionRetryCount: Int = 0,
         skipSessionRefresh: Boolean = false,
-        automaticLoginAttempted: Boolean = false
+        automaticLoginAttempted: Boolean = false,
+        timetableOnly: Boolean = false
     ): AccountSyncOutcome {
         val diagnosticsStartIndex = diagnostics?.size ?: 0
         val id = LibrusAccountId.fromValue(accountId)
@@ -642,7 +644,7 @@ class AppContainer(
         }
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
             if (!automaticLoginAttempted && tryAutomaticLibrusReauthentication(id)) {
-                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true)
+                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly)
             }
             record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED, "reason=flag_already_set")
             return AccountSyncOutcome.NeedsLogin
@@ -653,7 +655,7 @@ class AppContainer(
                 diagnostics?.let {
                     while (it.size > diagnosticsStartIndex) it.removeAt(it.lastIndex)
                 }
-                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true)
+                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly)
             }
             record(module, SyncDiagnosticCodes.SESSION_EXPIRED, detail)
             return AccountSyncOutcome.NeedsLogin
@@ -672,7 +674,8 @@ class AppContainer(
                     weekStart = weekStart,
                     diagnostics = diagnostics,
                     sessionRetryCount = 1,
-                    skipSessionRefresh = true
+                    skipSessionRefresh = true,
+                    timetableOnly = timetableOnly
                 )
             }
             val persistence = accountRuntime(id).persistence
@@ -741,6 +744,22 @@ class AppContainer(
                         return AccountSyncOutcome.Unavailable
                     }
                     }
+                }
+            }
+        }
+
+        if (timetableOnly) {
+            return when (val result = loadLibrusTimetable(accountId, weekStart)) {
+                is LibrusTimetableResult.Success ->
+                    if (result.fromCache) AccountSyncOutcome.Unavailable else AccountSyncOutcome.Updated
+                LibrusTimetableResult.Unauthorized -> handleUnauthorized("Розклад")
+                LibrusTimetableResult.Unavailable -> {
+                    record("Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    AccountSyncOutcome.Unavailable
+                }
+                LibrusTimetableResult.Unknown -> {
+                    record("Розклад", SyncDiagnosticCodes.INVALID_RESPONSE)
+                    AccountSyncOutcome.Unavailable
                 }
             }
         }

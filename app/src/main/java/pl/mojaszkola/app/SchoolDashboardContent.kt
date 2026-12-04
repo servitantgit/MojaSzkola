@@ -89,10 +89,12 @@ internal fun SchoolDashboardContent(
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     profileStatus: String?, classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
+    timetableUpdatedAt: Long?,
     syncDiagnostics: List<SyncDiagnostic>,
     refreshingAll: Boolean,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
+    onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     childName: String,
@@ -108,7 +110,7 @@ internal fun SchoolDashboardContent(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
-            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
+            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
@@ -448,6 +450,7 @@ private fun OverviewSectionTitle(title: String, action: String, onClick: () -> U
 private fun TimetableContent(
     timetable: LibrusTimetableWeek?, homework: List<LibrusHomework>, loading: Boolean, status: String?,
     weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit,
+    timetableUpdatedAt: Long?, onRefreshTimetableWeek: () -> Unit,
     activeAccountId: String?,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit
@@ -553,6 +556,22 @@ private fun TimetableContent(
                 enabled = !loading,
                 onClick = { runCatching { monday.plusWeeks(1).toString() }.getOrNull()?.let(onWeekChange) }
             ) { Text("›") }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    timetableUpdatedAt?.let { "Останнє оновлення: ${formatFreshness(it)}" } ?: "Ще не оновлювалося",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            OutlinedButton(onClick = onRefreshTimetableWeek, enabled = !loading && activeAccountId != null) {
+                Text(if (timetable == null) "Завантажити тиждень" else "Оновити тиждень")
+            }
         }
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Make timetable week navigation cache-only; add an explicit download/refresh action for the selected week, show its last successful update time, preserve cached data on failure, and synchronize only that timetable week.
+
 ## [0.1.37] - 2026-12-04
 
 - Automatically fetch an uncached previous or next timetable week when navigating to it, while keeping cached weeks offline-first and reusing the account-scoped synchronization/session path.

@@ -162,7 +162,11 @@
     <string name="local_data_load_failed">Не вдалося завантажити локальні дані MojaSzkola.</string>
     <string name="account_switched_reauth">Акаунт перемкнено. Кеш доступний; для синхронізації потрібен повторний вхід.</string>
     <string name="account_switched_offline">Акаунт перемкнено без звернення до Librus. Показано локальний кеш.</string>
-    <string name="week_not_loaded">Цей тиждень ще не завантажено. Натисніть «Підтягнути з Librus» для синхронізації.</string>
+    <string name="week_not_loaded">Цей тиждень ще не завантажено. Натисніть «Завантажити тиждень», щоб отримати дані.</string>
+    <string name="download_week">Завантажити тиждень</string>
+    <string name="refresh_week">Оновити тиждень</string>
+    <string name="timetable_refresh_failed">Не вдалося оновити розклад. Попередні дані збережено.</string>
+    <string name="timetable_download_failed">Не вдалося завантажити розклад. Перевірте з’єднання або сесію Librus.</string>
     <string name="previous_account_restore_failed">Не вдалося повернутися до попереднього облікового запису.</string>
     <string name="enter_login_password">Введіть логін і пароль.</string>
     <string name="librus_reauth_local_kept">Librus потребує повторного входу для синхронізації. Локальні дані залишаються доступними.</string>
