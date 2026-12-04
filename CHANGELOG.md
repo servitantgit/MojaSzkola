@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-04
+
+- Respect Android status-bar insets in the compact dashboard top bar so its title and actions render below the system clock and status icons.
+- Bump Android `versionName` to `0.1.41` and `versionCode` to `43`.
+
 ## [0.1.40] - 2026-12-04
 
 - Clear the Activity-level label and window title so the inherited application name cannot appear as a large centered heading inside the dashboard; retain the application label for the launcher.
