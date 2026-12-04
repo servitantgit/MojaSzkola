@@ -190,7 +190,7 @@ class LibrusMessagesSessionBootstrapTest {
 
 
     @Test
-    fun usesAutoLoginTokenFallbackAfterNormalHandoffAndReauthenticationFail() {
+    fun usesReferenceAutoLoginRecoveryBeforeFullReauthentication() {
         val jar = LibrusCookieJar()
         val visited = mutableListOf<String>()
         var meRequests = 0
@@ -215,7 +215,7 @@ class LibrusMessagesSessionBootstrapTest {
                 }
                 "/api/me" -> {
                     meRequests++
-                    if (meRequests < 3) LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
+                    if (meRequests < 2) LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
                     else LibrusAuthenticationHttpResponse(200, """{"data":{"authenticated":true}}""", "application/json", null, request.url)
                 }
                 "/gateway/api/2.0/Auth/AutoLoginToken" ->
@@ -232,7 +232,7 @@ class LibrusMessagesSessionBootstrapTest {
             .establishWithRecovery { true }
 
         assertTrue(result.ready)
-        assertEquals(3, meRequests)
+        assertEquals(2, meRequests)
         assertTrue(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
         assertTrue(visited.contains("/loguj/autologin-test-token"))
         assertTrue(visited.contains("/nowy/inbox"))
