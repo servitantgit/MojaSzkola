@@ -1,13 +1,14 @@
 {
   "catalogFormatVersion": "1.0",
   "protocolId": "librus-synergia",
-  "protocolVersion": "1.2.0",
+  "protocolVersion": "1.2.1",
   "minimumEngineVersion": "1.0.0",
   "baseUrls": {
     "api": "https://api.librus.pl",
     "synergia": "https://synergia.librus.pl",
     "gateway": "https://synergia.librus.pl/gateway/api/2.0",
-    "messages": "https://wiadomosci.librus.pl/api"
+    "messages": "https://wiadomosci.librus.pl/api",
+    "messages-app": "https://wiadomosci.librus.pl"
   },
   "security": {
     "httpsOnly": true
@@ -61,6 +62,24 @@
       "id": "messages-bootstrap-wiadomosci3",
       "method": "GET",
       "url": "https://synergia.librus.pl/wiadomosci3"
+    },
+    {
+      "id": "messages-auto-login-token",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Auth/AutoLoginToken"
+    },
+    {
+      "id": "messages-login-token",
+      "method": "GET",
+      "baseUrlId": "messages-app",
+      "path": "/loguj/{token}"
+    },
+    {
+      "id": "messages-inbox-page",
+      "method": "GET",
+      "baseUrlId": "messages-app",
+      "path": "/nowy/inbox"
     },
     {
       "id": "messages-session-me",
