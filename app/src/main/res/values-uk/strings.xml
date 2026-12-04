@@ -108,6 +108,11 @@
     <string name="week_substitutions_prefix">Заміни цього тижня: </string>
     <string name="next_lesson_prefix">Наступний урок: </string>
     <string name="current_lesson_prefix">Зараз: </string>
+    <string name="current_lesson_more">Зараз: %1$s. Далі ще %2$s.</string>
+    <string name="current_lesson_last">Зараз: %1$s. Після цього уроку можна відпочити.</string>
+    <string name="next_lesson">Наступний урок: %1$s</string>
+    <string name="next_lesson_with_time">Наступний урок: %1$s о %2$s.</string>
+    <string name="week_substitutions_summary">Заміни цього тижня: %1$d. Перевір, що змінилося.</string>
     <string name="more_lessons_prefix">Далі ще </string>
     <string name="period_prefix">Період: </string>
     <string name="short_room_prefix">Каб. </string>

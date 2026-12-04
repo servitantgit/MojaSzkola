@@ -313,7 +313,7 @@ private fun OverviewContent(
     val latestGrades = sortGradesNewestFirst(grades).take(3)
     val needsLogin = restoredStatus?.contains("потрібен повторний вхід", ignoreCase = true) == true
     val updatedAt = dashboardFreshness.values.filterNotNull().maxOrNull()
-    val firstName = childName.substringBefore(" ").ifBlank { "учню" }
+    val firstName = childName.substringBefore(" ").ifBlank { stringResource(R.string.student_fallback) }
     val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
 
     Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
@@ -340,14 +340,20 @@ private fun OverviewContent(
                 Text(
                     when {
                         todayLessons.isEmpty() -> "Перевір розклад і завдання на цей тиждень."
-                        lessonProgress.inProgress != null ->
-                            "Зараз: ${lessonProgress.inProgress.subject}. " +
-                                if (lessonProgress.upcoming.isEmpty()) "Після цього уроку можна відпочити."
-                                else "Далі ще ${lessonCountPhrase(lessonProgress.upcoming.size)}."
+                        lessonProgress.inProgress != null -> {
+                            val subject = lessonProgress.inProgress.subject
+                            if (lessonProgress.upcoming.isEmpty()) {
+                                stringResource(R.string.current_lesson_last, subject)
+                            } else {
+                                stringResource(R.string.current_lesson_more, subject,
+                                    lessonCountPhrase(lessonProgress.upcoming.size))
+                            }
+                        }
                         lessonProgress.upcoming.isNotEmpty() -> {
                             val next = lessonProgress.upcoming.first()
-                            "Наступний урок: ${next.subject}" +
-                                next.start.takeIf { it.isNotBlank() }?.let { " о $it." }.orEmpty()
+                            val start = next.start.takeIf { it.isNotBlank() }
+                            if (start == null) stringResource(R.string.next_lesson, next.subject)
+                            else stringResource(R.string.next_lesson_with_time, next.subject, start)
                         }
                         lessonProgress.completedCount > 0 -> "Усі заплановані уроки вже минули. Час відпочити!"
                         else -> "Сьогодні немає активних занять."
@@ -385,7 +391,7 @@ private fun OverviewContent(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Є зміни у розкладі", fontWeight = FontWeight.Bold,
                         color = Color(0xFF9A5A2D), style = MaterialTheme.typography.titleSmall)
-                    Text("Заміни цього тижня: $substitutions. Перевір, що змінилося.",
+                    Text(stringResource(R.string.week_substitutions_summary, substitutions),
                         style = MaterialTheme.typography.bodySmall, color = Color(0xFF946B4E))
                 }
                 Text("›", color = Color(0xFFB66C35), style = MaterialTheme.typography.headlineSmall)

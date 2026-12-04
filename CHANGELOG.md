@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fix mixed Ukrainian/Polish wording in dashboard lesson status, fallback greeting, and timetable-substitution summary by localizing complete formatted phrases.
+
 ## [0.1.43] - 2026-12-04
 
 - Replace the redundant dashboard section title and overflow menu with an active-child selector and one explicit all-account refresh action; keep add/remove account management in Settings.

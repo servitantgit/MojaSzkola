@@ -108,6 +108,11 @@
     <string name="week_substitutions_prefix">Zastępstwa w tym tygodniu: </string>
     <string name="next_lesson_prefix">Następna lekcja: </string>
     <string name="current_lesson_prefix">Teraz: </string>
+    <string name="current_lesson_more">Teraz: %1$s. Pozostało jeszcze %2$s.</string>
+    <string name="current_lesson_last">Teraz: %1$s. Po tej lekcji możesz odpocząć.</string>
+    <string name="next_lesson">Następna lekcja: %1$s</string>
+    <string name="next_lesson_with_time">Następna lekcja: %1$s o %2$s.</string>
+    <string name="week_substitutions_summary">Zastępstwa w tym tygodniu: %1$d. Sprawdź, co się zmieniło.</string>
     <string name="more_lessons_prefix">Pozostało jeszcze </string>
     <string name="period_prefix">Okres: </string>
     <string name="short_room_prefix">Sala </string>
