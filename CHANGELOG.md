@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-04
+
 - Make timetable week navigation cache-only; add an explicit download/refresh action for the selected week, show its last successful update time, preserve cached data on failure, and synchronize only that timetable week.
+- Bump Android `versionName` to `0.1.38` and `versionCode` to `40`.
 
 ## [0.1.37] - 2026-12-04
 

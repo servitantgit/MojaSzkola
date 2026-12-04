@@ -6,7 +6,7 @@ internal fun resolveTimetableWeekRefreshStatus(
     refreshSucceeded: Boolean,
     cachedWeekAvailable: Boolean
 ): TimetableWeekRefreshStatus = when {
-    refreshSucceeded -> TimetableWeekRefreshStatus.UPDATED
+    refreshSucceeded && cachedWeekAvailable -> TimetableWeekRefreshStatus.UPDATED
     cachedWeekAvailable -> TimetableWeekRefreshStatus.CACHED_FALLBACK
     else -> TimetableWeekRefreshStatus.NOT_AVAILABLE
 }

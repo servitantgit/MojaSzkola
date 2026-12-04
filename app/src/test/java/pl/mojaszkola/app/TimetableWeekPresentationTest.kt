@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TimetableWeekPresentationTest {
-    @Test fun successfulRefreshClearsStatus() {
+    @Test fun successfulRefreshWithCachedResultClearsStatus() {
         assertEquals(TimetableWeekRefreshStatus.UPDATED, resolveTimetableWeekRefreshStatus(true, true))
     }
 
@@ -14,5 +14,9 @@ class TimetableWeekPresentationTest {
 
     @Test fun failedFirstDownloadReportsUnavailableWeek() {
         assertEquals(TimetableWeekRefreshStatus.NOT_AVAILABLE, resolveTimetableWeekRefreshStatus(false, false))
+    }
+
+    @Test fun successfulResponseWithoutPersistedWeekDoesNotReportSuccess() {
+        assertEquals(TimetableWeekRefreshStatus.NOT_AVAILABLE, resolveTimetableWeekRefreshStatus(true, false))
     }
 }

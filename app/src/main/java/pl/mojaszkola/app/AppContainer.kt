@@ -588,11 +588,6 @@ class AppContainer(
         return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics)
     }
 
-    /**
-     * Fetches an uncached timetable week through the established account synchronization path.
-     * The path restores/renews the session and uses the account lock; the requested week is cached
-     * independently, while other dashboard modules retain their existing cache behavior.
-     */
     /** Refreshes only the requested timetable week using the established account/session path. */
     fun refreshTimetableWeek(accountId: String, weekStart: String): Boolean {
         val id = LibrusAccountId.fromValue(accountId)
