@@ -23,6 +23,7 @@ class LibrusMessagesSessionBootstrapTest {
           },
           "security":{"httpsOnly":true},
           "endpoints":[
+            {"id":"messages-refresh-token","method":"GET","url":"https://synergia.librus.pl/refreshToken"},
             {"id":"token-info","method":"GET","url":"https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"},
             {"id":"messages-user-info","method":"GET","baseUrlId":"gateway","path":"/Auth/UserInfo/{id}"},
             {"id":"messages-bootstrap-wiadomosci2","method":"GET","url":"https://synergia.librus.pl/wiadomosci2"},
@@ -52,6 +53,7 @@ class LibrusMessagesSessionBootstrapTest {
             val path = request.url.encodedPath
             onRequest(path)
             when (path) {
+                "/refreshToken" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
                 "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
                     200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""",
                     "application/json", null, request.url
@@ -81,6 +83,7 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(result.ready)
         assertEquals(
             listOf(
+                "/refreshToken",
                 "/gateway/api/2.0/Auth/TokenInfo/",
                 "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123",
                 "/wiadomosci2",
@@ -99,7 +102,9 @@ class LibrusMessagesSessionBootstrapTest {
         val jar = LibrusCookieJar()
         var handoffRequests = 0
         val executor = LibrusAuthenticationExecutor { request ->
-            if (request.url.encodedPath == "/gateway/api/2.0/Auth/TokenInfo/") {
+            if (request.url.encodedPath == "/refreshToken") {
+                LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+            } else if (request.url.encodedPath == "/gateway/api/2.0/Auth/TokenInfo/") {
                 LibrusAuthenticationHttpResponse(200, """{"Scopes":["mydata"]}""", "application/json", null, request.url)
             } else {
                 handoffRequests++
