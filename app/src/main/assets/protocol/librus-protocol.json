@@ -43,6 +43,11 @@
       "url": "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
     },
     {
+      "id": "messages-refresh-token",
+      "method": "GET",
+      "url": "https://synergia.librus.pl/refreshToken"
+    },
+    {
       "id": "token-info",
       "method": "GET",
       "url": "https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"
