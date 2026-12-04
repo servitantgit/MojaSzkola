@@ -13,7 +13,11 @@ class LibrusMessagesSessionBootstrap(
     private val executor: LibrusAuthenticationExecutor,
     private val cookieJar: LibrusCookieJar
 ) {
-    fun establish(): Boolean {
+    data class Result(val ready: Boolean, val diagnostic: String)
+
+    fun establish(): Boolean = establishWithDiagnostics().ready
+
+    fun establishWithDiagnostics(): Result {
         val response = runCatching {
             executor.execute(
                 Request.Builder()
@@ -21,11 +25,22 @@ class LibrusMessagesSessionBootstrap(
                     .get()
                     .build()
             )
-        }.getOrNull() ?: return false
-
-        if (response.statusCode !in 200..299) return false
-        if (response.body.orEmpty().contains(ACCESS_DENIED_TEXT, ignoreCase = true)) return false
-        return cookieJar.hasAnyCookie(MESSAGES_API_URL)
+        }.getOrElse {
+            return Result(false, "bootstrap_transport_exception=${it::class.simpleName}")
+        }
+        val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
+        val contentType = response.contentType?.substringBefore(';')?.take(80) ?: "missing"
+        if (response.statusCode !in 200..299) {
+            return Result(false, "bootstrap_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
+        }
+        if (response.body.orEmpty().contains(ACCESS_DENIED_TEXT, ignoreCase = true)) {
+            return Result(false, "bootstrap_access_denied=true; http_status=${response.statusCode}; endpoint=$endpoint")
+        }
+        val cookieAvailable = cookieJar.hasAnyCookie(MESSAGES_API_URL)
+        if (!cookieAvailable) {
+            return Result(false, "bootstrap_cookie_for_messages_host=false; http_status=${response.statusCode}; endpoint=$endpoint")
+        }
+        return Result(true, "bootstrap=ok; http_status=${response.statusCode}; endpoint=$endpoint; cookie_for_messages_host=true")
     }
 
     companion object {
