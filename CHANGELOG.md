@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.40] - 2026-12-04
+
+- Clear the Activity-level label and window title so the inherited application name cannot appear as a large centered heading inside the dashboard; retain the application label for the launcher.
+- Bump Android `versionName` to `0.1.40` and `versionCode` to `42`.
+
 ## [0.1.39] - 2026-12-04
 
 - Replace the permanent app-name heading with a compact section header showing the active child, a sync shortcut, and an overflow menu for settings/account management.

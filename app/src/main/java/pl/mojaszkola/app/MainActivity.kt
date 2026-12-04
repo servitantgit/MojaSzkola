@@ -148,6 +148,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keep the Activity window title empty; the app name belongs only to the launcher label.
+        title = ""
         val container = (application as MojaSzkolaApplication).appContainer
         appUpdateManager = AppUpdateManager(applicationContext)
         setContent {

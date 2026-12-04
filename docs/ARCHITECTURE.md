@@ -252,4 +252,4 @@ The app defaults to Polish on a fresh installation. The selected interface langu
 
 ## Compact dashboard app bar
 
-The authenticated dashboard replaces the persistent application-name heading with a compact 56 dp top bar. It displays the current navigation section and active child, provides a direct shortcut for the existing manual synchronization of all registered accounts, and offers an overflow menu linking to the existing account/settings area. Bottom navigation and the underlying account-management and synchronization flows remain unchanged.
+The authenticated dashboard replaces the persistent application-name heading with a compact 56 dp top bar. The launcher retains the application label, while the Activity-level label and window title are empty so Android cannot render the app name as a separate in-app title. It displays the current navigation section and active child, provides a direct shortcut for the existing manual synchronization of all registered accounts, and offers an overflow menu linking to the existing account/settings area. Bottom navigation and the underlying account-management and synchronization flows remain unchanged.
