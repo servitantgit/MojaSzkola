@@ -33,6 +33,9 @@ class LibrusMessagesSessionBootstrapTest {
             {"id":"messages-session-me","method":"GET","baseUrlId":"messages","path":"/me"},
             {"id":"messages-auto-login-token","method":"GET","baseUrlId":"gateway","path":"/Auth/AutoLoginToken"},
             {"id":"messages-auto-login-token-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Auth/AutoLoginToken"},
+            {"id":"messages-api-root-gateway-me","method":"GET","baseUrlId":"gateway","path":"/Me"},
+            {"id":"messages-api-root-v2-me","method":"GET","baseUrlId":"api-v2","path":"/Me"},
+            {"id":"messages-api-root-v3-me","method":"GET","baseUrlId":"api-v3","path":"/Me"},
             {"id":"messages-auto-login-token-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Auth/AutoLoginToken"},
             {"id":"messages-login-token","method":"GET","baseUrlId":"messages-app","path":"/loguj/{token}"},
             {"id":"messages-inbox-page","method":"GET","baseUrlId":"messages-app","path":"/nowy/inbox"}
@@ -133,6 +136,52 @@ class LibrusMessagesSessionBootstrapTest {
 
 
     @Test
+    fun selectsAutoLoginTokenRootFromFirstSuccessfulSynergiaMeProbe() {
+        val jar = LibrusCookieJar()
+        val visited = mutableListOf<String>()
+        val executor = LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath
+            visited += path
+            when (path) {
+                "/gateway/api/2.0/Me" ->
+                    LibrusAuthenticationHttpResponse(404, "not found", "text/plain", null, request.url)
+                "/2.0/Me" ->
+                    LibrusAuthenticationHttpResponse(401, "unauthorized", "application/json", null, request.url)
+                "/3.0/Me" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
+                "/3.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Token":"synthetic-token"}""", "application/json", null, request.url)
+                "/loguj/synthetic-token", "/nowy/inbox" ->
+                    LibrusAuthenticationHttpResponse(200, "<html>ok</html>", "text/html", null, request.url)
+                "/refreshToken" ->
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/gateway/api/2.0/Auth/TokenInfo/" ->
+                    LibrusAuthenticationHttpResponse(200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Auth/UserInfo/TEST-USER" ->
+                    LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" ->
+                    LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }
+        val bootstrap = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+
+        val recovery = bootstrap.recoverAfterApiUnauthorized(
+            reauthenticate = { false },
+            validateInbox = { LibrusMessagesResult.Success(emptyList(), null) }
+        )
+
+        assertTrue(recovery.ready)
+        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/2.0/Me"))
+        assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/3.0/Me"))
+        assertTrue(visited.indexOf("/3.0/Me") < visited.indexOf("/3.0/Auth/AutoLoginToken"))
+        assertFalse(visited.contains("/2.0/Auth/AutoLoginToken"))
+        assertFalse(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
+        assertTrue(recovery.diagnostic.contains("messages_auto_login_token_root=api-v3"))
+        assertFalse(recovery.diagnostic.contains("synthetic-token"))
+    }
+
+    @Test
     fun recoveryRunsOnlyAfterActualInboxFailureAndDoesNotProbeMe() {
         val jar = LibrusCookieJar()
         val visited = mutableListOf<String>()
@@ -154,6 +203,8 @@ class LibrusMessagesSessionBootstrapTest {
                     LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
                 "/wiadomosci2", "/wiadomosci3" ->
                     LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
+                "/gateway/api/2.0/Me" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
                 "/gateway/api/2.0/Auth/AutoLoginToken" ->
                     LibrusAuthenticationHttpResponse(200, """{"Token":"synthetic-token"}""", "application/json", null, request.url)
                 "/loguj/synthetic-token" ->
