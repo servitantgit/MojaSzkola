@@ -148,7 +148,7 @@ class LibrusMessagesRepositoryTest {
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
             when (request.url.encodedPath) {
                 "/api/inbox/messages" -> LibrusAuthenticationHttpResponse(
-                    200, """{"data":[]}""", "application/json", null, request.url
+                    200, """{"data":[]}""", "text/plain", null, request.url
                 )
                 "/api/inbox/unreadMessagesCount" -> LibrusAuthenticationHttpResponse(
                     200, """{"data":{"inbox":0}}""", "application/json", null, request.url
@@ -162,6 +162,23 @@ class LibrusMessagesRepositoryTest {
         assertTrue(result.messages.isEmpty())
         assertEquals(0, result.unreadCount)
         assertFalse(result.fromCache)
+    }
+
+    @Test fun sentApiAcceptsJsonWithTextPlainContentType() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath == "/api/outbox/messages") {
+                LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"data":[{"messageId":"888","recipientName":"Jan Nowak","topic":"Sent","Message":"VGVzdA=="}]}""",
+                    "text/plain", null, request.url
+                )
+            } else error("Unexpected endpoint: \${request.url}")
+        }, MemoryCache())
+
+        val result = repository.loadSentPrimary() as LibrusMessagesResult.Success
+
+        assertEquals("888", result.messages.single().id)
+        assertEquals("Sent", result.messages.single().subject)
     }
 
     @Test fun sentApiHtmlIsTreatedAsLostMessagesSessionBeforeSynergiaFallback() {
@@ -260,7 +277,7 @@ class LibrusMessagesRepositoryTest {
                 "/2.0/Messages" -> LibrusAuthenticationHttpResponse(
                     200,
                     """{"data":[{"messageId":"777","senderName":"Jan Nowak","topic":"Temat","content":"VGVzdA==","sendDate":"05.12.2026"}]}""",
-                    "application/json", null, request.url
+                    "text/plain", null, request.url
                 )
                 else -> error("Unexpected endpoint: \${request.url}")
             }
@@ -339,7 +356,7 @@ class LibrusMessagesRepositoryTest {
                     LibrusAuthenticationHttpResponse(
                         200,
                         """{"Message":{"messageId":"123","senderName":"Jan Nowak","topic":"Spotkanie","Message":"VGVzdCBtZXNzYWdl","sendDate":"05.12.2026"}}""",
-                        "application/json", null, request.url
+                        "text/plain", null, request.url
                     )
                 else -> error("Unexpected endpoint: \${request.url}")
             }
