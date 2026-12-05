@@ -163,7 +163,8 @@ class LibrusMailboxTransport internal constructor(
                 path.startsWith("/api/receivers") ||
                 path == "/api/tags"
         }
-        return path == "/wiadomosci/5" ||
+        return path == "/wiadomosci" ||
+            path == "/wiadomosci/5" ||
             path == "/wiadomosci/6" ||
             path == "/wiadomosci/2/5" ||
             path == "/wiadomosci/2/6" ||
