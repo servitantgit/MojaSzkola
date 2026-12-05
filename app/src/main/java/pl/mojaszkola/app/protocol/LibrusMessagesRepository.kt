@@ -80,13 +80,11 @@ class LibrusMessagesRepository(
             .getOrElse { return withInboxDiagnostic("inbox_transport_exception=${it::class.simpleName}") }
         val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
         val contentType = response.contentType?.substringBefore(';')?.take(80) ?: "missing"
-        if (response.statusCode == 401) return LibrusMessagesResult.Unauthorized
+        if (response.statusCode == 401 || response.statusCode == 403) return LibrusMessagesResult.Unauthorized
         if (response.statusCode !in 200..299) {
             return withInboxDiagnostic("inbox_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
         }
-        if (!isJson(response.contentType)) {
-            return withInboxDiagnostic("inbox_content_type=$contentType; expected=application/json; endpoint=$endpoint")
-        }
+        if (!isJson(response.contentType)) return LibrusMessagesResult.Unauthorized
         if (response.body.isNullOrBlank()) {
             return withInboxDiagnostic("inbox_body=empty; http_status=${response.statusCode}; endpoint=$endpoint")
         }
@@ -123,7 +121,8 @@ class LibrusMessagesRepository(
         if (response.statusCode !in 200..299) {
             return withSentDiagnostic("sent_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
         }
-        if (!isJson(response.contentType) || response.body.isNullOrBlank()) {
+        if (!isJson(response.contentType)) return LibrusMessagesResult.Unauthorized
+        if (response.body.isNullOrBlank()) {
             return withSentDiagnostic("sent_content_type=$contentType; endpoint=$endpoint")
         }
         val root = runCatching { json.parseToJsonElement(response.body!!) as? JsonObject }.getOrNull()
