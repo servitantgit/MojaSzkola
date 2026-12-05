@@ -440,6 +440,7 @@ class LibrusMessagesRepository(
                         .header("Accept", "text/html,application/xhtml+xml,application/json")
                         .header("Referer", "https://synergia.librus.pl$composePath")
                         .header("X-Requested-With", "XMLHttpRequest")
+                        .header("Content-Type", "application/x-www-form-urlencoded")
                         .post(form.build())
                     csrf?.let { requestBuilder.header("requestkey", it) }
                     val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
@@ -505,6 +506,7 @@ class LibrusMessagesRepository(
             .url("https://synergia.librus.pl/wiadomosci/5".toHttpUrl())
             .header("Accept", "text/html,application/xhtml+xml")
             .header("Referer", "https://synergia.librus.pl$composePath")
+            .header("Content-Type", "application/x-www-form-urlencoded")
             .post(form.build())
         csrf?.let { requestBuilder.header("requestkey", it) }
         val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: return false
@@ -632,6 +634,7 @@ class LibrusMessagesRepository(
                 .url("https://synergia.librus.pl/wiadomosci/5".toHttpUrl())
                 .header("Accept", "text/html,application/xhtml+xml")
                 .header("Referer", "https://synergia.librus.pl$composePath")
+                .header("Content-Type", "application/x-www-form-urlencoded")
                 .post(form.build())
             csrf?.let { requestBuilder.header("requestkey", it) }
             val posted = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
