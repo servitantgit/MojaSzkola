@@ -383,9 +383,14 @@ class LibrusMessagesRepository(
         val cacheId = if (sent) "sent_$id" else id
         val cached = cachedMessage(cacheId)
         if (cached is LibrusMessageDetailResult.Success && cached.message.body.isNotBlank()) return cached
+        // WolnaSzkola prefixes SPA message IDs with "w-" to distinguish them from
+        // Synergia folder IDs. The prefix is local-only and must never reach Librus.
+        if (Regex("""\d{1,12}-\d{1,12}""").matches(id)) return LibrusMessageDetailResult.Unavailable
+        val apiMessageId = id.removePrefix("w-")
+        if (!apiMessageId.matches(Regex("""[A-Za-z0-9_]{1,96}"""))) return LibrusMessageDetailResult.Unavailable
         val endpointId = if (sent) SENT_DETAIL_ENDPOINT_ID else MESSAGE_DETAIL_ENDPOINT_ID
         val request = runCatching {
-            withMessagesHeaders(requestFactory.create(endpointId, pathParameters = mapOf("id" to id)))
+            withMessagesHeaders(requestFactory.create(endpointId, pathParameters = mapOf("id" to apiMessageId)))
         }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
         val response = runCatching { executor.execute(request) }.getOrNull()
             ?: return LibrusMessageDetailResult.Unavailable
@@ -400,8 +405,9 @@ class LibrusMessagesRepository(
         if (parsed.body.isBlank() && (parsed.subject.isBlank() || parsed.subject == "(bez tematu)")) {
             return LibrusMessageDetailResult.Unavailable
         }
-        cacheMessage(parsed, cacheId, sent, id)
-        return LibrusMessageDetailResult.Success(parsed)
+        val normalized = parsed.copy(id = id)
+        cacheMessage(normalized, cacheId, sent, id)
+        return LibrusMessageDetailResult.Success(normalized)
     }
 
     fun openMessageFallback(id: String, sent: Boolean): LibrusMessageDetailResult {
@@ -877,7 +883,7 @@ class LibrusMessagesRepository(
             }
             val selectedOptionId = Regex("""<option[^>]*value=["'](\d{3,12})["'][^>]*selected""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.get(1)
-            val recipient = sequenceOf(
+            val candidateRecipient = sequenceOf(
                 detail.replyRecipientId.orEmpty(),
                 hidden["idOdpowiadajacego"].orEmpty(),
                 hidden["idNadawcy"].orEmpty(),
@@ -885,9 +891,25 @@ class LibrusMessagesRepository(
                 hidden["DoKogo[]"].orEmpty(),
                 selectedOptionId.orEmpty()
             ).firstOrNull { it.matches(Regex("""\d{3,12}""")) }
-                ?: loadRecipients().firstOrNull { namesMatch(it.name, detail.sender) }?.id.orEmpty()
+            val matchedRecipient = if (candidateRecipient.isNullOrBlank()) {
+                runCatching { loadRecipients().firstOrNull { namesMatch(it.name, detail.sender) } }.getOrNull()
+            } else null
+            val recipient = candidateRecipient ?: matchedRecipient?.id.orEmpty()
             if (recipient.isBlank()) continue
 
+            // Match WolnaSzkola's applyRecipientClassFields(): recipient type and class
+            // context are part of the Synergia POST contract.
+            val recipientType = canonicalRecipientType(
+                hidden["typAdresata"].orEmpty().ifBlank {
+                    Regex("""selectRecipients\s*\(\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                        .find(html)?.groupValues?.get(1).orEmpty()
+                }.ifBlank { matchedRecipient?.typeId.orEmpty() }.ifBlank { "nauczyciel" }
+            )
+            val classId = matchedRecipient?.classId?.takeIf(String::isNotBlank)
+                ?: Regex("""selectRecipients\s*\(\s*["'][^"']+["']\s*,\s*(?:true|false)\s*,\s*\d+\s*,\s*(\d+)""", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.get(1)?.takeIf { it != "0" }
+                ?: Regex("""name=["']klasa_[^"']+["'][^>]*value=["'](\d+)["']""", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.get(1)?.takeIf { it != "0" }
             val csrf = Regex("""csrfTokenValue\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.get(1)
                 ?: Regex("""name=["']requestkey["'][^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -899,7 +921,7 @@ class LibrusMessagesRepository(
             hidden.filterKeys {
                 it !in setOf("DoKogo", "DoKogo[]", "idOdpowiadajacego", "idNadawcy", "wyslij",
                     "filtrUzytkownikow", "idPojemnika", "Rodzaj", "poprzednia", "fileStorageIdentifier",
-                    "temat", "tresc", "requestkey")
+                    "typAdresata", "temat", "tresc", "requestkey")
             }.forEach { (name, value) -> form.add(name, value) }
             val subject = detail.subject.trim().let { if (it.startsWith("Re:", true)) it else "Re: $it" }
             form.add("filtrUzytkownikow", hidden["filtrUzytkownikow"] ?: "0")
@@ -907,10 +929,17 @@ class LibrusMessagesRepository(
                 .add("Rodzaj", hidden["Rodzaj"] ?: "0")
                 .add("poprzednia", hidden["poprzednia"] ?: "5")
                 .add("fileStorageIdentifier", hidden["fileStorageIdentifier"] ?: "")
+                .add("typAdresata", recipientType)
                 .add("temat", subject)
                 .add("tresc", text)
                 .add("wyslij", "Wyślij")
                 .add("DoKogo[]", recipient)
+            if (classId != null && recipientType in setOf("rodzic", "opiekun", "rada")) {
+                form.add("klasa_rodzice", classId)
+                    .add("klasa_opiekunowie", classId)
+                    .add("klasa_rada_rodzicow", classId)
+                    .add("klasa", classId)
+            }
             csrf?.let { form.add("requestkey", it) }
 
             val requestBuilder = Request.Builder()
