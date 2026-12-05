@@ -6,12 +6,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
- * Establishes the separate Wiadomości session using the read-only hand-off
- * observed in Librus clients: TokenInfo/UserInfo activation, both Synergia
- * hand-off pages, and an authoritative messages-domain /api/me probe.
- *
- * A messages-domain cookie is diagnostic evidence only. A valid JSON response
- * from /api/me is the actual proof that the separate API session works.
+ * Performs best-effort Synergia preparation for the separate Wiadomości domain.
+ * The actual inbox or sent API response, not a preliminary /api/me probe,
+ * determines whether the messages session is authenticated.
  */
 class LibrusMessagesSessionBootstrap(
     private val executor: LibrusAuthenticationExecutor,
