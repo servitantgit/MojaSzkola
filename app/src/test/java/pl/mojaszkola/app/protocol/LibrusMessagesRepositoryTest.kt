@@ -364,6 +364,82 @@ class LibrusMessagesRepositoryTest {
         ))
     }
 
+    @Test fun recoversSynergiaAccessAndRetriesLegacyPageAfterDeniedHtml() {
+        val cache = MemoryCache()
+        var recovered = 0
+        var pageAttempts = 0
+        val repository = LibrusMessagesRepository(
+            factory,
+            LibrusAuthenticationExecutor { request ->
+                if (request.url.encodedPath == "/wiadomosci/5") {
+                    pageAttempts++
+                    if (pageAttempts == 1) {
+                        LibrusAuthenticationHttpResponse(200, "<html>bootstrap_access_denied=true</html>", "text/html", null, request.url)
+                    } else {
+                        LibrusAuthenticationHttpResponse(200, """<table><tr><td><a href="/wiadomosci/1/5/321">Jan Nowak</a></td><td><a href="/wiadomosci/1/5/321">Temat</a></td><td>05.12.2026</td></tr></table>""", "text/html", null, request.url)
+                    }
+                } else if (request.url.encodedPath == "/api/inbox/messages") {
+                    LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+                } else if (request.url.encodedPath == "/gateway/api/2.0/Messages") {
+                    LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+                } else if (request.url.encodedPath == "/wiadomosci") {
+                    LibrusAuthenticationHttpResponse(200, "<html></html>", "text/html", null, request.url)
+                } else error("Unexpected endpoint: ${request.url}")
+            },
+            cache,
+            recoverSynergiaAccess = { recovered++; true }
+        )
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Success
+
+        assertEquals(1, recovered)
+        assertEquals(2, pageAttempts)
+        assertEquals("5-321", result.messages.single().id)
+    }
+
+    @Test fun retriesNewMessageAfterExplicitSynergiaPostDenialWithFreshComposeForm() {
+        val cache = MemoryCache()
+        var recovered = 0
+        var posts = 0
+        var composeLoads = 0
+        val repository = LibrusMessagesRepository(
+            factory,
+            LibrusAuthenticationExecutor { request ->
+                when (request.url.encodedPath) {
+                    "/wiadomosci/2/5" -> {
+                        composeLoads++
+                        LibrusAuthenticationHttpResponse(
+                            200,
+                            """<script>var csrfTokenValue = "csrf-$composeLoads";</script><input type="hidden" name="Wid" value="0">""",
+                            "text/html", null, request.url
+                        )
+                    }
+                    "/wiadomosci/5" -> {
+                        posts++
+                        if (posts == 1) LibrusAuthenticationHttpResponse(
+                            403, "<html>bootstrap_access_denied=true</html>", "text/html", null, request.url
+                        ) else LibrusAuthenticationHttpResponse(
+                            200, """<div class="green container">Wiadomość została wysłana.</div>""",
+                            "text/html", null, request.url
+                        )
+                    }
+                    else -> error("Unexpected endpoint: ${request.url}")
+                }
+            },
+            cache,
+            recoverSynergiaAccess = { recovered++; true }
+        )
+
+        assertTrue(repository.sendNewMessage(
+            LibrusMessageRecipient("123456", "Jan Nowak", "nauczyciel", "Nauczyciele"),
+            "Spotkanie",
+            "Proszę o informację."
+        ))
+        assertEquals(1, recovered)
+        assertEquals(2, posts)
+        assertEquals(2, composeLoads)
+    }
+
     @Test fun parsesJsonRecipientGroupsFromSynergia() {
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
             when (request.url.encodedPath) {

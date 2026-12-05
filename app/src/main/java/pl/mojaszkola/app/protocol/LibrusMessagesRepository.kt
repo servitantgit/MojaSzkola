@@ -81,7 +81,8 @@ class LibrusMessagesRepository(
     private val requestFactory: ProtocolRequestFactory,
     private val executor: LibrusAuthenticationExecutor,
     private val cache: LibrusMessagesCache,
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val recoverSynergiaAccess: () -> Boolean = { false }
 ) {
     fun loadInbox(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
         require(page >= 1 && limit in 1..100)
@@ -227,7 +228,13 @@ class LibrusMessagesRepository(
             .header("Accept", "text/html,application/xhtml+xml,application/json")
             .get()
             .build()
-        return runCatching { executor.execute(request) }.getOrNull()
+        val response = runCatching { executor.execute(request) }.getOrNull() ?: return null
+        val denied = response.statusCode == 401 || response.statusCode == 403 ||
+            isLoginOrDeniedHtml(response.body.orEmpty())
+        if (denied && recoverSynergiaAccess()) {
+            return runCatching { executor.execute(request) }.getOrNull()
+        }
+        return response
     }
 
     private fun parseJsonMessages(body: String?, sent: Boolean): List<LibrusMessageSummary>? {
@@ -393,7 +400,9 @@ class LibrusMessagesRepository(
     }
 
     /** Discovers actual recipients through the same Synergia form endpoint used by WolnaSzkola. */
-    fun loadRecipients(): List<LibrusMessageRecipient> {
+    fun loadRecipients(): List<LibrusMessageRecipient> = loadRecipients(recovered = false)
+
+    private fun loadRecipients(recovered: Boolean): List<LibrusMessageRecipient> {
         var composePath = "/wiadomosci/2/5"
         var composeHtml: String? = null
         for (path in listOf("/wiadomosci/2/5", "/wiadomosci/2/6")) {
@@ -453,7 +462,13 @@ class LibrusMessagesRepository(
                         .post(form.build())
                     csrf?.let { requestBuilder.header("requestkey", it) }
                     val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
-                    if (response.statusCode !in 200..299 || isLoginOrDeniedHtml(response.body.orEmpty())) continue
+                    if (response.statusCode == 401 || response.statusCode == 403 ||
+                        isLoginOrDeniedHtml(response.body.orEmpty())
+                    ) {
+                        if (!recovered && recoverSynergiaAccess()) return loadRecipients(recovered = true)
+                        continue
+                    }
+                    if (response.statusCode !in 200..299) continue
                     val payload = response.body.orEmpty()
                     val parsedJson = runCatching { json.parseToJsonElement(payload) }.getOrNull()
                     val htmlFragment = (parsedJson as? JsonObject)?.firstString("html", "data")
@@ -474,7 +489,15 @@ class LibrusMessagesRepository(
     }
 
     /** Sends a new message through the observed Synergia HTML compose form. */
-    fun sendNewMessage(recipient: LibrusMessageRecipient, subject: String, body: String): Boolean {
+    fun sendNewMessage(recipient: LibrusMessageRecipient, subject: String, body: String): Boolean =
+        sendNewMessage(recipient, subject, body, recovered = false)
+
+    private fun sendNewMessage(
+        recipient: LibrusMessageRecipient,
+        subject: String,
+        body: String,
+        recovered: Boolean
+    ): Boolean {
         val topic = subject.trim()
         val content = body.trim()
         if (!recipient.id.matches(Regex("""\d{3,12}""")) || topic.isBlank() || content.isBlank() ||
@@ -522,7 +545,12 @@ class LibrusMessagesRepository(
         csrf?.let { requestBuilder.header("requestkey", it) }
         val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: return false
         val responseHtml = response.body.orEmpty()
-        return response.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
+        val denied = response.statusCode == 401 || response.statusCode == 403 ||
+            isLoginOrDeniedHtml(responseHtml)
+        if (denied && !recovered && recoverSynergiaAccess()) {
+            return sendNewMessage(recipient, topic, content, recovered = true)
+        }
+        return response.statusCode in 200..299 && !denied &&
             Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(htmlToText(responseHtml))
     }
@@ -691,7 +719,10 @@ class LibrusMessagesRepository(
      * A 2xx response alone is not treated as success: the returned page must
      * contain Librus' positive send confirmation.
      */
-    fun replyToMessage(messageId: String, body: String): Boolean {
+    fun replyToMessage(messageId: String, body: String): Boolean =
+        replyToMessage(messageId, body, recovered = false)
+
+    private fun replyToMessage(messageId: String, body: String, recovered: Boolean): Boolean {
         val text = body.trim()
         if (text.isBlank() || text.length > 50_000) return false
         val numericId = messageId.substringAfterLast('-').removePrefix("w-")
@@ -766,7 +797,14 @@ class LibrusMessagesRepository(
             if (posted.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
                 Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE).containsMatchIn(htmlToText(responseHtml))
             ) return true
-            if (posted.statusCode == 401 || posted.statusCode == 403 || isLoginOrDeniedHtml(responseHtml)) return false
+            val denied = posted.statusCode == 401 || posted.statusCode == 403 ||
+                isLoginOrDeniedHtml(responseHtml)
+            if (denied) {
+                if (!recovered && recoverSynergiaAccess()) {
+                    return replyToMessage(messageId, text, recovered = true)
+                }
+                return false
+            }
         }
         return false
     }
