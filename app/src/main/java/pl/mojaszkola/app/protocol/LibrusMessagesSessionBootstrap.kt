@@ -68,69 +68,33 @@ class LibrusMessagesSessionBootstrap(
             return Result(false, "messages_handoff_wiadomosci3=${stage(wiadomosci3, includePath = true)}; $refreshTrace")
         }
 
-        val me = execute(MESSAGES_ME_ENDPOINT_ID)
-            ?: return Result(false, "messages_api_me=transport_error; $refreshTrace")
-        val contentType = safeContentType(me.contentType)
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
-        val cookiePresent = cookieNames.isNotEmpty()
-        val handoffTrace = "user_info=${stage(userInfo)}; wiadomosci2=${stage(wiadomosci2, includePath = true)}; wiadomosci3=${stage(wiadomosci3, includePath = true)}"
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
-        if (me.statusCode == 401 || me.statusCode == 403) {
-            return Result(
-                ready = false,
-                diagnostic = "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $refreshTrace; $handoffTrace",
-                requiresReauthentication = true
-            )
-        }
-        if (me.statusCode !in 200..299) {
-            return Result(false, "messages_api_me_status=${me.statusCode}; content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $refreshTrace; $handoffTrace")
-        }
-        if (!isJson(me.contentType) || me.body.isNullOrBlank()) {
-            val htmlResponse = me.contentType?.contains("text/html", ignoreCase = true) == true
-            return Result(
-                ready = false,
-                diagnostic = "messages_api_me_content_type=$contentType; messages_cookie_present=$cookiePresent; $cookieTrace; $handoffTrace",
-                requiresReauthentication = htmlResponse
-            )
-        }
-        runCatching { json.parseToJsonElement(me.body!!) as? JsonObject }.getOrNull()
-            ?: return Result(false, "messages_api_me_json=invalid; content_type=$contentType; $refreshTrace")
-
+        val handoffTrace = "user_info=${stage(userInfo)}; wiadomosci2=${stage(wiadomosci2, includePath = true)}; wiadomosci3=${stage(wiadomosci3, includePath = true)}"
+        // Like WolnaSzkola, hand-off pages only prepare the browser session.
+        // The first authoritative check is the actual inbox/sent API request.
         return Result(
             ready = true,
-            diagnostic = "messages_session=ready; token_info=${stage(tokenInfo, includePath = true)}; $handoffTrace; api_me_status=${me.statusCode}; messages_cookie_present=$cookiePresent; $cookieTrace; $refreshTrace"
+            diagnostic = "messages_handoff=complete; token_info=${stage(tokenInfo, includePath = true)}; $handoffTrace; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; $refreshTrace"
         )
     }
 
-    /** Retry the bounded hand-off once after an explicit messages API auth failure. */
-    fun establishWithRecovery(reauthenticate: () -> Boolean): Result {
-        val initial = establishWithDiagnostics()
-        if (!initial.requiresReauthentication) return initial
-
-        // The working reference recovers the messages-domain session before
-        // attempting a full Synergia re-login: refresh OAuth, obtain AutoLoginToken,
-        // hand off to the messages host, open the inbox, then repeat the bootstrap.
+    /** Called only after the real inbox/sent API request reports an auth/session failure. */
+    fun recoverAfterApiUnauthorized(reauthenticate: () -> Boolean): Result {
         val tokenRecovery = establishWithAutoLoginToken()
         if (tokenRecovery.ready) {
             return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success")
         }
-
-        // Match the reference's second recovery attempt: only after the direct
-        // messages hand-off failed do we reauthenticate and repeat the bootstrap.
         val authenticated = runCatching(reauthenticate).getOrDefault(false)
         if (!authenticated) {
-            return tokenRecovery.copy(
-                diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=failed; reauthentication=failed"
-            )
+            return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=failed; reauthentication=failed")
         }
-
         val retry = establishWithDiagnostics()
-        return if (retry.ready) {
-            retry.copy(diagnostic = "${retry.diagnostic}; auto_login_token=failed; reauthentication=success")
-        } else {
-            retry.copy(diagnostic = "${retry.diagnostic}; auto_login_token=failed; reauthentication=success_retry_failed")
-        }
+        return retry.copy(
+            diagnostic = "${retry.diagnostic}; auto_login_token=failed; reauthentication=${if (retry.ready) "success" else "success_retry_failed"}"
+        )
     }
+
 
 
     /**
@@ -191,8 +155,8 @@ class LibrusMessagesSessionBootstrap(
             HANDOFF_COOKIE_NAMES
         )
 
-        // The reference opens the inbox and then runs its normal Wiadomości
-        // bootstrap again; /api/me is checked by establishWithDiagnostics().
+        // The reference opens the inbox and then repeats the Synergia hand-off.
+        // The retry itself is verified by the caller's next real inbox/sent API request.
         val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
             ?: return Result(false, "messages_inbox_page=transport_error")
         if (inboxPage.statusCode !in 200..299) {
