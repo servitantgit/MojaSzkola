@@ -28,56 +28,39 @@ class LibrusMessagesSessionBootstrap(
     fun establish(): Boolean = establishWithDiagnostics().ready
 
     fun establishWithDiagnostics(): Result {
-        // Match the proven WolnaSzkola activation order: refresh the Synergia OAuth
-        // cookie before TokenInfo/UserInfo and the two cross-domain hand-off pages.
-        // This is best-effort, as in the reference client; /api/me remains authoritative.
-        val refreshToken = execute(REFRESH_TOKEN_ENDPOINT_ID)
-        val refreshTrace = refreshToken?.let {
-            "messages_refresh_token=${stage(it, includePath = true)}"
-        } ?: "messages_refresh_token=transport_error"
-
+        // Match WolnaSzkola: Synergia activation and HTML page visits are
+        // best-effort preparation, not proof or a gate for messages API auth.
+        val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
         val tokenInfo = execute(TOKEN_INFO_ENDPOINT_ID)
-            ?: return Result(false, "messages_token_info=transport_error; $refreshTrace")
-        if (tokenInfo.statusCode !in 200..299 || !isJson(tokenInfo.contentType) || tokenInfo.body.isNullOrBlank()) {
-            return Result(false, "messages_token_info=${stage(tokenInfo, includePath = true)}; $refreshTrace")
+        val tokenData = tokenInfo?.body?.let { body ->
+            runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
         }
-
-        val tokenInfoObject = runCatching {
-            json.parseToJsonElement(tokenInfo.body!!) as? JsonObject
-        }.getOrNull() ?: return Result(false, "messages_token_info_json=invalid; $refreshTrace")
-        val tokenData = tokenInfoObject["data"] as? JsonObject ?: tokenInfoObject
-        val userIdentifier = (tokenData["UserIdentifier"] as? JsonPrimitive)?.content?.trim().orEmpty()
-        if (!userIdentifier.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
-            return Result(false, "messages_user_identifier=missing_or_invalid; $refreshTrace")
-        }
-
-        val userInfo = execute(USER_INFO_ENDPOINT_ID, mapOf("id" to userIdentifier))
-            ?: return Result(false, "messages_user_info=transport_error; $refreshTrace")
-        if (userInfo.statusCode !in 200..299) {
-            return Result(false, "messages_user_info=${stage(userInfo)}; $refreshTrace")
-        }
+        val tokenObject = tokenData?.get("data") as? JsonObject ?: tokenData
+        val userIdentifier = (tokenObject?.get("UserIdentifier") as? JsonPrimitive)?.content?.trim().orEmpty()
+        val userInfo = if (userIdentifier.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+            execute(USER_INFO_ENDPOINT_ID, mapOf("id" to userIdentifier))
+        } else null
 
         val wiadomosci2 = execute(WIADOMOSCI2_ENDPOINT_ID)
-            ?: return Result(false, "messages_handoff_wiadomosci2=transport_error; $refreshTrace")
-        if (wiadomosci2.statusCode !in 200..299) {
-            return Result(false, "messages_handoff_wiadomosci2=${stage(wiadomosci2, includePath = true)}; $refreshTrace")
-        }
         val wiadomosci3 = execute(WIADOMOSCI3_ENDPOINT_ID)
-            ?: return Result(false, "messages_handoff_wiadomosci3=transport_error; $refreshTrace")
-        if (wiadomosci3.statusCode !in 200..299) {
-            return Result(false, "messages_handoff_wiadomosci3=${stage(wiadomosci3, includePath = true)}; $refreshTrace")
-        }
-
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
-        val handoffTrace = "user_info=${stage(userInfo)}; wiadomosci2=${stage(wiadomosci2, includePath = true)}; wiadomosci3=${stage(wiadomosci3, includePath = true)}"
-        // Like WolnaSzkola, hand-off pages only prepare the browser session.
-        // The first authoritative check is the actual inbox/sent API request.
+        val trace = listOfNotNull(
+            refresh?.let { "messages_refresh_token=${stage(it, includePath = true)}" },
+            tokenInfo?.let { "token_info=${stage(it, includePath = true)}" },
+            userInfo?.let { "user_info=${stage(it)}" },
+            handoffTrace("wiadomosci2", wiadomosci2),
+            handoffTrace("wiadomosci3", wiadomosci3)
+        ).joinToString("; ")
+        // Only the real inbox/sent request can validate the messages session.
         return Result(
             ready = true,
-            diagnostic = "messages_handoff=complete; token_info=${stage(tokenInfo, includePath = true)}; $handoffTrace; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; $refreshTrace"
+            diagnostic = "messages_handoff=attempted; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; $trace"
         )
     }
+
+    private fun handoffTrace(name: String, response: LibrusAuthenticationHttpResponse?): String? =
+        response?.let { "$name=${stage(it, includePath = true)}" }
 
     /** Called only after the real inbox/sent API request reports an auth/session failure. */
     fun recoverAfterApiUnauthorized(reauthenticate: () -> Boolean): Result {
