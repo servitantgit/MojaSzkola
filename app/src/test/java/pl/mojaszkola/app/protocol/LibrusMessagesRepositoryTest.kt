@@ -154,11 +154,9 @@ class LibrusMessagesRepositoryTest {
             LibrusAuthenticationHttpResponse(200, "<html>login</html>", "text/html", null, request.url)
         }, cache)
 
-        val result = repository.loadInbox() as LibrusMessagesResult.Success
-        assertTrue(result.fromCache)
-        assertEquals(previous, result.messages)
-        assertTrue(result.diagnostic!!.contains("inbox_content_type=text/html"))
-        assertFalse(result.diagnostic!!.contains("login"))
+        val result = repository.loadInbox()
+        assertTrue(result is LibrusMessagesResult.Unauthorized)
+        assertEquals(previous, cache.inbox)
     }
 
     @Test fun responseWithoutCacheReturnsDiagnosticFailure() {
