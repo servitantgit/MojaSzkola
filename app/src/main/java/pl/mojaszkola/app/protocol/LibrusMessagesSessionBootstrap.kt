@@ -157,25 +157,16 @@ class LibrusMessagesSessionBootstrap(
             }
         }
 
-        // WolnaSzkola uses the API root selected for the authenticated account.
-        // This app does not persist that selected root, so try the same supported roots
-        // in reference order. A 404 means this route is absent on that root, not that
-        // the Synergia session is invalid; continue to the next root.
-        val candidates = listOf(
-            AUTO_LOGIN_TOKEN_ENDPOINT_ID to "gateway",
-            AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID to "api-v2",
-            AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID to "api-v3"
-        )
-        var tokenResponse: LibrusAuthenticationHttpResponse? = null
-        var tokenRoot = "unknown"
-        for ((endpointId, rootLabel) in candidates) {
-            val response = execute(endpointId) ?: continue
-            tokenResponse = response
-            tokenRoot = rootLabel
-            if (response.statusCode != 404) break
-        }
-        val resolvedTokenResponse = tokenResponse
-            ?: return Result(false, "messages_auto_login_token=transport_error")
+        // Match WolnaSzkola's loginNumericOAuth(): select the API root by probing
+        // /Me in GATEWAY -> API_V2 -> API order, then use that exact root for
+        // /Auth/AutoLoginToken. Do not infer the root from TokenInfo or blindly
+        // stop on a 401 from a different API root. This is Synergia /Me, not
+        // the separate messages service's /api/me endpoint.
+        val selectedRoot = selectAuthenticatedApiRoot()
+            ?: return Result(false, "messages_api_root=not_found")
+        val tokenRoot = selectedRoot.label
+        val resolvedTokenResponse = execute(selectedRoot.autoLoginTokenEndpointId)
+            ?: return Result(false, "messages_auto_login_token=transport_error; messages_auto_login_token_root=$tokenRoot")
         if (resolvedTokenResponse.statusCode !in 200..299 ||
             !isJson(resolvedTokenResponse.contentType) ||
             resolvedTokenResponse.body.isNullOrBlank()
@@ -228,6 +219,29 @@ class LibrusMessagesSessionBootstrap(
         )
     }
 
+    private data class ApiRootProbe(
+        val label: String,
+        val meEndpointId: String,
+        val autoLoginTokenEndpointId: String
+    )
+
+    private fun selectAuthenticatedApiRoot(): ApiRootProbe? {
+        val probes = listOf(
+            ApiRootProbe("gateway", API_ROOT_GATEWAY_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_ENDPOINT_ID),
+            ApiRootProbe("api-v2", API_ROOT_V2_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID),
+            ApiRootProbe("api-v3", API_ROOT_V3_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID)
+        )
+        for (probe in probes) {
+            val response = execute(probe.meEndpointId) ?: continue
+            if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) {
+                continue
+            }
+            val validJson = runCatching { json.parseToJsonElement(response.body!!) }.isSuccess
+            if (validJson) return probe
+        }
+        return null
+    }
+
     private fun execute(endpointId: String, pathParameters: Map<String, String> = emptyMap()): LibrusAuthenticationHttpResponse? =
         runCatching {
             val request = requestFactory.create(endpointId, pathParameters = pathParameters)
@@ -269,6 +283,9 @@ class LibrusMessagesSessionBootstrap(
         const val WIADOMOSCI2_ENDPOINT_ID = "messages-bootstrap-wiadomosci2"
         const val WIADOMOSCI3_ENDPOINT_ID = "messages-bootstrap-wiadomosci3"
         const val MESSAGES_ME_ENDPOINT_ID = "messages-session-me"
+        const val API_ROOT_GATEWAY_ME_ENDPOINT_ID = "messages-api-root-gateway-me"
+        const val API_ROOT_V2_ME_ENDPOINT_ID = "messages-api-root-v2-me"
+        const val API_ROOT_V3_ME_ENDPOINT_ID = "messages-api-root-v3-me"
         const val AUTO_LOGIN_TOKEN_ENDPOINT_ID = "messages-auto-login-token"
         const val AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID = "messages-auto-login-token-api-v2"
         const val AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID = "messages-auto-login-token-api-v3"
