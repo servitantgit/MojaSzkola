@@ -126,6 +126,8 @@ class LibrusMessagesSessionBootstrapTest {
         val executor = LibrusAuthenticationExecutor { request ->
             if (request.url.encodedPath == "/refreshToken") {
                 LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+            } else if (request.url.encodedPath == "/gateway/api/2.0/Me") {
+                LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
             } else if (request.url.encodedPath == "/gateway/api/2.0/Auth/TokenInfo/") {
                 LibrusAuthenticationHttpResponse(200, """{"Scopes":["mydata"]}""", "application/json", null, request.url)
             } else {
