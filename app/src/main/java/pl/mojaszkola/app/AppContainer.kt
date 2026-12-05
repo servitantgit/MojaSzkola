@@ -696,8 +696,11 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadInboxPrimary() }
                     )
-                    if (recovery.ready) recovery.apiResult ?: repository.loadInboxFallback()
-                    else repository.loadInboxFallback()
+                    val recoveredRepository = createLibrusMessagesRepository(
+                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
+                    )
+                    if (recovery.ready) recovery.apiResult ?: recoveredRepository.loadInboxFallback()
+                    else recoveredRepository.loadInboxFallback()
                 }
                 else -> repository.loadInboxFallback()
             }
@@ -728,8 +731,11 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadSentPrimary() }
                     )
-                    if (recovery.ready) recovery.apiResult ?: repository.loadSentFallback()
-                    else repository.loadSentFallback()
+                    val recoveredRepository = createLibrusMessagesRepository(
+                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
+                    )
+                    if (recovery.ready) recovery.apiResult ?: recoveredRepository.loadSentFallback()
+                    else recoveredRepository.loadSentFallback()
                 }
                 else -> repository.loadSentFallback()
             }
@@ -758,7 +764,11 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadInboxPrimary() }
                     )
-                    if (recovery.ready) repository.openMessage(messageId) else result
+                    if (recovery.ready) {
+                        createLibrusMessagesRepository(
+                            id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
+                        ).openMessage(messageId)
+                    } else result
                 }
                 else -> result
             }
@@ -787,7 +797,11 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadSentPrimary() }
                     )
-                    if (recovery.ready) repository.openSentMessage(messageId) else result
+                    if (recovery.ready) {
+                        createLibrusMessagesRepository(
+                            id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
+                        ).openSentMessage(messageId)
+                    } else result
                 }
                 else -> result
             }
