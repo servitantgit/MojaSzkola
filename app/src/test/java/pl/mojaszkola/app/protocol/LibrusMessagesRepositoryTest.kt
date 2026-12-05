@@ -290,6 +290,30 @@ class LibrusMessagesRepositoryTest {
         assertFalse(visited.contains("/gateway/api/2.0/Messages"))
     }
 
+    @Test fun inboxFallsBackToSelectedRootWhenMessagesSpaReturnsEmptyFolder() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/inbox/messages" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":[]}""", "application/json", null, request.url
+                )
+                "/api/inbox/unreadMessagesCount" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":{"inbox":0}}""", "application/json", null, request.url
+                )
+                "/2.0/Messages" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"data":[{"messageId":"777","senderName":"Jan Nowak","topic":"Temat","Message":"VGVzdA=="}]}""",
+                    "application/json", null, request.url
+                )
+                else -> error("Unexpected endpoint: \${request.url}")
+            }
+        }, MemoryCache(), apiRootProvider = { "api-v2" })
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Success
+
+        assertEquals("777", result.messages.single().id)
+        assertEquals("Temat", result.messages.single().subject)
+    }
+
     @Test fun sentFolderFallsBackToLegacySentHtml() {
         val cache = MemoryCache()
         val html = """
@@ -301,8 +325,9 @@ class LibrusMessagesRepositoryTest {
         """.trimIndent()
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
             when (request.url.encodedPath) {
-                "/api/outbox/messages" -> LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
-                "/api/sent/messages" -> LibrusAuthenticationHttpResponse(404, null, null, null, request.url)
+                "/api/outbox/messages", "/api/sent/messages" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":[]}""", "application/json", null, request.url
+                )
                 "/wiadomosci/6" -> LibrusAuthenticationHttpResponse(200, html, "text/html", null, request.url)
                 else -> error("Unexpected endpoint: ${request.url}")
             }
