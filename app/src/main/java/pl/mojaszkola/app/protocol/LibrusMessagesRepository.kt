@@ -486,7 +486,8 @@ class LibrusMessagesRepository(
         }
         val csrf = extractCsrf(html)
         val form = FormBody.Builder()
-        hidden.forEach { (name, value) -> form.add(name, value) }
+        hidden.filterKeys { it !in setOf("filtrUzytkownikow", "idPojemnika", "Rodzaj", "poprzednia", "fileStorageIdentifier", "typAdresata", "temat", "tresc", "wyslij", "requestkey") }
+            .forEach { (name, value) -> form.add(name, value) }
         form.add("filtrUzytkownikow", hidden["filtrUzytkownikow"] ?: "0")
             .add("idPojemnika", hidden["idPojemnika"] ?: "")
             .add("Rodzaj", hidden["Rodzaj"] ?: "0")
@@ -700,10 +701,17 @@ class LibrusMessagesRepository(
                     .find(html)?.groupValues?.get(1)
 
             val form = FormBody.Builder()
-            hidden.filterKeys { it !in setOf("DoKogo", "DoKogo[]", "idOdpowiadajacego", "wyslij") }
-                .forEach { (name, value) -> form.add(name, value) }
+            hidden.filterKeys {
+                it !in setOf("DoKogo", "DoKogo[]", "idOdpowiadajacego", "idNadawcy", "wyslij",
+                    "filtrUzytkownikow", "idPojemnika", "Rodzaj", "poprzednia", "fileStorageIdentifier",
+                    "temat", "tresc", "requestkey")
+            }.forEach { (name, value) -> form.add(name, value) }
             val subject = detail.subject.trim().let { if (it.startsWith("Re:", true)) it else "Re: $it" }
-            form.add("poprzednia", hidden["poprzednia"] ?: "5")
+            form.add("filtrUzytkownikow", hidden["filtrUzytkownikow"] ?: "0")
+                .add("idPojemnika", hidden["idPojemnika"] ?: "")
+                .add("Rodzaj", hidden["Rodzaj"] ?: "0")
+                .add("poprzednia", hidden["poprzednia"] ?: "5")
+                .add("fileStorageIdentifier", hidden["fileStorageIdentifier"] ?: "")
                 .add("temat", subject)
                 .add("tresc", text)
                 .add("wyslij", "Wyślij")
