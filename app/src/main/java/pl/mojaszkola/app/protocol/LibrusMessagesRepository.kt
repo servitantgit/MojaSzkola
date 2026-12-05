@@ -120,10 +120,10 @@ class LibrusMessagesRepository(
                     cacheInbox(parsed)
                     return LibrusMessagesResult.Success(parsed, null, diagnostic = "inbox_source=synergia_messages")
                 }
-                lastDiagnostic = "inbox_synergia=empty_or_unrecognized"
+                lastDiagnostic += "; inbox_synergia=empty_or_unrecognized"
             } else if (response != null) {
                 if (response.statusCode == 401 || response.statusCode == 403) apiUnauthorized = true
-                lastDiagnostic = "inbox_synergia=status_${response.statusCode}"
+                lastDiagnostic += "; inbox_synergia=status_${response.statusCode}"
             }
         }
 
@@ -147,7 +147,7 @@ class LibrusMessagesRepository(
             cacheInbox(uniqueHtml)
             return LibrusMessagesResult.Success(uniqueHtml, null, diagnostic = "inbox_source=synergia_html")
         }
-        if (apiUnauthorized && htmlUnauthorized) return LibrusMessagesResult.Unauthorized
+        if (htmlUnauthorized) return LibrusMessagesResult.Unauthorized
         return withInboxDiagnostic("$lastDiagnostic; inbox_html=empty")
     }
 

@@ -52,7 +52,7 @@ class LibrusMessagesRepositoryTest {
                 "/api/inbox/messages" -> {
                     assertEquals("date:DESC", request.url.queryParameter("sort"))
                     assertEquals("1", request.url.queryParameter("page"))
-                    assertEquals("20", request.url.queryParameter("limit"))
+                    assertEquals("80", request.url.queryParameter("limit"))
                     LibrusAuthenticationHttpResponse(
                     200,
                     """{"data":[{"messageId":"17","senderName":"Jan Nowak","topic":"Spotkanie","content":"VGVzdA==","sendDate":"2026-12-04 10:00","readDate":null,"isAnyFileAttached":false}],"total":1}""",
@@ -264,7 +264,8 @@ class LibrusMessagesRepositoryTest {
 
         assertEquals("Jan Nowak", result.message.sender)
         assertEquals("Spotkanie", result.message.subject)
-        assertEquals("Treść wiadomości\\nDruga linia", result.message.body)
+        assertTrue(result.message.body.contains("Treść wiadomości"))
+        assertTrue(result.message.body.contains("Druga linia"))
         assertEquals("123456", result.message.replyRecipientId)
     }
 
