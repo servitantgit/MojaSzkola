@@ -103,8 +103,8 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(result.ready)
         assertEquals(
             listOf(
-                "/refreshToken",
                 "/gateway/api/2.0/Me",
+                "/refreshToken",
                 "/gateway/api/2.0/Auth/TokenInfo/",
                 "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123",
                 "/wiadomosci2",
@@ -221,7 +221,8 @@ class LibrusMessagesSessionBootstrapTest {
         )
 
         assertTrue(recovery.ready)
-        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/2.0/Me"))
+        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/refreshToken"))
+        assertTrue(visited.indexOf("/refreshToken") < visited.indexOf("/2.0/Me"))
         assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/2.0/Auth/AutoLoginToken"))
         assertFalse(visited.contains("/3.0/Me"))
         assertFalse(visited.contains("/3.0/Auth/AutoLoginToken"))

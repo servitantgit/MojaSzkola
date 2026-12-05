@@ -29,8 +29,8 @@ class LibrusMessagesSessionBootstrap(
     fun establishWithDiagnostics(): Result {
         // Match WolnaSzkola: Synergia activation and HTML page visits are
         // best-effort preparation, not proof or a gate for messages API auth.
-        val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
         val apiRoot = resolveApiRoot()
+        val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
         val tokenInfo = apiRoot?.let { execute(it.tokenInfoEndpointId) }
         val tokenData = tokenInfo?.body?.let { body ->
             runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
@@ -135,9 +135,11 @@ class LibrusMessagesSessionBootstrap(
      * and then the regular bootstrap sequence.
      */
     private fun establishWithAutoLoginToken(): Result {
-        // Match WolnaSzkola: refresh the Synergia OAuth cookie before requesting
-        // AutoLoginToken. A body token is installed into the same account-scoped jar
-        // by LibrusSessionRefresher-compatible parsing below; failure is best-effort.
+        // The reference selects apiRoot during login, before refreshOauth().
+        // Re-select it from the same /Me order before refreshing, then keep that
+        // root for AutoLoginToken instead of probing later roots independently.
+        val apiRoot = resolveApiRoot()
+            ?: return Result(false, "messages_auto_login_token=no_usable_api_root")
         val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
         val refreshToken = refresh?.takeIf { it.statusCode == 200 }?.body?.let(::extractOauthToken)
         if (!refreshToken.isNullOrBlank()) {
@@ -158,14 +160,12 @@ class LibrusMessagesSessionBootstrap(
             }
         }
 
-        // Select the first root with a successful /Me in WolnaSzkola's order,
-        // then request AutoLoginToken on that same root. Do not independently
-        // switch roots after selection: the reference client keeps one apiRoot
-        // for Me, TokenInfo, UserInfo and AutoLoginToken.
-        val resolved = resolveAutoLoginToken()
-            ?: return Result(false, "messages_auto_login_token=no_usable_api_root")
-        val tokenRoot = resolved.first.label
-        val resolvedTokenResponse = resolved.second
+        val tokenRoot = apiRoot.label
+        val resolvedTokenResponse = execute(apiRoot.autoLoginTokenEndpointId)
+            ?: return Result(false, "messages_auto_login_token=transport_error; messages_auto_login_token_root=$tokenRoot")
+        if (resolvedTokenResponse.statusCode !in 200..299 || resolvedTokenResponse.body.isNullOrBlank()) {
+            return Result(false, "messages_auto_login_token=${stage(resolvedTokenResponse)}; messages_auto_login_token_root=$tokenRoot")
+        }
         val token = extractAutoLoginToken(resolvedTokenResponse.body)
             ?: return Result(false, "messages_auto_login_token=missing_or_invalid; messages_auto_login_token_root=$tokenRoot")
 
@@ -225,14 +225,6 @@ class LibrusMessagesSessionBootstrap(
             me != null && me.statusCode in 200..299 && !me.body.isNullOrBlank() &&
                 runCatching { json.parseToJsonElement(me.body!!) }.isSuccess
         }
-    }
-
-    private fun resolveAutoLoginToken(): Pair<ApiRootProbe, LibrusAuthenticationHttpResponse>? {
-        val probe = resolveApiRoot() ?: return null
-        val tokenResponse = execute(probe.autoLoginTokenEndpointId) ?: return null
-        if (tokenResponse.statusCode !in 200..299 || tokenResponse.body.isNullOrBlank()) return null
-        if (extractAutoLoginToken(tokenResponse.body) == null) return null
-        return probe to tokenResponse
     }
 
     private fun extractAutoLoginToken(body: String?): String? {
