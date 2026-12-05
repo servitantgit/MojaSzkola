@@ -286,7 +286,7 @@ class LibrusMessagesRepository(
         .trim()
 
     private fun isLoginOrDeniedHtml(value: String): Boolean =
-        Regex("(?is)<form[^>]+(?:login|password)|bootstrap_access_denied|access denied|zaloguj się|logowanie|<html[^>]*>\\s*login").containsMatchIn(value)
+        Regex("(?is)<form[^>]+(?:login|password)|bootstrap_access_denied|access denied|zaloguj się|logowanie|<html[^>]*>\\s*login|<title[^>]*>[^<]*(?:login|logowanie)").containsMatchIn(value)
 
     private fun withSentDiagnostic(diagnostic: String): LibrusMessagesResult =
         runCatching { cache.readSent() }.getOrNull()?.let {
@@ -352,7 +352,7 @@ class LibrusMessagesRepository(
 
     private fun parseMessageDetailHtml(html: String, id: String, sent: Boolean): LibrusMessageDetail {
         fun labeled(label: String): String {
-            val match = Regex("(?is)$label[\\s\\S]{0,300}?<t[dh][^>]*>([\\s\\S]*?)</t[dh]>")
+            val match = Regex("(?is)(?:$label)[\\s\\S]{0,300}?<t[dh][^>]*>([\\s\\S]*?)</t[dh]>")
                 .find(html)
             return match?.groupValues?.getOrNull(1)?.let(::htmlToText).orEmpty()
         }
