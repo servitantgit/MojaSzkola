@@ -113,15 +113,16 @@ class LibrusMessagesSessionBootstrapTest {
                 LibrusAuthenticationHttpResponse(200, """{"Scopes":["mydata"]}""", "application/json", null, request.url)
             } else {
                 handoffRequests++
-                error("Handoff must not run without user identifier")
+                LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
             }
         }
 
         val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithDiagnostics()
 
-        assertFalse(result.ready)
-        assertEquals(0, handoffRequests)
-        assertTrue(result.diagnostic.contains("messages_user_identifier=missing_or_invalid"))
+        assertTrue(result.ready)
+        assertEquals(2, handoffRequests)
+        assertTrue(result.diagnostic.contains("messages_handoff=attempted"))
+        assertFalse(result.diagnostic.contains("messages_user_identifier"))
     }
 
 
