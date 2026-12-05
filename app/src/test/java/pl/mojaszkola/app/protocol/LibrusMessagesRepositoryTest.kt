@@ -15,7 +15,7 @@ class LibrusMessagesRepositoryTest {
           "protocolId":"librus-synergia",
           "protocolVersion":"1.0.0",
           "minimumEngineVersion":"1.0.0",
-          "baseUrls":{"messages":"https://wiadomosci.librus.pl/api"},
+          "baseUrls":{"messages":"https://wiadomosci.librus.pl/api","gateway":"https://synergia.librus.pl/gateway/api/2.0"},
           "security":{"httpsOnly":true},
           "endpoints":[
             {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
