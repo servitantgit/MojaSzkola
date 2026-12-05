@@ -120,6 +120,43 @@ class LibrusMessagesSessionBootstrapTest {
     }
 
     @Test
+    fun normalBootstrapDoesNotCopySynergiaCookiesBeforeAutoLoginTokenHandoff() {
+        val jar = LibrusCookieJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/refreshToken" -> {
+                    jar.saveFromResponse(request.url, listOf(
+                        Cookie.Builder().name("cookiesession1").value("synergia-session")
+                            .hostOnlyDomain("synergia.librus.pl").path("/").secure().build()
+                    ))
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                }
+                "/gateway/api/2.0/Me" -> LibrusAuthenticationHttpResponse(
+                    200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/TEST-USER" -> LibrusAuthenticationHttpResponse(
+                    200, "{}", "application/json", null, request.url
+                )
+                "/wiadomosci2", "/wiadomosci3" -> LibrusAuthenticationHttpResponse(
+                    200, "<html>handoff</html>", "text/html", null, request.url
+                )
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }
+        val bootstrap = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+
+        val result = bootstrap.establishWithDiagnostics()
+
+        assertTrue(result.ready)
+        assertTrue(jar.cookieNamesForHost("synergia.librus.pl").contains("cookiesession1"))
+        assertTrue(jar.cookieNamesForRequest(messagesUrl).isEmpty())
+        assertFalse(result.diagnostic.contains("messages_proactive_copied"))
+    }
+
+    @Test
     fun rejectsMissingUserIdentifierWithoutVisitingHandoff() {
         val jar = LibrusCookieJar()
         var handoffRequests = 0

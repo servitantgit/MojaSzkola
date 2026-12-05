@@ -43,16 +43,11 @@ class LibrusMessagesSessionBootstrap(
 
         val wiadomosci2 = execute(WIADOMOSCI2_ENDPOINT_ID)
         val wiadomosci3 = execute(WIADOMOSCI3_ENDPOINT_ID)
-        // These endpoints can set Synergia cookies scoped to /gateway. Copy
-        // them proactively to the messages host with Path=/ so /api/* receives them.
-        val synergiaCookieNames = cookieJar.cookieNamesForHost(SYNERGIA_ROOT_URL)
-        val proactivelyCopied = cookieJar.copyCookiesToHost(
-            SYNERGIA_ROOT_URL,
-            MESSAGES_ROOT_URL,
-            synergiaCookieNames
-        )
+        // Do not copy Synergia cookies during ordinary bootstrap. WolnaSzkola
+        // copies them to the messages host only after a successful AutoLoginToken
+        // hand-off; an early copy can overwrite cookies created by the messages host.
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
-        val cookieTrace = "messages_proactive_copied=${proactivelyCopied.joinToString(",").ifBlank { "none" }}; messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
+        val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
         val trace = listOfNotNull(
             refresh?.let { "messages_refresh_token=${stage(it, includePath = true)}" },
             apiRoot?.let { "messages_api_root=${it.label}" },
