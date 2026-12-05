@@ -675,7 +675,7 @@ class AppContainer(
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = {
-                            repository.loadInbox().also { verifiedInbox = it } is LibrusMessagesResult.Success
+                            repository.loadInbox().also { verifiedInbox = it }.let { it is LibrusMessagesResult.Success && !it.fromCache && it.diagnostic == null }
                         }
                     )
                     if (recovery.ready) verifiedInbox ?: repository.loadInbox()
@@ -711,7 +711,7 @@ class AppContainer(
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = {
-                            repository.loadSent().also { verifiedSent = it } is LibrusMessagesResult.Success
+                            repository.loadSent().also { verifiedSent = it }.let { it is LibrusMessagesResult.Success && !it.fromCache && it.diagnostic == null }
                         }
                     )
                     if (recovery.ready) verifiedSent ?: repository.loadSent()
