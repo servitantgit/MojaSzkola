@@ -323,7 +323,9 @@ class LibrusMessagesRepositoryTest {
               <td>05.12.2026</td>
             </tr></tbody></table>
         """.trimIndent()
+        val visited = mutableListOf<String>()
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            visited += request.url.encodedPath
             when (request.url.encodedPath) {
                 "/api/outbox/messages", "/api/sent/messages" -> LibrusAuthenticationHttpResponse(
                     200, """{"data":[]}""", "application/json", null, request.url
@@ -335,6 +337,8 @@ class LibrusMessagesRepositoryTest {
 
         val result = repository.loadSent() as LibrusMessagesResult.Success
 
+        assertTrue(visited.contains("/api/outbox/messages"))
+        assertTrue(visited.contains("/api/sent/messages"))
         assertEquals("6-987", result.messages.single().id)
         assertEquals("Anna Kowalska", result.messages.single().sender)
         assertEquals("Odpowiedź", result.messages.single().subject)

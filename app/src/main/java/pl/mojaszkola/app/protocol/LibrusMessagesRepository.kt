@@ -175,6 +175,7 @@ class LibrusMessagesRepository(
     fun loadSentPrimary(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
         require(page >= 1 && limit in 1..100)
         var unauthorized = false
+        var validEmptyResponse = false
         var lastDiagnostic = "sent_api=unavailable"
         for (pathId in listOf(SENT_ENDPOINT_ID, SENT_ALTERNATE_ENDPOINT_ID)) {
             val request = runCatching {
@@ -196,13 +197,22 @@ class LibrusMessagesRepository(
             if (response.statusCode in 200..299 && !isHtmlResponse(response.contentType, response.body)) {
                 val parsed = parseJsonMessages(response.body, sent = true)
                 if (parsed != null) {
-                    cacheSent(parsed)
-                    return LibrusMessagesResult.Success(parsed, null)
+                    if (parsed.isNotEmpty()) {
+                        cacheSent(parsed)
+                        return LibrusMessagesResult.Success(parsed, null)
+                    }
+                    validEmptyResponse = true
+                    lastDiagnostic = "sent_api=empty"
+                } else {
+                    lastDiagnostic = "sent_api=empty_or_unrecognized"
                 }
-                lastDiagnostic = "sent_api=empty_or_unrecognized"
             } else lastDiagnostic = "sent_api=status_${response.statusCode}"
         }
-        return if (unauthorized) LibrusMessagesResult.Unauthorized else LibrusMessagesResult.Failure(lastDiagnostic)
+        return when {
+            unauthorized -> LibrusMessagesResult.Unauthorized
+            validEmptyResponse -> LibrusMessagesResult.Success(emptyList(), null)
+            else -> LibrusMessagesResult.Failure(lastDiagnostic)
+        }
     }
 
     fun loadSentFallback(): LibrusMessagesResult {
