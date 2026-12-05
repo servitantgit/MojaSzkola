@@ -411,7 +411,7 @@ class LibrusMessagesRepository(
             .filter(String::isNotBlank).distinct()
         val classIds = linkedSetOf<String>()
         Regex("""selectRecipients\s*\(\s*["'][^"']+["']\s*,\s*(?:true|false)\s*,\s*\d+\s*,\s*(\d+)""", RegexOption.IGNORE_CASE)
-            .findAll(html).forEach { classIds += it.groupValues[1] }
+            .findAll(html).forEach { it.groupValues[1].takeIf { id -> id != "0" }?.let(classIds::add) }
         Regex("""name=["']klasa_[^"']+["'][^>]*value=["'](\d+)["']""", RegexOption.IGNORE_CASE)
             .findAll(html).forEach { classIds += it.groupValues[1] }
         val recipients = linkedMapOf<String, LibrusMessageRecipient>()
