@@ -667,15 +667,13 @@ class AppContainer(
             val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
             when (val result = repository.loadInbox()) {
                 LibrusMessagesResult.Unauthorized -> {
-                    if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        val retryBootstrap = bootstrapMessagesSession(id)
-                        if (retryBootstrap.ready) repository.loadInbox()
-                        else LibrusMessagesResult.Failure(retryBootstrap.diagnostic)
-                    }
-                    else {
-                        if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) librusAccountRegistry.markRequiresLogin(accountId)
-                        LibrusMessagesResult.Unauthorized
-                    }
+                    val recovery = LibrusMessagesSessionBootstrap(
+                        accountTransport(id),
+                        accountRuntime(id).cookieJar,
+                        requestFactory
+                    ).recoverAfterApiUnauthorized { tryAutomaticLibrusReauthentication(id) }
+                    if (recovery.ready) repository.loadInbox()
+                    else LibrusMessagesResult.Failure(recovery.diagnostic)
                 }
                 else -> result
             }
@@ -699,16 +697,13 @@ class AppContainer(
             val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
             when (val result = repository.loadSent()) {
                 LibrusMessagesResult.Unauthorized -> {
-                    if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        val retryBootstrap = bootstrapMessagesSession(id)
-                        if (retryBootstrap.ready) repository.loadSent()
-                        else LibrusMessagesResult.Failure(retryBootstrap.diagnostic)
-                    } else {
-                        if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) {
-                            librusAccountRegistry.markRequiresLogin(accountId)
-                        }
-                        LibrusMessagesResult.Unauthorized
-                    }
+                    val recovery = LibrusMessagesSessionBootstrap(
+                        accountTransport(id),
+                        accountRuntime(id).cookieJar,
+                        requestFactory
+                    ).recoverAfterApiUnauthorized { tryAutomaticLibrusReauthentication(id) }
+                    if (recovery.ready) repository.loadSent()
+                    else LibrusMessagesResult.Failure(recovery.diagnostic)
                 }
                 else -> result
             }
