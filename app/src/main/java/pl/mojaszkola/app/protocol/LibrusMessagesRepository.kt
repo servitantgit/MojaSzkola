@@ -97,9 +97,9 @@ class LibrusMessagesRepository(
             ?: return LibrusMessagesResult.Failure("inbox_api=transport_error")
         val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
         if (response.statusCode == 401 || response.statusCode == 403 ||
-            (response.statusCode in 200..299 && !isJson(response.contentType))
+            (response.statusCode in 200..299 && isHtmlResponse(response.contentType, response.body))
         ) return LibrusMessagesResult.Unauthorized
-        if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
+        if (response.statusCode !in 200..299) {
             return LibrusMessagesResult.Failure("inbox_api=status_${response.statusCode}; content_type=${response.contentType ?: "missing"}; endpoint=$endpoint")
         }
         val parsed = parseJsonMessages(response.body, sent = false)
@@ -120,7 +120,8 @@ class LibrusMessagesRepository(
         }.getOrNull()
         if (synergia != null) {
             val response = runCatching { executor.execute(synergia) }.getOrNull()
-            if (response != null && response.statusCode in 200..299 && isJson(response.contentType)) {
+            if (response != null && response.statusCode in 200..299 &&
+                !isHtmlResponse(response.contentType, response.body)) {
                 val parsed = parseJsonMessages(response.body, sent = false)
                 if (!parsed.isNullOrEmpty()) {
                     cacheInbox(parsed)
@@ -184,13 +185,13 @@ class LibrusMessagesRepository(
             }.getOrNull() ?: continue
             val response = runCatching { executor.execute(request) }.getOrNull() ?: continue
             if (response.statusCode == 401 || response.statusCode == 403 ||
-                (response.statusCode in 200..299 && !isJson(response.contentType))
+                (response.statusCode in 200..299 && isHtmlResponse(response.contentType, response.body))
             ) {
                 unauthorized = true
                 lastDiagnostic = "sent_api=unauthorized"
                 continue
             }
-            if (response.statusCode in 200..299 && isJson(response.contentType)) {
+            if (response.statusCode in 200..299 && !isHtmlResponse(response.contentType, response.body)) {
                 val parsed = parseJsonMessages(response.body, sent = true)
                 if (parsed != null) {
                     cacheSent(parsed)
@@ -374,7 +375,8 @@ class LibrusMessagesRepository(
         if (response?.statusCode == 401 || response?.statusCode == 403) {
             // The SPA can reject a message while the Synergia cookie session is
             // still valid. Match WolnaSzkola and try the legacy HTML detail first.
-        } else if (response != null && response.statusCode in 200..299 && isJson(response.contentType)) {
+        } else if (response != null && response.statusCode in 200..299 &&
+            !isHtmlResponse(response.contentType, response.body)) {
             val root = runCatching { json.parseToJsonElement(response.body.orEmpty()) as? JsonObject }.getOrNull()
             val data = root?.get("data") as? JsonObject
             val message = data?.let { parseDetail(it, sent) }
@@ -404,7 +406,8 @@ class LibrusMessagesRepository(
                     .newBuilder().header("Accept", "application/json").build()
             }.getOrNull()
             val synergiaResponse = synergiaRequest?.let { runCatching { executor.execute(it) }.getOrNull() }
-            if (synergiaResponse != null && synergiaResponse.statusCode in 200..299 && isJson(synergiaResponse.contentType)) {
+            if (synergiaResponse != null && synergiaResponse.statusCode in 200..299 &&
+                !isHtmlResponse(synergiaResponse.contentType, synergiaResponse.body)) {
                 val root = runCatching { json.parseToJsonElement(synergiaResponse.body.orEmpty()) as? JsonObject }.getOrNull()
                 val payload = root?.get("data") as? JsonObject ?: root?.get("Message") as? JsonObject ?: root
                 val parsed = payload?.let { parseDetail(it, sent) }
@@ -615,7 +618,7 @@ class LibrusMessagesRepository(
     private fun loadClassIds(): List<String> {
         val request = runCatching { requestFactory.create(classEndpointId()) }.getOrNull() ?: return emptyList()
         val response = runCatching { executor.execute(request) }.getOrNull() ?: return emptyList()
-        if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) return emptyList()
+        if (response.statusCode !in 200..299 || isHtmlResponse(response.contentType, response.body) || response.body.isNullOrBlank()) return emptyList()
         val root = runCatching { json.parseToJsonElement(response.body!!) }.getOrNull() ?: return emptyList()
         val candidates = when (root) {
             is JsonArray -> root
@@ -869,7 +872,7 @@ class LibrusMessagesRepository(
     private fun loadUnreadCount(): Int? {
         val request = runCatching { withMessagesHeaders(requestFactory.create(UNREAD_COUNT_ENDPOINT_ID)) }.getOrNull() ?: return null
         val response = runCatching { executor.execute(request) }.getOrNull() ?: return null
-        if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) return null
+        if (response.statusCode !in 200..299 || isHtmlResponse(response.contentType, response.body) || response.body.isNullOrBlank()) return null
         val root = runCatching { json.parseToJsonElement(response.body!!) as? JsonObject }.getOrNull() ?: return null
         val data = root["data"] as? JsonObject ?: return null
         return data.int("inbox")
@@ -976,6 +979,15 @@ class LibrusMessagesRepository(
             .replace(Regex("[\\t ]+"), " ")
             .replace(Regex(" *\\n *"), "\n")
             .trim()
+    }
+
+    private fun isHtmlResponse(contentType: String?, body: String?): Boolean {
+        val type = contentType.orEmpty()
+        val text = body.orEmpty().trimStart()
+        return type.contains("text/html", ignoreCase = true) ||
+            type.contains("application/xhtml+xml", ignoreCase = true) ||
+            text.startsWith("<!doctype html", ignoreCase = true) ||
+            text.startsWith("<html", ignoreCase = true)
     }
 
     private fun isJson(value: String?): Boolean =
