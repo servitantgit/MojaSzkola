@@ -94,3 +94,20 @@ The current recovery mirrors `adrbogacz/WolnaSzkola` (`src/librus/client.ts`, `r
 - Parse compose forms and hidden fields defensively; obtain CSRF/request keys from the live form and validate all destinations against trusted Librus hosts and explicit mailbox paths.
 - Do not implement destructive mailbox actions (trash, delete, archive), forwarding, or attachment downloads without separate approval.
 - Add synthetic tests for list/detail parsing, sent/announcement loading, recipient resolution, form encoding, CSRF handling, and strict transport allowlists. Do not use personal school data in fixtures.
+
+## Mailbox implementation parity gate
+
+The working protocol reference is https://github.com/adrbogacz/WolnaSzkola, primarily `src/librus/client.ts`, `src/librus/http.ts`, `src/librus/normalize.ts`, and `src/librus/scrape.ts`. Implement the same request order and fallback behavior in Kotlin; do not infer equivalence from matching endpoint names.
+
+Required invariants:
+- Select the first API root whose Synergia `/Me` succeeds, in order Gateway, API v2, API v3. Use that same root for `TokenInfo`, `UserInfo`, and `AutoLoginToken`.
+- Select the root before `refreshToken` when possible. Keep it through the AutoLoginToken hand-off; do not probe and switch to another root mid-flow.
+- Do not copy Synergia cookies to `wiadomosci.librus.pl` during ordinary bootstrap. Copy them only after a successful `/loguj/{token}` hand-off, matching the reference.
+- Treat the real messages SPA inbox/outbox/detail API response as the session check. `/api/me` is not a bootstrap gate. A 401/403 or HTML response triggers OAuth refresh and AutoLoginToken hand-off, then full reauthentication only if the retry still fails.
+- Inbox fallback order: messages SPA inbox API, selected-root Synergia `/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80`, then Synergia HTML.
+- Sent fallback order: `/api/outbox/messages`, `/api/sent/messages`, then `/wiadomosci/6`. A valid empty SPA response still permits the legacy fallback.
+- Detail fallback order: messages SPA detail API, Synergia HTML detail, then selected-root Synergia `/Messages/{id}`.
+- Compose/reply use the legacy Synergia form flow. Try `DoKogo[]` first and retry an ambiguous successful response with scalar `DoKogo`.
+- JSON parsing must not depend solely on the HTTP Content-Type; accept valid JSON in text/plain and recognize HTML by body as well as headers.
+
+Release gate: do not publish a stable release until CI passes and the complete mailbox flow has been verified against a real Librus account: inbox, sent, detail, recipients, new send, and reply. Green unit tests alone do not prove account-level authentication works. Do not send intermediate/debug APKs for user testing.

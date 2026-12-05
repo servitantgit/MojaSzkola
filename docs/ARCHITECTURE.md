@@ -271,3 +271,22 @@ The Settings destination groups controls into distinct cards: synchronization st
 ## School notices (Ogłoszenia)
 
 The Tasks destination includes a third filter for school notices alongside homework and tests. Notices are fetched from the Synergia gateway using the existing account-scoped session and the bundled GET-only `school-notices` endpoint (`/SchoolNotices`). The supported fields are the string identifier, subject, content, creation date, validity start/end dates, and Librus' `WasRead` flag. The app displays notice content and available dates in descending creation-date order. It does not call Librus' mark-as-read operation; viewing a notice is read-only. The notice collection is stored in the account-scoped encrypted Room cache under module `announcements`, and remains available offline. Manual all-account synchronization refreshes this module with the other dashboard data. HTTP 401 follows the existing session-validation path; HTTP 403 is reported as access forbidden; transient failures retain cached notices.
+
+## Mailbox session and fallback architecture
+
+Protocol behavior is tracked against the working reference project: https://github.com/adrbogacz/WolnaSzkola. Source points: `src/librus/client.ts` (API root selection, inbox/sent/detail, recovery, compose/reply), `src/librus/http.ts` (session cookies and redirects), `src/librus/normalize.ts` (message normalization), and `src/librus/scrape.ts` (legacy HTML parsing).
+
+The Android implementation must keep one selected Synergia API root for a mailbox session. The root is chosen by the first successful `/Me` probe in Gateway → API v2 → API v3 order, before OAuth refresh when possible. The selected root is then reused for TokenInfo, UserInfo, AutoLoginToken, Synergia `/Messages`, message details, and `/Classes`.
+
+Cookie transfer is a hand-off operation, not ordinary bootstrap behavior: do not proactively clone Synergia cookies to the messages host. After a successful AutoLoginToken visit to `wiadomosci.librus.pl/loguj/{token}`, copy the Synergia cookies to the messages host, visit `/nowy/inbox`, and re-activate the messages session. Validate recovery with the actual messages SPA inbox/outbox endpoint, never with `/api/me` alone.
+
+The network sequence is:
+1. Inbox: SPA inbox API → selected-root Synergia `/Messages` → Synergia HTML inbox.
+2. Sent: SPA outbox API → SPA sent API → Synergia HTML `/wiadomosci/6`.
+3. Detail: SPA detail API → Synergia HTML detail → selected-root Synergia `/Messages/{id}`.
+4. On SPA 401/403/HTML: OAuth refresh → AutoLoginToken on the selected root → `/loguj/{token}` → cookie hand-off → retry SPA API. Full login is the next recovery stage only when this retry fails.
+5. Compose/reply: load the Synergia compose form and hidden fields, POST `/wiadomosci/5`, try `DoKogo[]`, then retry an ambiguous 2xx with `DoKogo`.
+
+Valid JSON responses are parsed even if the server labels them text/plain. HTML detection uses both response headers and body. A valid empty SPA folder response validates the session but does not suppress the legacy folder fallback.
+
+**Publication is blocked** until the inbox, sent, detail, recipients, compose, and reply paths have passed automated tests and real-account verification. Unit tests cannot establish that Librus accepts the hand-off on a live account.
