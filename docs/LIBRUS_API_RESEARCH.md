@@ -59,7 +59,7 @@ References:
 - https://github.com/FlakM/librus-rs
 - https://github.com/Mati365/librus-api/issues/32
 
-MojaSzkola now implements the following read sequence: Wiadomości inbox JSON, Synergia `/Messages` JSON fallback, legacy Synergia HTML inbox (`/wiadomosci/5`, `/wiadomosci`), Wiadomości outbox JSON with an alternate sent-list route, legacy sent HTML (`/wiadomosci/6`), and legacy HTML detail fallback (`/wiadomosci/1/5/{id}` or `/wiadomosci/1/6/{id}`). It also implements replying through the Synergia HTML compose form, with a positive confirmation check rather than treating any 2xx response as success. Recipient discovery and new-message composing are not yet implemented. Forwarding, deleting, archiving, and attachment downloads remain out of scope. Opening an incoming message intentionally invokes the detail route and may mark it read. The separate messages-domain cookies are persisted only inside the existing encrypted account session snapshot.
+MojaSzkola now implements the following read sequence: Wiadomości inbox JSON, Synergia `/Messages` JSON fallback, legacy Synergia HTML inbox (`/wiadomosci/5`, `/wiadomosci`), Wiadomości outbox JSON with an alternate sent-list route, legacy sent HTML (`/wiadomosci/6`), and legacy HTML detail fallback (`/wiadomosci/1/5/{id}` or `/wiadomosci/1/6/{id}`). It also implements replying through the Synergia HTML compose form, with a positive confirmation check rather than treating any 2xx response as success. Recipient discovery uses the compose page's recipient-type/class metadata and the bounded `/getRecipients` POST. New messages and replies are sent through the Synergia HTML compose form, and success requires Librus' positive confirmation page rather than any generic 2xx response. Forwarding, deleting, archiving, and attachment downloads remain out of scope. Opening an incoming message intentionally invokes the detail route and may mark it read. The separate messages-domain cookies are persisted only inside the existing encrypted account session snapshot.
 
 The full working reference is `https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts`; HTML parsing and form behavior are in `src/librus/scrape.ts`. These are unofficial behavioral references, not official API documentation. The Kotlin implementation is an independent port of the observed flow, not a literal code copy.
 
@@ -82,3 +82,19 @@ Ask Librus support for:
 Official contact details in the terms: `librus@librus.pl`.
 
 Do not send account passwords or session cookies in such a request. Ask for the documented integration procedure first.
+
+
+### Legacy Synergia mailbox fallback and compose forms (observed, unofficial)
+
+The working community client at https://github.com/adrbogacz/WolnaSzkola additionally demonstrates:
+
+- GET https://synergia.librus.pl/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80 — fallback inbox collection when the messages-domain JSON API is unavailable.
+- GET /wiadomosci/5 and /wiadomosci — legacy received-message list pages.
+- GET /wiadomosci/6 — legacy sent-message list page.
+- GET /wiadomosci/1/5/{messageId} and /wiadomosci/1/6/{messageId} — legacy message detail pages.
+- GET /wiadomosci/2/5 — new-message compose page and recipient context.
+- POST /getRecipients — recipient-group lookup. The observed URL-encoded form includes poprzednia, tabZaznaczonych, czyWirtualneKlasy, idGrupy, and recipient type/class fields; the request uses X-Requested-With: XMLHttpRequest and the compose page as Referer.
+- GET /wiadomosci/3/5/{messageId} — reply compose page.
+- POST /wiadomosci/5 — new-message/reply submission. The form carries Librus-generated hidden fields, recipient ID, subject, body, and CSRF/request key where present. A positive Librus success notice is the confirmation; a generic 2xx response is ambiguous and must not trigger an automatic duplicate send.
+
+The exact form shape is account/page dependent. Treat the current compose page as the source of hidden fields and CSRF values. Never guess recipient IDs or tokens. The source reference is https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts and its parser helpers in https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/scrape.ts.
