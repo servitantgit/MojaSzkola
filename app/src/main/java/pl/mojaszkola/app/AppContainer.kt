@@ -647,7 +647,7 @@ class AppContainer(
             accountTransport(id),
             accountRuntime(id).cookieJar,
             requestFactory
-        ).establishWithRecovery { tryAutomaticLibrusReauthentication(id) }
+        ).establishWithDiagnostics()
     }
 
     fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
