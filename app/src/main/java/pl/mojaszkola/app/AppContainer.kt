@@ -778,6 +778,46 @@ class AppContainer(
         } finally { lock.unlock() }
     }
 
+    fun loadLibrusMessageRecipients(accountId: String): List<pl.mojaszkola.app.protocol.LibrusMessageRecipient> {
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return emptyList()
+        return try {
+            when (prepareMessagesSession(accountId, id)) {
+                MessagesSessionPreparation.Ready -> Unit
+                else -> return emptyList()
+            }
+            if (!bootstrapMessagesSession(id).ready) return emptyList()
+            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return emptyList()
+            LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id)).loadRecipients()
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    fun sendLibrusMessage(
+        accountId: String,
+        recipient: pl.mojaszkola.app.protocol.LibrusMessageRecipient,
+        subject: String,
+        body: String
+    ): Boolean {
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return false
+        return try {
+            when (prepareMessagesSession(accountId, id)) {
+                MessagesSessionPreparation.Ready -> Unit
+                else -> return false
+            }
+            if (!bootstrapMessagesSession(id).ready) return false
+            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
+            LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
+                .sendNewMessage(recipient, subject, body)
+        } finally {
+            lock.unlock()
+        }
+    }
+
     /** Sends a reply using the account-scoped Synergia HTML compose flow. */
     fun replyLibrusMessage(accountId: String, messageId: String, body: String): Boolean {
         val id = LibrusAccountId.fromValue(accountId)

@@ -67,6 +67,7 @@ import pl.mojaszkola.app.protocol.LibrusMessagesResult
 import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessageSummary
 import pl.mojaszkola.app.protocol.LibrusMessageDetail
+import pl.mojaszkola.app.protocol.LibrusMessageRecipient
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 
 import pl.mojaszkola.app.AdditionalLesson
@@ -108,6 +109,8 @@ internal fun SchoolDashboardContent(
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onReplyMessage: suspend (String, String, String) -> Boolean,
+    onLoadMessageRecipients: suspend (String) -> List<LibrusMessageRecipient>,
+    onSendMessage: suspend (String, LibrusMessageRecipient, String, String) -> Boolean,
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
@@ -126,7 +129,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage, onOpenSentMessage, onReplyMessage)
+            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage, onOpenSentMessage, onReplyMessage, onLoadMessageRecipients, onSendMessage)
             5 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
@@ -283,7 +286,9 @@ private fun MessagesContent(
     onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onReplyMessage: suspend (String, String, String) -> Boolean
+    onReplyMessage: suspend (String, String, String) -> Boolean,
+    onLoadMessageRecipients: suspend (String) -> List<LibrusMessageRecipient>,
+    onSendMessage: suspend (String, LibrusMessageRecipient, String, String) -> Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -300,6 +305,15 @@ private fun MessagesContent(
     var replyMode by remember(accountId) { mutableStateOf(false) }
     var replySending by remember(accountId) { mutableStateOf(false) }
     var replyStatus by remember(accountId) { mutableStateOf<String?>(null) }
+    var composing by remember(accountId) { mutableStateOf(false) }
+    var recipients by remember(accountId) { mutableStateOf<List<LibrusMessageRecipient>>(emptyList()) }
+    var selectedRecipient by remember(accountId) { mutableStateOf<LibrusMessageRecipient?>(null) }
+    var recipientMenuExpanded by remember(accountId) { mutableStateOf(false) }
+    var recipientsLoading by remember(accountId) { mutableStateOf(false) }
+    var newSubject by remember(accountId) { mutableStateOf("") }
+    var newBody by remember(accountId) { mutableStateOf("") }
+    var newMessageSending by remember(accountId) { mutableStateOf(false) }
+    var composeStatus by remember(accountId) { mutableStateOf<String?>(null) }
 
     fun refreshInbox() {
         val id = accountId ?: return
@@ -334,7 +348,69 @@ private fun MessagesContent(
     LaunchedEffect(accountId, selectedFolder) { refreshInbox() }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (selectedMessage == null) {
+        if (composing) {
+            TextButton(onClick = { composing = false; newSubject = ""; newBody = ""; composeStatus = null }) {
+                Text("‹  Назад до скриньки")
+            }
+            SectionHeading("Нове повідомлення")
+            OutlinedButton(
+                onClick = { recipientMenuExpanded = true },
+                enabled = !recipientsLoading && recipients.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(selectedRecipient?.let { "${it.name} · ${it.group}" } ?: if (recipientsLoading) "Завантаження адресатів…" else "Оберіть адресата")
+            }
+            DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
+                recipients.forEach { recipient ->
+                    DropdownMenuItem(
+                        text = { Text("${recipient.name} · ${recipient.group}") },
+                        onClick = { selectedRecipient = recipient; recipientMenuExpanded = false }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = newSubject,
+                onValueChange = { newSubject = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Тема") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = newBody,
+                onValueChange = { newBody = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Текст повідомлення") },
+                minLines = 5
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = !newMessageSending && selectedRecipient != null && newSubject.isNotBlank() && newBody.isNotBlank(),
+                    onClick = {
+                        val id = accountId ?: return@Button
+                        val recipient = selectedRecipient ?: return@Button
+                        scope.launch {
+                            newMessageSending = true
+                            composeStatus = null
+                            try {
+                                val sent = onSendMessage(id, recipient, newSubject, newBody)
+                                composeStatus = if (sent) "Повідомлення надіслано." else "Не вдалося підтвердити надсилання."
+                                if (sent) {
+                                    composing = false
+                                    selectedFolder = "sent"
+                                    newSubject = ""
+                                    newBody = ""
+                                    refreshInbox()
+                                }
+                            } finally { newMessageSending = false }
+                        }
+                    }
+                ) { Text(if (newMessageSending) "Надсилання…" else "Надіслати") }
+                TextButton(onClick = { composing = false; newSubject = ""; newBody = ""; composeStatus = null }) {
+                    Text("Скасувати")
+                }
+            }
+            composeStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        } else if (selectedMessage == null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SectionHeading(stringResource(R.string.messages_title))
@@ -344,6 +420,22 @@ private fun MessagesContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                OutlinedButton(
+                    onClick = {
+                        val id = accountId ?: return@OutlinedButton
+                        composing = true
+                        composeStatus = null
+                        recipientsLoading = true
+                        scope.launch {
+                            try {
+                                recipients = onLoadMessageRecipients(id)
+                                if (recipients.isNotEmpty()) selectedRecipient = recipients.first()
+                                else composeStatus = "Не вдалося завантажити список адресатів."
+                            } finally { recipientsLoading = false }
+                        }
+                    },
+                    enabled = !loading && accountId != null
+                ) { Text("Нове") }
                 OutlinedButton(onClick = ::refreshInbox, enabled = !loading && accountId != null) {
                     Text(if (loading) stringResource(R.string.loading) else stringResource(R.string.messages_refresh))
                 }

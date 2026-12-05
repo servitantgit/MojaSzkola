@@ -66,6 +66,7 @@ import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusMessagesResult
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
+import pl.mojaszkola.app.protocol.LibrusMessageRecipient
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
@@ -198,6 +199,12 @@ class MainActivity : ComponentActivity() {
                 onReplyMessage = { accountId, messageId, body ->
                     withContext(Dispatchers.IO) { container.replyLibrusMessage(accountId, messageId, body) }
                 },
+                onLoadMessageRecipients = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusMessageRecipients(accountId) }
+                },
+                onSendMessage = { accountId, recipient, subject, body ->
+                    withContext(Dispatchers.IO) { container.sendLibrusMessage(accountId, recipient, subject, body) }
+                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -250,6 +257,8 @@ private fun MojaSzkolaApp(
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onReplyMessage: suspend (String, String, String) -> Boolean,
+    onLoadMessageRecipients: suspend (String) -> List<LibrusMessageRecipient>,
+    onSendMessage: suspend (String, LibrusMessageRecipient, String, String) -> Boolean,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
@@ -680,6 +689,8 @@ private fun MojaSzkolaApp(
                         onOpenMessage = onOpenMessage,
                         onOpenSentMessage = onOpenSentMessage,
                         onReplyMessage = onReplyMessage,
+                        onLoadMessageRecipients = onLoadMessageRecipients,
+                        onSendMessage = onSendMessage,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
