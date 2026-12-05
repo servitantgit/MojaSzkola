@@ -79,6 +79,6 @@ class LibrusSessionRefresher(
 
     companion object {
         val REFRESH_URL: HttpUrl = "https://synergia.librus.pl/refreshToken".toHttpUrl()
-        private val OAUTH_TOKEN_PATTERN = Regex("""oauth_token["']?\\s*[:=]\\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
+        private val OAUTH_TOKEN_PATTERN = Regex("""oauth_token["']?\s*[:=]\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
     }
 }
