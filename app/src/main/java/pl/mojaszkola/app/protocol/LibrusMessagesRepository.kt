@@ -455,11 +455,12 @@ class LibrusMessagesRepository(
                     val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
                     if (response.statusCode !in 200..299 || isLoginOrDeniedHtml(response.body.orEmpty())) continue
                     val payload = response.body.orEmpty()
-                    val htmlFragment = runCatching {
-                        val obj = json.parseToJsonElement(payload) as? JsonObject
-                        obj?.firstString("html", "data")?.takeIf(String::isNotBlank)
-                    }.getOrNull() ?: payload
-                    val parsed = parseRecipientsHtml(htmlFragment, type, classId)
+                    val parsedJson = runCatching { json.parseToJsonElement(payload) }.getOrNull()
+                    val htmlFragment = (parsedJson as? JsonObject)?.firstString("html", "data")
+                        ?.takeIf(String::isNotBlank) ?: payload
+                    val parsedHtml = parseRecipientsHtml(htmlFragment, type, classId)
+                    val parsed = if (parsedHtml.isNotEmpty()) parsedHtml
+                        else parsedJson?.let { parseRecipientsJson(it, type, classId) }.orEmpty()
                     parsed.forEach { recipient -> recipients.putIfAbsent(recipient.id, recipient) }
                     if (parsed.isNotEmpty()) {
                         foundForType = true
@@ -585,6 +586,34 @@ class LibrusMessagesRepository(
         "bibliotekarz" -> listOf("bibliotekarz", "biblioteka")
         "admin" -> listOf("admin", "administrator")
         else -> listOf(type)
+    }
+
+    private fun parseRecipientsJson(payload: JsonElement, type: String, classId: String): List<LibrusMessageRecipient> {
+        val result = linkedMapOf<String, LibrusMessageRecipient>()
+        fun walk(node: JsonElement, group: String, depth: Int) {
+            if (depth > 8) return
+            when (node) {
+                is JsonArray -> node.forEach { walk(it, group, depth + 1) }
+                is JsonObject -> {
+                    val id = node.firstString("Id", "id", "accountId", "accountID", "userId", "UserId", "receiverId")
+                    val name = node.firstString("Name", "name", "FullName", "fullName", "DisplayName", "displayName")
+                        .ifBlank {
+                            listOf(node.firstString("FirstName", "firstName"), node.firstString("LastName", "lastName"))
+                                .filter(String::isNotBlank).joinToString(" ")
+                        }
+                    if (id.matches(Regex("""[1-9]\d{2,11}""")) && name.isNotBlank() && name.length <= 90) {
+                        result.putIfAbsent(id, LibrusMessageRecipient(id, name, type, group.ifBlank { type }, classId.takeIf(String::isNotBlank)))
+                    }
+                    val nestedGroup = node.firstString("GroupName", "groupName", "TypeName", "typeName").ifBlank { group }
+                    node.values.forEach { child ->
+                        if (child is JsonArray || child is JsonObject) walk(child, nestedGroup, depth + 1)
+                    }
+                }
+                else -> Unit
+            }
+        }
+        walk(payload, type, 0)
+        return result.values.toList()
     }
 
     private fun parseRecipientsHtml(html: String, type: String, classId: String): List<LibrusMessageRecipient> {
