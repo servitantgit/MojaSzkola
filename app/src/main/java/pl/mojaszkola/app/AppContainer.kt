@@ -404,6 +404,7 @@ class AppContainer(
                 accountRuntime(accountId).clear()
                 throw error
             }
+            messagesApiRoots.remove(accountId)
             librusAccountRegistry.add(login)
             // Save only after OAuth succeeded; credentials never leave app-private storage.
             librusCredentialStore.save(accountId, login, password)
@@ -452,6 +453,7 @@ class AppContainer(
                 "Unknown Librus account"
             }
             accountCoordinator(id).logout()
+            messagesApiRoots.remove(id)
             librusAccountRegistry.markRequiresLogin(accountId)
         } finally {
             lock.unlock()
@@ -635,6 +637,8 @@ class AppContainer(
     private data class MessagesApiUnavailable(val untilMillis: Long, val root: String?)
 
     private val messagesApiUnavailable = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, MessagesApiUnavailable>()
+    // Matches WolnaSzkola's session-scoped apiRoot: choose once, retain until a fresh login.
+    private val messagesApiRoots = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, String>()
 
     private fun messagesApiMarker(id: LibrusAccountId): MessagesApiUnavailable? {
         val marker = messagesApiUnavailable[id] ?: return null
@@ -659,11 +663,13 @@ class AppContainer(
     private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result {
         val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
             ?: return LibrusMessagesSessionBootstrap.Result(false, "inbox_catalog=unavailable")
-        return LibrusMessagesSessionBootstrap(
+        val result = LibrusMessagesSessionBootstrap(
             accountTransport(id),
             accountRuntime(id).cookieJar,
             requestFactory
-        ).establishWithDiagnostics()
+        ).establishWithDiagnostics(messagesApiRoots[id])
+        if (result.ready) result.selectedApiRoot?.let { messagesApiRoots[id] = it }
+        return result
     }
 
     private fun createLibrusMessagesRepository(
@@ -1027,6 +1033,7 @@ class AppContainer(
         }
         return try {
             accountCoordinator(accountId).login(credentials.login, credentials.password)
+            messagesApiRoots.remove(accountId)
             librusAccountRegistry.add(credentials.login)
             true
         } catch (_: pl.mojaszkola.app.protocol.LibrusLoginRejectedException) {
