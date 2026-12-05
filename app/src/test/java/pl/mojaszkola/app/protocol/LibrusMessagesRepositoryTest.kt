@@ -167,7 +167,7 @@ class LibrusMessagesRepositoryTest {
         }, MemoryCache())
 
         val result = repository.loadInbox() as LibrusMessagesResult.Failure
-        assertTrue(result.diagnostic.contains("inbox_http_status=503"))
+        assertTrue(result.diagnostic.contains("inbox_api=status_503"))
         assertTrue(result.diagnostic.contains("content_type=text/plain"))
         assertFalse(result.diagnostic.contains("not logged"))
     }

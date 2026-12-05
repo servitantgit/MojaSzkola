@@ -87,7 +87,7 @@ class LibrusMessagesRepository(
         if (request != null) {
             val response = runCatching { executor.execute(request) }.getOrNull()
             if (response != null) {
-                val endpoint = safeEndpoint(response.finalUrl)
+                val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
                 if (response.statusCode == 401 || response.statusCode == 403) {
                     apiUnauthorized = true
                     lastDiagnostic = "inbox_api=unauthorized"
@@ -99,7 +99,7 @@ class LibrusMessagesRepository(
                     }
                     lastDiagnostic = "inbox_api=empty_or_unrecognized; endpoint=$endpoint"
                 } else {
-                    lastDiagnostic = "inbox_api=status_${response.statusCode}; endpoint=$endpoint"
+                    lastDiagnostic = "inbox_api=status_${response.statusCode}; content_type=${response.contentType ?: "missing"}; endpoint=$endpoint"
                 }
             } else lastDiagnostic = "inbox_api=transport_error"
         }
@@ -197,7 +197,7 @@ class LibrusMessagesRepository(
         } else if (html != null && (html.statusCode == 401 || html.statusCode == 403 ||
                 isLoginOrDeniedHtml(html.body.orEmpty()))) apiUnauthorized = true
 
-        if (apiUnauthorized && html?.statusCode in listOf(401, 403)) return LibrusMessagesResult.Unauthorized
+        if (apiUnauthorized && (html?.statusCode == 401 || html?.statusCode == 403)) return LibrusMessagesResult.Unauthorized
         return withSentDiagnostic("$lastDiagnostic; sent_html=empty")
     }
 
@@ -286,7 +286,7 @@ class LibrusMessagesRepository(
         .trim()
 
     private fun isLoginOrDeniedHtml(value: String): Boolean =
-        Regex("(?is)<form[^>]+(?:login|password)|bootstrap_access_denied|access denied|zaloguj się|logowanie").containsMatchIn(value)
+        Regex("(?is)<form[^>]+(?:login|password)|bootstrap_access_denied|access denied|zaloguj się|logowanie|<html[^>]*>\\s*login").containsMatchIn(value)
 
     private fun withSentDiagnostic(diagnostic: String): LibrusMessagesResult =
         runCatching { cache.readSent() }.getOrNull()?.let {
