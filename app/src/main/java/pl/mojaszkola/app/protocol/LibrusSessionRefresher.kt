@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -13,8 +14,8 @@ sealed interface LibrusSessionRefreshResult {
 
 /**
  * Renews the short-lived Synergia OAuth session cookie using Librus's own
- * refresh endpoint. A 200 alone is insufficient: Librus must set a fresh
- * oauth_token cookie that is valid for the protected gateway URL.
+ * refresh endpoint. Librus may return oauth_token either as Set-Cookie or
+ * inside the response body, as observed by the working WolnaSzkola client.
  */
 class LibrusSessionRefresher(
     private val cookieJar: LibrusCookieJar,
@@ -28,7 +29,7 @@ class LibrusSessionRefresher(
         val request = Request.Builder()
             .url(REFRESH_URL)
             .get()
-            .header("Accept", "application/json")
+            .header("Accept", "application/json, text/html, */*")
             .build()
 
         val response = try {
@@ -37,8 +38,29 @@ class LibrusSessionRefresher(
             return LibrusSessionRefreshResult.Unavailable
         }
 
-        if (response.statusCode != 200 ||
-            "oauth_token" !in response.setCookieNames ||
+        if (response.statusCode != 200) return LibrusSessionRefreshResult.NotRefreshed
+
+        val bodyToken = extractOauthToken(response.body)
+        if (!bodyToken.isNullOrBlank()) {
+            runCatching {
+                cookieJar.saveFromResponse(
+                    response.finalUrl,
+                    listOf(
+                        Cookie.Builder()
+                            .name("oauth_token")
+                            .value(bodyToken)
+                            .hostOnlyDomain(response.finalUrl.host)
+                            .path("/")
+                            .secure()
+                            .httpOnly()
+                            .build()
+                    )
+                )
+            }
+        }
+
+        val tokenWasReturned = "oauth_token" in response.setCookieNames || !bodyToken.isNullOrBlank()
+        if (!tokenWasReturned ||
             !cookieJar.hasCookie(gatewayUrl, "oauth_token") ||
             !cookieJar.hasRequiredSessionCookies(gatewayUrl)
         ) {
@@ -48,7 +70,15 @@ class LibrusSessionRefresher(
         return LibrusSessionRefreshResult.Refreshed
     }
 
+    private fun extractOauthToken(body: String?): String? {
+        if (body.isNullOrBlank()) return null
+        val match = OAUTH_TOKEN_PATTERN.find(body)?.groupValues?.getOrNull(1)?.trim()
+            ?: return null
+        return match.takeIf { it.length in 1..4096 && it.none(Char::isWhitespace) }
+    }
+
     companion object {
         val REFRESH_URL: HttpUrl = "https://synergia.librus.pl/refreshToken".toHttpUrl()
+        private val OAUTH_TOKEN_PATTERN = Regex("""oauth_token["']?\\s*[:=]\\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
     }
 }
