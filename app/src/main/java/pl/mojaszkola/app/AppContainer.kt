@@ -791,7 +791,7 @@ class AppContainer(
                             LibrusMessageDetailResult.Unknown -> retried
                             else -> recoveredRepository.openMessageFallback(messageId, sent = false)
                         }
-                    } else repository.openMessageFallback(messageId, sent = false)
+                    } else recoveredRepository.openMessageFallback(messageId, sent = false)
                 }
                 else -> repository.openMessageFallback(messageId, sent = false)
             }
@@ -831,7 +831,7 @@ class AppContainer(
                             LibrusMessageDetailResult.Unknown -> retried
                             else -> recoveredRepository.openMessageFallback(messageId, sent = true)
                         }
-                    } else repository.openMessageFallback(messageId, sent = true)
+                    } else recoveredRepository.openMessageFallback(messageId, sent = true)
                 }
                 else -> repository.openMessageFallback(messageId, sent = true)
             }
