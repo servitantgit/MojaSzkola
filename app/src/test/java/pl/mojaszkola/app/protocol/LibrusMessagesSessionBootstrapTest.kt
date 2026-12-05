@@ -152,7 +152,7 @@ class LibrusMessagesSessionBootstrapTest {
 
         assertTrue(result.ready)
         assertTrue(jar.cookieNamesForHost("https://synergia.librus.pl/".toHttpUrl()).contains("cookiesession1"))
-        assertTrue(jar.cookieNamesForRequest(messagesUrl.toHttpUrl()).isEmpty())
+        assertTrue(jar.cookieNamesForRequest(messagesUrl).isEmpty())
         assertFalse(result.diagnostic.contains("messages_proactive_copied"))
     }
 
