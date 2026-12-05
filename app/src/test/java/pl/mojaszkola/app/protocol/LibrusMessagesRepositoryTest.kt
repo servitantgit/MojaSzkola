@@ -182,4 +182,89 @@ class LibrusMessagesRepositoryTest {
         assertTrue(result.fromCache)
         assertEquals(previous, result.messages)
     }
+    @Test fun fallsBackToSynergiaMessagesAndThenLegacyHtmlInbox() {
+        val cache = MemoryCache()
+        val visited = mutableListOf<String>()
+        val html = """
+            <table><tbody><tr style="font-weight:bold">
+              <td><a href="/wiadomosci/1/5/123">Jan Nowak</a></td>
+              <td><a href="/wiadomosci/1/5/123">Spotkanie</a></td>
+              <td>05.12.2026</td>
+            </tr></tbody></table>
+        """.trimIndent()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath
+            visited += path
+            when (path) {
+                "/api/inbox/messages" -> LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+                "/gateway/api/2.0/Messages" -> LibrusAuthenticationHttpResponse(403, null, null, null, request.url)
+                "/wiadomosci/5" -> LibrusAuthenticationHttpResponse(200, html, "text/html", null, request.url)
+                "/wiadomosci" -> LibrusAuthenticationHttpResponse(200, "<html></html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }, cache)
+
+        val result = repository.loadInbox() as LibrusMessagesResult.Success
+
+        assertEquals("5-123", result.messages.single().id)
+        assertEquals("Jan Nowak", result.messages.single().sender)
+        assertEquals("Spotkanie", result.messages.single().subject)
+        assertTrue(result.diagnostic!!.contains("inbox_source=synergia_html"))
+        assertTrue(visited.indexOf("/api/inbox/messages") < visited.indexOf("/gateway/api/2.0/Messages"))
+        assertTrue(visited.indexOf("/gateway/api/2.0/Messages") < visited.indexOf("/wiadomosci/5"))
+    }
+
+    @Test fun sentFolderFallsBackToLegacySentHtml() {
+        val cache = MemoryCache()
+        val html = """
+            <table><tbody><tr>
+              <td><a href="/wiadomosci/1/6/987">Anna Kowalska</a></td>
+              <td><a href="/wiadomosci/1/6/987">Odpowiedź</a></td>
+              <td>05.12.2026</td>
+            </tr></tbody></table>
+        """.trimIndent()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/outbox/messages" -> LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+                "/api/sent/messages" -> LibrusAuthenticationHttpResponse(404, null, null, null, request.url)
+                "/wiadomosci/6" -> LibrusAuthenticationHttpResponse(200, html, "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }, cache)
+
+        val result = repository.loadSent() as LibrusMessagesResult.Success
+
+        assertEquals("6-987", result.messages.single().id)
+        assertEquals("Anna Kowalska", result.messages.single().sender)
+        assertEquals("Odpowiedź", result.messages.single().subject)
+        assertEquals(result.messages, cache.sent)
+    }
+
+    @Test fun messageDetailFallsBackToSynergiaHtmlAndExtractsReplyRecipient() {
+        val cache = MemoryCache()
+        val html = """
+            <table>
+              <tr><td>Nadawca</td><td>Jan Nowak</td></tr>
+              <tr><td>Temat</td><td>Spotkanie</td></tr>
+              <tr><td>Data wysłania</td><td>05.12.2026</td></tr>
+            </table>
+            <input type="hidden" name="idOdpowiadajacego" value="123456">
+            <div class="container-message-content">Treść wiadomości<br>Druga linia</div>
+        """.trimIndent()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/inbox/messages/123" -> LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+                "/wiadomosci/1/5/123" -> LibrusAuthenticationHttpResponse(200, html, "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }, cache)
+
+        val result = repository.openMessage("123") as LibrusMessageDetailResult.Success
+
+        assertEquals("Jan Nowak", result.message.sender)
+        assertEquals("Spotkanie", result.message.subject)
+        assertEquals("Treść wiadomości\\nДруга лінія", result.message.body.replace("Druga linia", "Друга лінія"))
+        assertEquals("123456", result.message.replyRecipientId)
+    }
+
 }
