@@ -650,6 +650,28 @@ class AppContainer(
         ).establishWithDiagnostics()
     }
 
+    private fun createLibrusMessagesRepository(
+        id: LibrusAccountId,
+        requestFactory: ProtocolRequestFactory,
+        initialApiRoot: String?
+    ): LibrusMessagesRepository {
+        var selectedApiRoot = initialApiRoot ?: "gateway"
+        return LibrusMessagesRepository(
+            requestFactory,
+            accountMailboxTransport(id),
+            messagesCache(id),
+            recoverSynergiaAccess = {
+                val authenticated = tryAutomaticLibrusReauthentication(id)
+                if (authenticated) {
+                    val refreshed = bootstrapMessagesSession(id)
+                    if (refreshed.ready) selectedApiRoot = refreshed.selectedApiRoot ?: selectedApiRoot
+                }
+                authenticated
+            },
+            apiRootProvider = { selectedApiRoot }
+        )
+    }
+
     fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
         val id = LibrusAccountId.fromValue(accountId)
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
@@ -664,12 +686,7 @@ class AppContainer(
             if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
                 ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
-            val repository = LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            )
+            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             when (val primary = repository.loadInboxPrimary()) {
                 is LibrusMessagesResult.Success -> primary
                 LibrusMessagesResult.Unauthorized -> {
@@ -701,12 +718,7 @@ class AppContainer(
             if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
                 ?: return LibrusMessagesResult.Failure("sent_catalog=unavailable")
-            val repository = LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            )
+            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             when (val primary = repository.loadSentPrimary()) {
                 is LibrusMessagesResult.Success -> primary
                 LibrusMessagesResult.Unauthorized -> {
@@ -734,14 +746,10 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
             }
-            if (!bootstrapMessagesSession(id).ready) return LibrusMessageDetailResult.Unavailable
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
-            val repository = LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            )
+            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             when (val result = repository.openMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
@@ -769,12 +777,7 @@ class AppContainer(
             if (!bootstrapMessagesSession(id).ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
                 ?: return LibrusMessageDetailResult.Unavailable
-            val repository = LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            )
+            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             when (val result = repository.openSentMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
@@ -799,14 +802,10 @@ class AppContainer(
                 MessagesSessionPreparation.Ready -> Unit
                 else -> return emptyList()
             }
-            if (!bootstrapMessagesSession(id).ready) return emptyList()
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return emptyList()
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return emptyList()
-            LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            ).loadRecipients()
+            createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot).loadRecipients()
         } finally {
             lock.unlock()
         }
@@ -826,14 +825,10 @@ class AppContainer(
                 MessagesSessionPreparation.Ready -> Unit
                 else -> return false
             }
-            if (!bootstrapMessagesSession(id).ready) return false
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return false
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
-            LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            )
+            createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
                 .sendNewMessage(recipient, subject, body)
         } finally {
             lock.unlock()
@@ -852,12 +847,7 @@ class AppContainer(
             }
             if (!bootstrapMessagesSession(id).ready) return false
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
-            val repository = LibrusMessagesRepository(
-                requestFactory,
-                accountMailboxTransport(id),
-                messagesCache(id),
-                recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
-            )
+            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             repository.replyToMessage(messageId, body)
         } finally {
             lock.unlock()

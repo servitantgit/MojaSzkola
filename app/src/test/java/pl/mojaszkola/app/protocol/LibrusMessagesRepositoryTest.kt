@@ -25,6 +25,12 @@ class LibrusMessagesRepositoryTest {
             {"id":"messages-sent-alternate","method":"GET","baseUrlId":"messages","path":"/sent/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
             {"id":"messages-synergia-inbox","method":"GET","baseUrlId":"gateway","path":"/Messages","query":{"alternativeBody":"alternativeBody","changeNewLine":"changeNewLine","getAllTypes":"getAllTypes","page":"page","limit":"limit"}},
             {"id":"messages-synergia-detail","method":"GET","baseUrlId":"gateway","path":"/Messages/{id}"},
+            {"id":"messages-synergia-inbox-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Messages","query":{"alternativeBody":"alternativeBody","changeNewLine":"changeNewLine","getAllTypes":"getAllTypes","page":"page","limit":"limit"}},
+            {"id":"messages-synergia-inbox-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Messages","query":{"alternativeBody":"alternativeBody","changeNewLine":"changeNewLine","getAllTypes":"getAllTypes","page":"page","limit":"limit"}},
+            {"id":"messages-synergia-detail-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Messages/{id}"},
+            {"id":"messages-synergia-detail-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Messages/{id}"},
+            {"id":"class-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Classes"},
+            {"id":"class-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Classes"},
             {"id":"messages-detail","method":"GET","baseUrlId":"messages","path":"/inbox/messages/{id}"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}

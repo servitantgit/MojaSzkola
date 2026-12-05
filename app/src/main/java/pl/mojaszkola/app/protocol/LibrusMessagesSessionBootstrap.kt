@@ -20,7 +20,8 @@ class LibrusMessagesSessionBootstrap(
         val ready: Boolean,
         val diagnostic: String,
         val requiresReauthentication: Boolean = false,
-        val apiResult: LibrusMessagesResult? = null
+        val apiResult: LibrusMessagesResult? = null,
+        val selectedApiRoot: String? = null
     )
 
     fun establish(): Boolean = establishWithDiagnostics().ready
@@ -63,7 +64,8 @@ class LibrusMessagesSessionBootstrap(
         // Only the real inbox/sent request can validate the messages session.
         return Result(
             ready = true,
-            diagnostic = "messages_handoff=attempted; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; $trace"
+            diagnostic = "messages_handoff=attempted; messages_cookie_present=${cookieNames.isNotEmpty()}; $cookieTrace; $trace",
+            selectedApiRoot = apiRoot?.label
         )
     }
 

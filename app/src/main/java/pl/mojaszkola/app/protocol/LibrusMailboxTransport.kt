@@ -96,7 +96,7 @@ class LibrusMailboxTransport internal constructor(
         ) throw CatalogValidationException("Mailbox request URL is not trusted")
 
         val host = url.host.lowercase()
-        if (host !in setOf(MESSAGES_HOST, SYNERGIA_HOST)) {
+        if (host !in setOf(MESSAGES_HOST, SYNERGIA_HOST, API_HOST)) {
             throw CatalogValidationException("Mailbox request host is not allowed")
         }
 
@@ -154,6 +154,9 @@ class LibrusMailboxTransport internal constructor(
     }
 
     private fun isAllowedReadPath(host: String, path: String): Boolean {
+        if (host == API_HOST) {
+            return path.matches(Regex("^/(?:2\\.0|3\\.0)/(?:Messages(?:/[1-9]\\d{0,11})?|Classes)$"))
+        }
         if (host == MESSAGES_HOST) {
             return path == "/api/me" ||
                 path == "/nowy/inbox" ||
@@ -178,6 +181,7 @@ class LibrusMailboxTransport internal constructor(
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         const val MAX_FORM_BYTES = 64 * 1024
         private const val MESSAGES_HOST = "wiadomosci.librus.pl"
+        private const val API_HOST = "api.librus.pl"
         private const val SYNERGIA_HOST = "synergia.librus.pl"
         private const val COMPOSE_SUBMIT_PATH = "/wiadomosci/5"
         private const val RECIPIENTS_SUBMIT_PATH = "/getRecipients"

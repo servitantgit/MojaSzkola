@@ -82,7 +82,8 @@ class LibrusMessagesRepository(
     private val executor: LibrusAuthenticationExecutor,
     private val cache: LibrusMessagesCache,
     private val json: Json = Json { ignoreUnknownKeys = true },
-    private val recoverSynergiaAccess: () -> Boolean = { false }
+    private val recoverSynergiaAccess: () -> Boolean = { false },
+    private val apiRootProvider: () -> String = { "gateway" }
 ) {
     /** Primary messages SPA API request. This result is used to validate session recovery. */
     fun loadInboxPrimary(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
@@ -112,7 +113,7 @@ class LibrusMessagesRepository(
         require(page >= 1 && limit in 1..100)
         var lastDiagnostic = "inbox_fallbacks=empty"
         val synergia = runCatching {
-            requestFactory.create(SYNERGIA_INBOX_ENDPOINT_ID, queryParameters = mapOf(
+            requestFactory.create(synergiaInboxEndpointId(), queryParameters = mapOf(
                 "alternativeBody" to "true", "changeNewLine" to "1", "getAllTypes" to "1",
                 "page" to page.toString(), "limit" to limit.toString()
             )).newBuilder().header("Accept", "application/json").build()
@@ -229,6 +230,24 @@ class LibrusMessagesRepository(
             return LibrusMessagesResult.Failure(primary.diagnostic + "; " + fallback.diagnostic)
         }
         return fallback
+    }
+
+    private fun synergiaInboxEndpointId(): String = when (apiRootProvider()) {
+        "api-v2" -> SYNERGIA_INBOX_API_V2_ENDPOINT_ID
+        "api-v3" -> SYNERGIA_INBOX_API_V3_ENDPOINT_ID
+        else -> SYNERGIA_INBOX_ENDPOINT_ID
+    }
+
+    private fun synergiaMessageDetailEndpointId(): String = when (apiRootProvider()) {
+        "api-v2" -> SYNERGIA_MESSAGE_DETAIL_API_V2_ENDPOINT_ID
+        "api-v3" -> SYNERGIA_MESSAGE_DETAIL_API_V3_ENDPOINT_ID
+        else -> SYNERGIA_MESSAGE_DETAIL_ENDPOINT_ID
+    }
+
+    private fun classEndpointId(): String = when (apiRootProvider()) {
+        "api-v2" -> CLASS_API_V2_ENDPOINT_ID
+        "api-v3" -> CLASS_API_V3_ENDPOINT_ID
+        else -> "class"
     }
 
     private fun cacheInbox(messages: List<LibrusMessageSummary>) {
@@ -381,7 +400,7 @@ class LibrusMessagesRepository(
             }
 
             val synergiaRequest = runCatching {
-                requestFactory.create(SYNERGIA_MESSAGE_DETAIL_ENDPOINT_ID, pathParameters = mapOf("id" to numeric))
+                requestFactory.create(synergiaMessageDetailEndpointId(), pathParameters = mapOf("id" to numeric))
                     .newBuilder().header("Accept", "application/json").build()
             }.getOrNull()
             val synergiaResponse = synergiaRequest?.let { runCatching { executor.execute(it) }.getOrNull() }
@@ -594,7 +613,7 @@ class LibrusMessagesRepository(
     }
 
     private fun loadClassIds(): List<String> {
-        val request = runCatching { requestFactory.create("class") }.getOrNull() ?: return emptyList()
+        val request = runCatching { requestFactory.create(classEndpointId()) }.getOrNull() ?: return emptyList()
         val response = runCatching { executor.execute(request) }.getOrNull() ?: return emptyList()
         if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) return emptyList()
         val root = runCatching { json.parseToJsonElement(response.body!!) }.getOrNull() ?: return emptyList()
@@ -984,6 +1003,12 @@ class LibrusMessagesRepository(
         const val SENT_ALTERNATE_ENDPOINT_ID = "messages-sent-alternate"
         const val SYNERGIA_INBOX_ENDPOINT_ID = "messages-synergia-inbox"
         const val SYNERGIA_MESSAGE_DETAIL_ENDPOINT_ID = "messages-synergia-detail"
+        const val SYNERGIA_INBOX_API_V2_ENDPOINT_ID = "messages-synergia-inbox-api-v2"
+        const val SYNERGIA_INBOX_API_V3_ENDPOINT_ID = "messages-synergia-inbox-api-v3"
+        const val SYNERGIA_MESSAGE_DETAIL_API_V2_ENDPOINT_ID = "messages-synergia-detail-api-v2"
+        const val SYNERGIA_MESSAGE_DETAIL_API_V3_ENDPOINT_ID = "messages-synergia-detail-api-v3"
+        const val CLASS_API_V2_ENDPOINT_ID = "class-api-v2"
+        const val CLASS_API_V3_ENDPOINT_ID = "class-api-v3"
         const val SENT_DETAIL_ENDPOINT_ID = "messages-outbox-detail"
         private const val MESSAGES_INBOX_REFERER = "https://wiadomosci.librus.pl/nowy/inbox"
     }
