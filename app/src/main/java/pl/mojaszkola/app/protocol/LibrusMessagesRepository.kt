@@ -371,7 +371,7 @@ class LibrusMessagesRepository(
             val html = executeSynergiaGet("/wiadomosci/1/$folder/$numeric")
             if (html != null && html.statusCode in 200..299 && !isLoginOrDeniedHtml(html.body.orEmpty())) {
                 val parsed = parseMessageDetailHtml(html.body.orEmpty(), "$folder-$numeric", sent)
-                if (parsed.body.isNotBlank() || parsed.subject.isNotBlank()) {
+                if (parsed.body.isNotBlank() || parsed.subject.isNotBlank() && parsed.subject != "(bez tematu)") {
                     cacheMessage(parsed.copy(id = id), cacheId, sent, id)
                     return LibrusMessageDetailResult.Success(parsed.copy(id = id))
                 }
