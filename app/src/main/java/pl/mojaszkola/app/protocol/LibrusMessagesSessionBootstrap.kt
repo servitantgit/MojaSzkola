@@ -77,9 +77,13 @@ class LibrusMessagesSessionBootstrap(
      */
     fun recoverAfterApiUnauthorized(
         reauthenticate: () -> Boolean,
-        validateInbox: () -> LibrusMessagesResult
+        validateInbox: () -> LibrusMessagesResult,
+        selectedApiRoot: String? = null
     ): Result {
-        val tokenRecovery = establishWithAutoLoginToken()
+        // Keep the API root selected by the initial successful bootstrap. The
+        // reference client retains apiRoot from login; probing /Me again here can
+        // silently switch from the working gateway to api-v2/api-v3 on an idle session.
+        val tokenRecovery = establishWithAutoLoginToken(selectedApiRoot)
         if (tokenRecovery.ready) {
             val firstResult = runCatching(validateInbox).getOrNull()
             if (firstResult.isLiveMailboxSuccess()) {
@@ -138,11 +142,11 @@ class LibrusMessagesSessionBootstrap(
      * Wiadomości session: AutoLoginToken, cross-host cookie hand-off, inbox visit,
      * and then the regular bootstrap sequence.
      */
-    private fun establishWithAutoLoginToken(): Result {
-        // The reference selects apiRoot during login, before refreshOauth().
-        // Re-select it from the same /Me order before refreshing, then keep that
-        // root for AutoLoginToken instead of probing later roots independently.
-        val apiRoot = resolveApiRoot()
+    private fun establishWithAutoLoginToken(selectedApiRoot: String?): Result {
+        // WolnaSzkola keeps the root selected during login and uses it directly
+        // for AutoLoginToken. Do not re-probe /Me during recovery: an idle
+        // session can make a different API root appear first and return 401.
+        val apiRoot = resolveApiRoot(selectedApiRoot)
             ?: return Result(false, "messages_auto_login_token=no_usable_api_root")
         storeRefreshedOauthToken(execute(REFRESH_TOKEN_ENDPOINT_ID))
 
@@ -212,7 +216,7 @@ class LibrusMessagesSessionBootstrap(
      * Selects the first API root with a valid /Me response in the same order as
      * WolnaSzkola loginNumericOAuth. All subsequent activation calls use this root.
      */
-    private fun resolveApiRoot(): ApiRootProbe? {
+    private fun resolveApiRoot(preferredApiRoot: String? = null): ApiRootProbe? {
         val probes = listOf(
             ApiRootProbe("gateway", API_ROOT_GATEWAY_ME_ENDPOINT_ID, TOKEN_INFO_ENDPOINT_ID,
                 USER_INFO_ENDPOINT_ID, AUTO_LOGIN_TOKEN_ENDPOINT_ID),
@@ -221,6 +225,9 @@ class LibrusMessagesSessionBootstrap(
             ApiRootProbe("api-v3", API_ROOT_V3_ME_ENDPOINT_ID, TOKEN_INFO_API_V3_ENDPOINT_ID,
                 USER_INFO_API_V3_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID)
         )
+        // The preferred root was already validated during the initial bootstrap.
+        // Retain it for token hand-off exactly as the reference client retains apiRoot.
+        probes.firstOrNull { it.label == preferredApiRoot }?.let { return it }
         return probes.firstOrNull { probe ->
             val me = execute(probe.meEndpointId)
             me != null && me.statusCode in 200..299 && !me.body.isNullOrBlank() &&
