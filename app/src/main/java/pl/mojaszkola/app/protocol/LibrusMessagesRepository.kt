@@ -601,18 +601,46 @@ class LibrusMessagesRepository(
             .header("Accept", "text/html,application/xhtml+xml")
             .header("Referer", "https://synergia.librus.pl$composePath")
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .post(form.build())
         csrf?.let { requestBuilder.header("requestkey", it) }
-        val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: return false
+        val firstForm = form.build()
+        val response = runCatching { executor.execute(requestBuilder.post(firstForm).build()) }.getOrNull() ?: return false
         val responseHtml = response.body.orEmpty()
         val denied = response.statusCode == 401 || response.statusCode == 403 ||
             isLoginOrDeniedHtml(responseHtml)
         if (denied && !recovered && recoverSynergiaAccess()) {
             return sendNewMessage(recipient, topic, content, recovered = true)
         }
-        return response.statusCode in 200..299 && !denied &&
+        val confirmed = response.statusCode in 200..299 && !denied &&
             Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(htmlToText(responseHtml))
+        if (confirmed) return true
+        // WolnaSzkola retries an otherwise ambiguous 2xx with the legacy
+        // scalar DoKogo field after first trying DoKogo[].
+        if (response.statusCode !in 200..299 || denied) return false
+        val alternate = alternateRecipientForm(firstForm, recipient.id)
+        val alternateResponse = runCatching {
+            executor.execute(requestBuilder.post(alternate).build())
+        }.getOrNull() ?: return false
+        val alternateHtml = alternateResponse.body.orEmpty()
+        val alternateDenied = alternateResponse.statusCode == 401 || alternateResponse.statusCode == 403 ||
+            isLoginOrDeniedHtml(alternateHtml)
+        if (alternateDenied && !recovered && recoverSynergiaAccess()) {
+            return sendNewMessage(recipient, topic, content, recovered = true)
+        }
+        return alternateResponse.statusCode in 200..299 && !alternateDenied &&
+            Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(htmlToText(alternateHtml))
+    }
+
+    private fun alternateRecipientForm(form: FormBody, recipientId: String): FormBody {
+        val alternate = FormBody.Builder()
+        for (index in 0 until form.size) {
+            val name = form.name(index)
+            if (name == "DoKogo[]" || name == "DoKogo") continue
+            alternate.add(name, form.value(index))
+        }
+        alternate.add("DoKogo", recipientId)
+        return alternate.build()
     }
 
     private fun loadClassIds(): List<String> {
@@ -791,7 +819,7 @@ class LibrusMessagesRepository(
             ?: runCatching { cache.readMessage(messageId) }.getOrNull()
             ?: return false
 
-        val composePaths = listOf("/wiadomosci/3/5/$numericId", "/wiadomosci/2/5")
+        val composePaths = listOf("/wiadomosci/3/5/$numericId", "/wiadomosci/2/5/$numericId", "/wiadomosci/2/5")
         for (composePath in composePaths) {
             val compose = executeSynergiaGet(composePath) ?: continue
             val html = compose.body.orEmpty()
@@ -850,20 +878,36 @@ class LibrusMessagesRepository(
                 .header("Accept", "text/html,application/xhtml+xml")
                 .header("Referer", "https://synergia.librus.pl$composePath")
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .post(form.build())
             csrf?.let { requestBuilder.header("requestkey", it) }
-            val posted = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
+            val firstForm = form.build()
+            val posted = runCatching { executor.execute(requestBuilder.post(firstForm).build()) }.getOrNull() ?: continue
             val responseHtml = posted.body.orEmpty()
-            if (posted.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
-                Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE).containsMatchIn(htmlToText(responseHtml))
-            ) return true
+            val confirmed = posted.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
+                Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(htmlToText(responseHtml))
+            if (confirmed) return true
             val denied = posted.statusCode == 401 || posted.statusCode == 403 ||
                 isLoginOrDeniedHtml(responseHtml)
             if (denied) {
-                if (!recovered && recoverSynergiaAccess()) {
-                    return replyToMessage(messageId, text, recovered = true)
-                }
+                if (!recovered && recoverSynergiaAccess()) return replyToMessage(messageId, text, recovered = true)
                 return false
+            }
+            if (posted.statusCode in 200..299) {
+                val alternate = alternateRecipientForm(firstForm, recipient)
+                val alternatePosted = runCatching {
+                    executor.execute(requestBuilder.post(alternate).build())
+                }.getOrNull() ?: continue
+                val alternateHtml = alternatePosted.body.orEmpty()
+                if (alternatePosted.statusCode in 200..299 && !isLoginOrDeniedHtml(alternateHtml) &&
+                    Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
+                        .containsMatchIn(htmlToText(alternateHtml))
+                ) return true
+                val alternateDenied = alternatePosted.statusCode == 401 || alternatePosted.statusCode == 403 ||
+                    isLoginOrDeniedHtml(alternateHtml)
+                if (alternateDenied) {
+                    if (!recovered && recoverSynergiaAccess()) return replyToMessage(messageId, text, recovered = true)
+                    return false
+                }
             }
         }
         return false

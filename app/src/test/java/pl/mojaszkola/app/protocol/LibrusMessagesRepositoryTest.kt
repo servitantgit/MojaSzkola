@@ -498,6 +498,40 @@ class LibrusMessagesRepositoryTest {
         assertEquals("5-321", result.messages.single().id)
     }
 
+    @Test fun retriesAmbiguousNewMessageWithScalarDoKogoField() {
+        val cache = MemoryCache()
+        var posts = 0
+        val fieldNames = mutableListOf<List<String>>()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath == "/wiadomosci/2/5") {
+                LibrusAuthenticationHttpResponse(
+                    200,
+                    """<script>var csrfTokenValue = "csrf";</script><input type="hidden" name="Wid" value="0">""",
+                    "text/html", null, request.url
+                )
+            } else if (request.url.encodedPath == "/wiadomosci/5" && request.method == "POST") {
+                val form = request.body as FormBody
+                fieldNames += (0 until form.size).map(form::name)
+                posts++
+                if (posts == 1) LibrusAuthenticationHttpResponse(
+                    200, "<html><body>Brak potwierdzenia</body></html>", "text/html", null, request.url
+                ) else LibrusAuthenticationHttpResponse(
+                    200, "<div>Wiadomość została wysłana.</div>", "text/html", null, request.url
+                )
+            } else error("Unexpected endpoint: \${request.url}")
+        }, cache)
+
+        assertTrue(repository.sendNewMessage(
+            LibrusMessageRecipient("123456", "Jan Nowak", "nauczyciel", "Nauczyciele"),
+            "Spotkanie", "Treść"
+        ))
+        assertEquals(2, posts)
+        assertTrue(fieldNames[0].contains("DoKogo[]"))
+        assertFalse(fieldNames[0].contains("DoKogo"))
+        assertTrue(fieldNames[1].contains("DoKogo"))
+        assertFalse(fieldNames[1].contains("DoKogo[]"))
+    }
+
     @Test fun retriesNewMessageAfterExplicitSynergiaPostDenialWithFreshComposeForm() {
         val cache = MemoryCache()
         var recovered = 0
