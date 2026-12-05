@@ -84,7 +84,7 @@ class LibrusMessagesSessionBootstrap(
         // Keep the API root selected by the initial successful bootstrap. The
         // reference client retains apiRoot from login; probing /Me again here can
         // silently switch from the working gateway to api-v2/api-v3 on an idle session.
-        val tokenRecovery = establishWithAutoLoginToken(selectedApiRoot)
+        val tokenRecovery = establishWithAutoLoginToken(selectedApiRoot, reauthenticate)
         if (tokenRecovery.ready) {
             val firstResult = runCatching(validateInbox).getOrNull()
             if (firstResult.isLiveMailboxSuccess()) {
@@ -143,7 +143,10 @@ class LibrusMessagesSessionBootstrap(
      * Wiadomości session: AutoLoginToken, cross-host cookie hand-off, inbox visit,
      * and then the regular bootstrap sequence.
      */
-    private fun establishWithAutoLoginToken(selectedApiRoot: String?): Result {
+    private fun establishWithAutoLoginToken(
+        selectedApiRoot: String?,
+        reauthenticate: () -> Boolean
+    ): Result {
         // WolnaSzkola keeps the root selected during login and uses it directly
         // for AutoLoginToken. Do not re-probe /Me during recovery: an idle
         // session can make a different API root appear first and return 401.
@@ -153,8 +156,18 @@ class LibrusMessagesSessionBootstrap(
 
         // Best-effort like the reference client: a failed or missing step is recorded
         // but never stops the hand-off. Only the real inbox/sent API call decides success.
-        val tokenRoot = apiRoot.label
-        val resolvedTokenResponse = execute(apiRoot.autoLoginTokenEndpointId)
+        // WolnaSzkola's apiJson retries an AutoLoginToken 401 after re-login.
+        // Keep the selected root for the first retry; after re-authentication,
+        // select the active root again just as loginNumericOAuth does.
+        var activeApiRoot = apiRoot
+        var resolvedTokenResponse = execute(activeApiRoot.autoLoginTokenEndpointId)
+        repeat(2) {
+            if (resolvedTokenResponse?.statusCode != 401) return@repeat
+            if (!runCatching(reauthenticate).getOrDefault(false)) return@repeat
+            activeApiRoot = resolveApiRoot()?.takeIf { it.label.isNotBlank() } ?: activeApiRoot
+            resolvedTokenResponse = execute(activeApiRoot.autoLoginTokenEndpointId)
+        }
+        val tokenRoot = activeApiRoot.label
         val token = resolvedTokenResponse
             ?.takeIf { it.statusCode in 200..299 }
             ?.body
@@ -173,7 +186,7 @@ class LibrusMessagesSessionBootstrap(
         // The reference opens the inbox and then repeats the Synergia hand-off.
         val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
 
-        val retry = establishWithDiagnosticsUsingRoot(apiRoot)
+        val retry = establishWithDiagnosticsUsingRoot(activeApiRoot)
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none"}}; messages_handoff_copied_cookie_names=${copiedCookieNames.joinToString(",").ifBlank { "none" }}"
         return retry.copy(
