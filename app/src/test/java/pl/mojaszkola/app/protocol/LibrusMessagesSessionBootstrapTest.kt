@@ -140,7 +140,13 @@ class LibrusMessagesSessionBootstrapTest {
             val path = request.url.encodedPath
             visited += path
             when (path) {
-                "/refreshToken" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/refreshToken" -> {
+                    jar.saveFromResponse(request.url, listOf(
+                        Cookie.Builder().name("cookiesession1").value("synthetic-session")
+                            .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build()
+                    ))
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                }
                 "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
                     200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
                 )
