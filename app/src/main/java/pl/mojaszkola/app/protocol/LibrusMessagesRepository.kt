@@ -385,7 +385,7 @@ class LibrusMessagesRepository(
         val text = body.trim()
         if (text.isBlank() || text.length > 50_000) return false
         val numericId = messageId.substringAfterLast('-').removePrefix("w-")
-        if (!numericId.matches(Regex("\\d{1,12}"))) return false
+        if (!numericId.matches(Regex("""\d{1,12}"""))) return false
         val detail = (openMessage(messageId) as? LibrusMessageDetailResult.Success)?.message
             ?: runCatching { cache.readMessage(messageId) }.getOrNull()
             ?: return false
@@ -395,15 +395,15 @@ class LibrusMessagesRepository(
             val compose = executeSynergiaGet(composePath) ?: continue
             val html = compose.body.orEmpty()
             if (compose.statusCode !in 200..299 || isLoginOrDeniedHtml(html)) continue
-            if (!Regex("name=[\\"'](?:DoKogo|temat|tresc)|requestkey|csrfTokenValue", RegexOption.IGNORE_CASE).containsMatchIn(html)) continue
+            if (!Regex("""name=["'](?:DoKogo|temat|tresc)|requestkey|csrfTokenValue""", RegexOption.IGNORE_CASE).containsMatchIn(html)) continue
 
             val hidden = linkedMapOf<String, String>()
-            Regex("<input\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
                 val tag = match.value
-                if (!Regex("type=[\\"']hidden[\\"']", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
-                val name = Regex("name=[\\"']([^\\"']+)[\\"']", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: return@forEach
+                if (!Regex("""type=["']hidden["']""", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
+                val name = Regex("""name=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: return@forEach
                 if (name == "wyslij") return@forEach
-                val value = Regex("value=[\\"']([^\\"']*)[\\"']", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
+                val value = Regex("""value=["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
                 hidden[name] = value
             }
             val recipient = sequenceOf(
@@ -411,14 +411,14 @@ class LibrusMessagesRepository(
                 hidden["idOdpowiadajacego"].orEmpty(),
                 hidden["DoKogo"].orEmpty(),
                 hidden["DoKogo[]"].orEmpty()
-            ).firstOrNull { it.matches(Regex("\\d{3,12}")) }.orEmpty()
+            ).firstOrNull { it.matches(Regex("""\d{3,12}""")) }.orEmpty()
             if (recipient.isBlank()) continue
 
-            val csrf = Regex("csrfTokenValue\\s*=\\s*[\\"']([^\\"']+)[\\"']", RegexOption.IGNORE_CASE)
+            val csrf = Regex("""csrfTokenValue\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.get(1)
-                ?: Regex("name=[\\"']requestkey[\\"'][^>]*value=[\\"']([^\\"']+)[\\"']", RegexOption.IGNORE_CASE)
+                ?: Regex("""name=["']requestkey["'][^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                     .find(html)?.groupValues?.get(1)
-                ?: Regex("value=[\\"']([^\\"']+)[\\"'][^>]*name=[\\"']requestkey[\\"']", RegexOption.IGNORE_CASE)
+                ?: Regex("""value=["']([^"']+)["'][^>]*name=["']requestkey["']""", RegexOption.IGNORE_CASE)
                     .find(html)?.groupValues?.get(1)
 
             val form = FormBody.Builder()
@@ -441,7 +441,7 @@ class LibrusMessagesRepository(
             val posted = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
             val responseHtml = posted.body.orEmpty()
             if (posted.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
-                Regex("została wysłana|zostala wyslana|wysłano wiadomość", RegexOption.IGNORE_CASE).containsMatchIn(htmlToText(responseHtml))
+                Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE).containsMatchIn(htmlToText(responseHtml))
             ) return true
             if (posted.statusCode == 401 || posted.statusCode == 403 || isLoginOrDeniedHtml(responseHtml)) return false
         }
