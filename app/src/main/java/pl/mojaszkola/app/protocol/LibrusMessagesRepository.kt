@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.util.Base64
+import java.text.Normalizer
 import okhttp3.Request
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -521,6 +522,16 @@ class LibrusMessagesRepository(
             ?: Regex("""name=["']requestkey["'][^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
             ?: Regex("""value=["']([^"']+)["'][^>]*name=["']requestkey["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
 
+    private fun namesMatch(left: String, right: String): Boolean {
+        fun normalized(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace(Regex("""\p{Mn}+"""), "")
+            .lowercase()
+            .replace(Regex("""[^a-z0-9]"""), "")
+        val a = normalized(left)
+        val b = normalized(right)
+        return a.isNotBlank() && b.isNotBlank() && (a == b || a.contains(b) || b.contains(a))
+    }
+
     private fun canonicalRecipientType(value: String): String {
         val id = value.trim().lowercase()
         return when (id) {
@@ -604,12 +615,17 @@ class LibrusMessagesRepository(
                 val value = Regex("""value=["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
                 hidden[name] = value
             }
+            val selectedOptionId = Regex("""<option[^>]*value=["'](\d{3,12})["'][^>]*selected""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.get(1)
             val recipient = sequenceOf(
                 detail.replyRecipientId.orEmpty(),
                 hidden["idOdpowiadajacego"].orEmpty(),
+                hidden["idNadawcy"].orEmpty(),
                 hidden["DoKogo"].orEmpty(),
-                hidden["DoKogo[]"].orEmpty()
-            ).firstOrNull { it.matches(Regex("""\d{3,12}""")) }.orEmpty()
+                hidden["DoKogo[]"].orEmpty(),
+                selectedOptionId.orEmpty()
+            ).firstOrNull { it.matches(Regex("""\d{3,12}""")) }
+                ?: loadRecipients().firstOrNull { namesMatch(it.name, detail.sender) }?.id.orEmpty()
             if (recipient.isBlank()) continue
 
             val csrf = Regex("""csrfTokenValue\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
