@@ -18,6 +18,8 @@ class LibrusMessagesSessionBootstrapTest {
           "minimumEngineVersion":"1.0.0",
           "baseUrls":{
             "gateway":"https://synergia.librus.pl/gateway/api/2.0",
+            "api-v2":"https://api.librus.pl/2.0",
+            "api-v3":"https://api.librus.pl/3.0",
             "messages":"https://wiadomosci.librus.pl/api",
             "messages-app":"https://wiadomosci.librus.pl"
           },
@@ -30,6 +32,8 @@ class LibrusMessagesSessionBootstrapTest {
             {"id":"messages-bootstrap-wiadomosci3","method":"GET","url":"https://synergia.librus.pl/wiadomosci3"},
             {"id":"messages-session-me","method":"GET","baseUrlId":"messages","path":"/me"},
             {"id":"messages-auto-login-token","method":"GET","baseUrlId":"gateway","path":"/Auth/AutoLoginToken"},
+            {"id":"messages-auto-login-token-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Auth/AutoLoginToken"},
+            {"id":"messages-auto-login-token-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Auth/AutoLoginToken"},
             {"id":"messages-login-token","method":"GET","baseUrlId":"messages-app","path":"/loguj/{token}"},
             {"id":"messages-inbox-page","method":"GET","baseUrlId":"messages-app","path":"/nowy/inbox"}
           ],
@@ -290,4 +294,49 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(result.diagnostic.contains("messages_api_me_content_type=text/html"))
         assertFalse(result.diagnostic.contains("login"))
     }
+
+    @Test
+    fun retriesAutoLoginTokenOnApiV2WhenGatewayRouteReturnsNotFound() {
+        val jar = LibrusCookieJar()
+        val visited = mutableListOf<String>()
+        var meRequests = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            val url = request.url
+            val path = url.encodedPath
+            visited += "${url.host}$path"
+            when {
+                path == "/gateway/api/2.0/Auth/TokenInfo/" ->
+                    LibrusAuthenticationHttpResponse(200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, url)
+                path == "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123" ->
+                    LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, url)
+                path == "/wiadomosci2" || path == "/wiadomosci3" ->
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, url)
+                path == "/api/me" -> {
+                    meRequests++
+                    if (meRequests == 1) LibrusAuthenticationHttpResponse(401, null, "application/json", null, url)
+                    else LibrusAuthenticationHttpResponse(200, """{"data":{}}""", "application/json", null, url)
+                }
+                path == "/gateway/api/2.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(404, """{"error":"not found"}""", "application/json", null, url)
+                path == "/2.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Token":"api-v2-token"}""", "application/json", null, url)
+                path == "/loguj/api-v2-token" -> {
+                    addMessagesCookie(jar)
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, url)
+                }
+                path == "/nowy/inbox" -> LibrusAuthenticationHttpResponse(200, "<html>inbox</html>", "text/html", null, url)
+                else -> error("Unexpected endpoint: $url")
+            }
+        }
+
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+            .establishWithRecovery { false }
+
+        assertTrue(result.ready)
+        assertTrue(visited.contains("api.librus.pl/2.0/Auth/AutoLoginToken"))
+        assertTrue(result.diagnostic.contains("messages_auto_login_token_root=api-v2"))
+        assertTrue(result.diagnostic.contains("auto_login_token=success"))
+        assertFalse(result.diagnostic.contains("api-v2-token"))
+    }
+
 }
