@@ -413,11 +413,12 @@ class LibrusMessagesRepository(
         Regex("""selectRecipients\s*\(\s*["'][^"']+["']\s*,\s*(?:true|false)\s*,\s*\d+\s*,\s*(\d+)""", RegexOption.IGNORE_CASE)
             .findAll(html).forEach { it.groupValues[1].takeIf { id -> id != "0" }?.let(classIds::add) }
         Regex("""name=["']klasa_[^"']+["'][^>]*value=["'](\d+)["']""", RegexOption.IGNORE_CASE)
-            .findAll(html).forEach { classIds += it.groupValues[1] }
+            .findAll(html).forEach { it.groupValues[1].takeIf { id -> id != "0" }?.let(classIds::add) }
+        if (classIds.isEmpty()) classIds.addAll(loadClassIds())
         val recipients = linkedMapOf<String, LibrusMessageRecipient>()
         for (type in types) {
             val needsClass = type in setOf("rodzic", "opiekun", "rada")
-            val classes = if (needsClass) classIds.take(2) else listOf("")
+            val classes = if (needsClass) classIds.take(2) else listOf("") + classIds.take(1)
             if (classes.isEmpty()) continue
             for (alias in recipientAliases(type)) {
                 var foundForType = false
@@ -515,6 +516,25 @@ class LibrusMessagesRepository(
         return response.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
             Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(htmlToText(responseHtml))
+    }
+
+    private fun loadClassIds(): List<String> {
+        val request = runCatching { requestFactory.create("class") }.getOrNull() ?: return emptyList()
+        val response = runCatching { executor.execute(request) }.getOrNull() ?: return emptyList()
+        if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) return emptyList()
+        val root = runCatching { json.parseToJsonElement(response.body!!) }.getOrNull() ?: return emptyList()
+        val candidates = when (root) {
+            is JsonArray -> root
+            is JsonObject -> (root["Classes"] as? JsonArray)
+                ?: (root["classes"] as? JsonArray)
+                ?: (root["data"] as? JsonArray)
+                ?: ((root["data"] as? JsonObject)?.get("Classes") as? JsonArray)
+            else -> null
+        } ?: return emptyList()
+        return candidates.mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            obj.firstString("Id", "id", "ClassId", "classId").takeIf { it.matches(Regex("""[1-9]\d{0,7}""")) }
+        }.distinct()
     }
 
     private fun extractCsrf(html: String): String? =
