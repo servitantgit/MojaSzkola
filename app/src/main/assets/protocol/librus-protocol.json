@@ -321,6 +321,24 @@
       "method": "GET",
       "baseUrlId": "messages",
       "path": "/inbox/messages/{id}"
+    },
+    {
+      "id": "messages-api-root-gateway-me",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Me"
+    },
+    {
+      "id": "messages-api-root-v2-me",
+      "method": "GET",
+      "baseUrlId": "api-v2",
+      "path": "/Me"
+    },
+    {
+      "id": "messages-api-root-v3-me",
+      "method": "GET",
+      "baseUrlId": "api-v3",
+      "path": "/Me"
     }
   ],
   "compatibility": {
