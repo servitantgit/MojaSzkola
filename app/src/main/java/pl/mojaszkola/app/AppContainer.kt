@@ -667,12 +667,18 @@ class AppContainer(
             val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
             when (val result = repository.loadInbox()) {
                 LibrusMessagesResult.Unauthorized -> {
+                    var verifiedInbox: LibrusMessagesResult? = null
                     val recovery = LibrusMessagesSessionBootstrap(
                         accountTransport(id),
                         accountRuntime(id).cookieJar,
                         requestFactory
-                    ).recoverAfterApiUnauthorized { tryAutomaticLibrusReauthentication(id) }
-                    if (recovery.ready) repository.loadInbox()
+                    ).recoverAfterApiUnauthorized(
+                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
+                        validateInbox = {
+                            repository.loadInbox().also { verifiedInbox = it } is LibrusMessagesResult.Success
+                        }
+                    )
+                    if (recovery.ready) verifiedInbox ?: repository.loadInbox()
                     else LibrusMessagesResult.Failure(recovery.diagnostic)
                 }
                 else -> result
@@ -697,12 +703,18 @@ class AppContainer(
             val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
             when (val result = repository.loadSent()) {
                 LibrusMessagesResult.Unauthorized -> {
+                    var verifiedSent: LibrusMessagesResult? = null
                     val recovery = LibrusMessagesSessionBootstrap(
                         accountTransport(id),
                         accountRuntime(id).cookieJar,
                         requestFactory
-                    ).recoverAfterApiUnauthorized { tryAutomaticLibrusReauthentication(id) }
-                    if (recovery.ready) repository.loadSent()
+                    ).recoverAfterApiUnauthorized(
+                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
+                        validateInbox = {
+                            repository.loadSent().also { verifiedSent = it } is LibrusMessagesResult.Success
+                        }
+                    )
+                    if (recovery.ready) verifiedSent ?: repository.loadSent()
                     else LibrusMessagesResult.Failure(recovery.diagnostic)
                 }
                 else -> result
