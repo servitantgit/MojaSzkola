@@ -84,38 +84,33 @@ class LibrusMessagesRepository(
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val recoverSynergiaAccess: () -> Boolean = { false }
 ) {
-    fun loadInbox(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
+    /** Primary messages SPA API request. This result is used to validate session recovery. */
+    fun loadInboxPrimary(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
         require(page >= 1 && limit in 1..100)
-        var apiUnauthorized = false
-        var lastDiagnostic = "inbox_sources=empty"
-
         val request = runCatching {
             withMessagesHeaders(requestFactory.create(INBOX_ENDPOINT_ID, queryParameters = mapOf(
                 "page" to page.toString(), "limit" to limit.toString(), "sort" to "date:DESC"
             )))
-        }.getOrNull()
-        if (request != null) {
-            val response = runCatching { executor.execute(request) }.getOrNull()
-            if (response != null) {
-                val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
-                if (response.statusCode == 401 || response.statusCode == 403) {
-                    apiUnauthorized = true
-                    lastDiagnostic = "inbox_api=unauthorized"
-                } else if (response.statusCode in 200..299 && isJson(response.contentType)) {
-                    val parsed = parseJsonMessages(response.body, sent = false)
-                    if (parsed != null && parsed.isNotEmpty()) {
-                        cacheInbox(parsed)
-                        return LibrusMessagesResult.Success(parsed, loadUnreadCount())
-                    }
-                    lastDiagnostic = "inbox_api=empty_or_unrecognized; endpoint=$endpoint"
-                } else {
-                    lastDiagnostic = "inbox_api=status_${response.statusCode}; content_type=${response.contentType ?: "missing"}; endpoint=$endpoint"
-                }
-            } else lastDiagnostic = "inbox_api=transport_error"
+        }.getOrNull() ?: return withInboxDiagnostic("inbox_api=request_unavailable")
+        val response = runCatching { executor.execute(request) }.getOrNull()
+            ?: return withInboxDiagnostic("inbox_api=transport_error")
+        val endpoint = "\${response.finalUrl.host}\${response.finalUrl.encodedPath}"
+        if (response.statusCode == 401 || response.statusCode == 403 ||
+            (response.statusCode in 200..299 && !isJson(response.contentType))
+        ) return LibrusMessagesResult.Unauthorized
+        if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
+            return withInboxDiagnostic("inbox_api=status_\${response.statusCode}; content_type=\${response.contentType ?: "missing"}; endpoint=$endpoint")
         }
+        val parsed = parseJsonMessages(response.body, sent = false)
+        if (parsed.isNullOrEmpty()) return withInboxDiagnostic("inbox_api=empty_or_unrecognized; endpoint=$endpoint")
+        cacheInbox(parsed)
+        return LibrusMessagesResult.Success(parsed, loadUnreadCount())
+    }
 
-        // WolnaSzkola fallback 1: the Synergia /Messages collection. It is
-        // independent from the messages SPA session and can work when /api is denied.
+    /** Synergia fallbacks are deliberately separate from the SPA API session check. */
+    fun loadInboxFallback(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
+        require(page >= 1 && limit in 1..100)
+        var lastDiagnostic = "inbox_fallbacks=empty"
         val synergia = runCatching {
             requestFactory.create(SYNERGIA_INBOX_ENDPOINT_ID, queryParameters = mapOf(
                 "alternativeBody" to "true", "changeNewLine" to "1", "getAllTypes" to "1",
@@ -126,19 +121,15 @@ class LibrusMessagesRepository(
             val response = runCatching { executor.execute(synergia) }.getOrNull()
             if (response != null && response.statusCode in 200..299 && isJson(response.contentType)) {
                 val parsed = parseJsonMessages(response.body, sent = false)
-                if (parsed != null && parsed.isNotEmpty()) {
+                if (!parsed.isNullOrEmpty()) {
                     cacheInbox(parsed)
                     return LibrusMessagesResult.Success(parsed, null, diagnostic = "inbox_source=synergia_messages")
                 }
-                lastDiagnostic += "; inbox_synergia=empty_or_unrecognized"
+                lastDiagnostic = "inbox_synergia=empty_or_unrecognized"
             } else if (response != null) {
-                if (response.statusCode == 401 || response.statusCode == 403) apiUnauthorized = true
-                lastDiagnostic += "; inbox_synergia=status_${response.statusCode}"
+                lastDiagnostic = "inbox_synergia=status_\${response.statusCode}"
             }
         }
-
-        // WolnaSzkola fallback 2: legacy Synergia HTML inbox, including the
-        // alternate unfiltered page. Do not treat a 200 login/denial page as data.
         val htmlMessages = mutableListOf<LibrusMessageSummary>()
         var htmlUnauthorized = false
         for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
@@ -149,8 +140,9 @@ class LibrusMessagesRepository(
                 htmlUnauthorized = true
                 continue
             }
-            if (response.statusCode !in 200..299) continue
-            htmlMessages += parseInboxHtml(response.body.orEmpty(), sent = false)
+            if (response.statusCode in 200..299) {
+                htmlMessages += parseInboxHtml(response.body.orEmpty(), sent = false)
+            }
         }
         val uniqueHtml = htmlMessages.distinctBy { it.id }
         if (uniqueHtml.isNotEmpty()) {
@@ -161,11 +153,22 @@ class LibrusMessagesRepository(
         return withInboxDiagnostic("$lastDiagnostic; inbox_html=empty")
     }
 
-    /** Mirrors WolnaSzkola: try both observed outbox APIs, then the legacy sent HTML folder. */
-    fun loadSent(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
+    fun loadInbox(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
+        val primary = loadInboxPrimary(page, limit)
+        if (primary is LibrusMessagesResult.Success) return primary
+        val fallback = loadInboxFallback(page, limit)
+        if (fallback is LibrusMessagesResult.Success) return fallback
+        if (primary is LibrusMessagesResult.Unauthorized && fallback is LibrusMessagesResult.Unauthorized) {
+            return LibrusMessagesResult.Unauthorized
+        }
+        return fallback
+    }
+
+    /** Primary SPA outbox API only; use this when validating a recovered messages session. */
+    fun loadSentPrimary(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
         require(page >= 1 && limit in 1..100)
-        var apiUnauthorized = false
-        var lastDiagnostic = "sent_sources=empty"
+        var unauthorized = false
+        var lastDiagnostic = "sent_api=unavailable"
         for (pathId in listOf(SENT_ENDPOINT_ID, SENT_ALTERNATE_ENDPOINT_ID)) {
             val request = runCatching {
                 requestFactory.create(pathId, queryParameters = mapOf(
@@ -175,26 +178,27 @@ class LibrusMessagesRepository(
                     .header("Referer", MESSAGES_INBOX_REFERER)
                     .build()
             }.getOrNull() ?: continue
-            val response = runCatching { executor.execute(request) }.getOrNull()
-            if (response == null) {
-                lastDiagnostic = "sent_api=transport_error"
-                continue
-            }
-            if (response.statusCode == 401 || response.statusCode == 403) {
-                apiUnauthorized = true
+            val response = runCatching { executor.execute(request) }.getOrNull() ?: continue
+            if (response.statusCode == 401 || response.statusCode == 403 ||
+                (response.statusCode in 200..299 && !isJson(response.contentType))
+            ) {
+                unauthorized = true
                 lastDiagnostic = "sent_api=unauthorized"
                 continue
             }
             if (response.statusCode in 200..299 && isJson(response.contentType)) {
                 val parsed = parseJsonMessages(response.body, sent = true)
-                if (parsed != null && parsed.isNotEmpty()) {
+                if (!parsed.isNullOrEmpty()) {
                     cacheSent(parsed)
                     return LibrusMessagesResult.Success(parsed, null)
                 }
                 lastDiagnostic = "sent_api=empty_or_unrecognized"
-            } else lastDiagnostic = "sent_api=status_${response.statusCode}"
+            } else lastDiagnostic = "sent_api=status_\${response.statusCode}"
         }
+        return if (unauthorized) LibrusMessagesResult.Unauthorized else withSentDiagnostic(lastDiagnostic)
+    }
 
+    fun loadSentFallback(): LibrusMessagesResult {
         val html = executeSynergiaGet("/wiadomosci/6")
         val htmlUnauthorized = html != null && (
             html.statusCode == 401 || html.statusCode == 403 || isLoginOrDeniedHtml(html.body.orEmpty())
@@ -206,9 +210,19 @@ class LibrusMessagesRepository(
                 return LibrusMessagesResult.Success(parsed, null, diagnostic = "sent_source=synergia_html")
             }
         }
-        if (htmlUnauthorized) apiUnauthorized = true
-        if (apiUnauthorized && htmlUnauthorized) return LibrusMessagesResult.Unauthorized
-        return withSentDiagnostic("$lastDiagnostic; sent_html=empty")
+        return if (htmlUnauthorized) LibrusMessagesResult.Unauthorized
+        else withSentDiagnostic("sent_html=empty")
+    }
+
+    fun loadSent(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
+        val primary = loadSentPrimary(page, limit)
+        if (primary is LibrusMessagesResult.Success) return primary
+        val fallback = loadSentFallback()
+        if (fallback is LibrusMessagesResult.Success) return fallback
+        if (primary is LibrusMessagesResult.Unauthorized && fallback is LibrusMessagesResult.Unauthorized) {
+            return LibrusMessagesResult.Unauthorized
+        }
+        return fallback
     }
 
     private fun cacheInbox(messages: List<LibrusMessageSummary>) {

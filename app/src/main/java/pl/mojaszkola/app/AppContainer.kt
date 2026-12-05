@@ -670,22 +670,19 @@ class AppContainer(
                 messagesCache(id),
                 recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
             )
-            when (val result = repository.loadInbox()) {
+            when (val primary = repository.loadInboxPrimary()) {
+                is LibrusMessagesResult.Success -> primary
                 LibrusMessagesResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
-                        accountTransport(id),
-                        accountRuntime(id).cookieJar,
-                        requestFactory
+                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = {
-                            repository.loadInbox()
-                        }
+                        validateInbox = { repository.loadInboxPrimary() }
                     )
-                    if (recovery.ready) recovery.apiResult ?: LibrusMessagesResult.Failure(recovery.diagnostic)
-                    else LibrusMessagesResult.Failure(recovery.diagnostic)
+                    if (recovery.ready) recovery.apiResult ?: repository.loadInboxFallback()
+                    else repository.loadInboxFallback()
                 }
-                else -> result
+                else -> repository.loadInboxFallback()
             }
         } finally { lock.unlock() }
     }
@@ -710,22 +707,19 @@ class AppContainer(
                 messagesCache(id),
                 recoverSynergiaAccess = { tryAutomaticLibrusReauthentication(id) }
             )
-            when (val result = repository.loadSent()) {
+            when (val primary = repository.loadSentPrimary()) {
+                is LibrusMessagesResult.Success -> primary
                 LibrusMessagesResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
-                        accountTransport(id),
-                        accountRuntime(id).cookieJar,
-                        requestFactory
+                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = {
-                            repository.loadSent()
-                        }
+                        validateInbox = { repository.loadSentPrimary() }
                     )
-                    if (recovery.ready) recovery.apiResult ?: LibrusMessagesResult.Failure(recovery.diagnostic)
-                    else LibrusMessagesResult.Failure(recovery.diagnostic)
+                    if (recovery.ready) recovery.apiResult ?: repository.loadSentFallback()
+                    else repository.loadSentFallback()
                 }
-                else -> result
+                else -> repository.loadSentFallback()
             }
         } finally { lock.unlock() }
     }
@@ -750,13 +744,13 @@ class AppContainer(
             )
             when (val result = repository.openMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
-                    if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        if (bootstrapMessagesSession(id).ready) repository.openMessage(messageId) else LibrusMessageDetailResult.Unavailable
-                    }
-                    else {
-                        if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) librusAccountRegistry.markRequiresLogin(accountId)
-                        LibrusMessageDetailResult.Unauthorized
-                    }
+                    val recovery = LibrusMessagesSessionBootstrap(
+                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
+                    ).recoverAfterApiUnauthorized(
+                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
+                        validateInbox = { repository.loadInboxPrimary() }
+                    )
+                    if (recovery.ready) repository.openMessage(messageId) else result
                 }
                 else -> result
             }
@@ -783,15 +777,13 @@ class AppContainer(
             )
             when (val result = repository.openSentMessage(messageId)) {
                 LibrusMessageDetailResult.Unauthorized -> {
-                    if (accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed) {
-                        if (bootstrapMessagesSession(id).ready) repository.openSentMessage(messageId)
-                        else LibrusMessageDetailResult.Unavailable
-                    } else {
-                        if (accountCoordinator(id).restoreAndValidateSession() == pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired) {
-                            librusAccountRegistry.markRequiresLogin(accountId)
-                        }
-                        LibrusMessageDetailResult.Unauthorized
-                    }
+                    val recovery = LibrusMessagesSessionBootstrap(
+                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
+                    ).recoverAfterApiUnauthorized(
+                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
+                        validateInbox = { repository.loadSentPrimary() }
+                    )
+                    if (recovery.ready) repository.openSentMessage(messageId) else result
                 }
                 else -> result
             }
