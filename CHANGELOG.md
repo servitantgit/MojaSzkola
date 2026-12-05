@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.57] - 2026-12-05
+
+- Fix mailbox session hand-off: copied Synergia cookies use `Path=/` on `wiadomosci.librus.pl`, ensuring gateway-scoped session cookies reach the `/api/inbox` and sent-message endpoints.
+- Proactively copy all applicable Synergia-host cookies after the Wiadomości bootstrap pages and add a regression test for `Path=/gateway` cookies reaching the messages API.
+- Bump Android `versionName` to `0.1.57` and `versionCode` to `59`.
+
 ## [0.1.56] - 2026-12-05
 
 - Align mailbox recovery with the verified WolnaSzkola sequence: refresh OAuth before AutoLoginToken, accept the refreshed token from Set-Cookie or response body, and copy all Synergia-host cookies to the messages host while preserving cookie paths.

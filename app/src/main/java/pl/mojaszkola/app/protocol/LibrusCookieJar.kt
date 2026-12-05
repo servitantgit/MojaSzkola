@@ -91,7 +91,7 @@ class LibrusCookieJar : CookieJar {
 
     /**
      * Copies only explicitly allowlisted session cookies between two trusted Librus hosts.
-     * The destination cookies are host-only and retain their original paths/security flags.
+     * The destination cookies are host-only. Messages-host copies use `/` so they reach all messages API paths; other destinations retain source paths.
      */
     fun copyCookiesToHost(fromUrl: HttpUrl, toUrl: HttpUrl, allowedNames: Set<String>): Set<String> {
         if (!isTrustedLibrusUrl(fromUrl) || !isTrustedLibrusUrl(toUrl)) return emptySet()
@@ -102,7 +102,7 @@ class LibrusCookieJar : CookieJar {
                     .name(cookie.name)
                     .value(cookie.value)
                     .hostOnlyDomain(toUrl.host)
-                    .path(cookie.path)
+                    .path(if (toUrl.host == MESSAGES_HOST) "/" else cookie.path)
                 if (cookie.secure) builder.secure()
                 if (cookie.httpOnly) builder.httpOnly()
                 if (cookie.persistent) builder.expiresAt(cookie.expiresAt)

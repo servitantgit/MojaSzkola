@@ -60,7 +60,7 @@ class LibrusCookieJarTest {
     }
 
     @Test
-    fun copiesAllHostCookiesIncludingPathScopedCookiesAndPreservesTheirPaths() {
+    fun gatewayPathCookiesAreCopiedToRootAndReachMessagesApi() {
         val source = "https://synergia.librus.pl/refreshToken".toHttpUrl()
         val destination = "https://wiadomosci.librus.pl/".toHttpUrl()
         jar.saveFromResponse(source, listOf(
@@ -73,11 +73,13 @@ class LibrusCookieJarTest {
         val names = jar.cookieNamesForHost(source)
         val copied = jar.copyCookiesToHost(source, destination, names)
         val messagesCookies = jar.snapshotCookies().filter { it.domain == "wiadomosci.librus.pl" }
+        val apiRequestUrl = "https://wiadomosci.librus.pl/api/inbox/messages?page=1".toHttpUrl()
 
         assertEquals(setOf("cookiesession1", "root-session"), names)
         assertEquals(names, copied)
-        assertEquals(setOf("/gateway", "/"), messagesCookies.map { it.path }.toSet())
+        assertEquals(setOf("/"), messagesCookies.map { it.path }.toSet())
         assertTrue(messagesCookies.all { it.hostOnly })
+        assertEquals(names, jar.cookieNamesForRequest(apiRequestUrl))
     }
 
     @Test
