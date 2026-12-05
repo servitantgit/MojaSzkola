@@ -111,7 +111,7 @@ class LibrusMessagesSessionBootstrap(
         val inboxReady = secondResult.isLiveMessagesApiSuccess()
         return retry.copy(
             ready = inboxReady,
-            diagnostic = "${tokenRecovery.diagnostic}; ${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=${if (inboxReady) "success" else "failed"}",
+            diagnostic = "${tokenRecovery.diagnostic}; first_inbox_retry=unauthorized; ${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=${if (inboxReady) "success" else "failed"}",
             apiResult = secondResult
         )
     }
