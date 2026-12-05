@@ -246,4 +246,40 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(recovery.diagnostic.contains("inbox_retry=success"))
         assertFalse(recovery.diagnostic.contains("synthetic-token"))
     }
+    @Test
+    fun recoveryAcceptsLiveSynergiaHtmlFallbackAsSuccessfulMailboxValidation() {
+        val jar = LibrusCookieJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/refreshToken" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/gateway/api/2.0/Me", "/2.0/Me", "/3.0/Me" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Auth/AutoLoginToken", "/2.0/Auth/AutoLoginToken", "/3.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(404, """{"error":"not found"}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Auth/TokenInfo/" ->
+                    LibrusAuthenticationHttpResponse(200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Auth/UserInfo/TEST-USER" ->
+                    LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" ->
+                    LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }
+        val bootstrap = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+        var reauthenticationAttempts = 0
+        val recovery = bootstrap.recoverAfterApiUnauthorized(
+            reauthenticate = { reauthenticationAttempts++; true },
+            validateInbox = {
+                LibrusMessagesResult.Success(
+                    emptyList(), null, diagnostic = "inbox_source=synergia_html"
+                )
+            }
+        )
+
+        assertTrue(recovery.ready)
+        assertEquals(1, reauthenticationAttempts)
+        assertTrue(recovery.diagnostic.contains("inbox_retry=success"))
+        assertTrue(recovery.apiResult is LibrusMessagesResult.Success)
+    }
+
 }
