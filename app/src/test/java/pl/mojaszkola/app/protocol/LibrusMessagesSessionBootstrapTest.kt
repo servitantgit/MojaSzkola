@@ -190,7 +190,9 @@ class LibrusMessagesSessionBootstrapTest {
         assertTrue(visited.contains("/loguj/synthetic-token"))
         assertTrue(visited.contains("/nowy/inbox"))
         assertFalse(visited.contains("/api/me"))
-        assertTrue(recovery.diagnostic.contains("auto_login_token=success"))
+        assertTrue(recovery.diagnostic.contains("first_inbox_retry=unauthorized"))
+        assertTrue(recovery.diagnostic.contains("recovery_stage=full_reauthentication"))
+        assertTrue(recovery.diagnostic.contains("inbox_retry=success"))
         assertFalse(recovery.diagnostic.contains("synthetic-token"))
     }
 }
