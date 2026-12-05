@@ -764,19 +764,25 @@ class LibrusMessagesRepository(
         val id = item.firstString("messageId", "message_id", "Id", "id")
         if (id.isBlank()) return null
         val sender = if (sent) {
-            sequenceOf("recipientName", "receiverName", "toName", "RecipientName", "ReceiverName").map { item.string(it) }.firstOrNull(String::isNotBlank)
-                ?: listOf(item.string("recipientFirstName"), item.string("recipientLastName")).filter(String::isNotBlank).joinToString(" ")
-        } else item.firstString("senderName", "SenderName", "sender", "Sender").ifBlank {
-            listOf(item.string("senderFirstName"), item.string("senderLastName")).filter(String::isNotBlank).joinToString(" ")
+            item.firstString("recipientName", "receiverName", "toName", "RecipientName", "ReceiverName")
+                .ifBlank { item.personName("Recipient", "recipient", "Receiver", "receiver", "To", "to") }
+                .ifBlank { listOf(item.firstString("recipientFirstName", "RecipientFirstName"), item.firstString("recipientLastName", "RecipientLastName")).filter(String::isNotBlank).joinToString(" ") }
+        } else {
+            item.firstString("senderName", "SenderName", "sender", "Sender")
+                .ifBlank { item.personName("Sender", "sender", "From", "from") }
+                .ifBlank { listOf(item.firstString("senderFirstName", "SenderFirstName"), item.firstString("senderLastName", "SenderLastName")).filter(String::isNotBlank).joinToString(" ") }
         }
+        val readAt = item.firstString("readDate", "ReadDate").takeIf(String::isNotBlank)
+            ?: "read".takeIf { item.boolean("IsRead") || item.boolean("read") }
         return LibrusMessageSummary(
             id = id,
             sender = sender,
             subject = item.firstString("topic", "Topic", "Subject", "title"),
             preview = decodeContent(item.firstString("content", "Content", "Body", "body")),
             sentAt = item.firstString("sendDate", "SendDate", "Date", "sentAt"),
-            readAt = item.firstString("readDate", "ReadDate").takeIf(String::isNotBlank),
-            hasAttachments = item.boolean("isAnyFileAttached") || item.boolean("HasAttachments") || (item["Attachments"] as? JsonArray)?.isNotEmpty() == true
+            readAt = readAt,
+            hasAttachments = item.boolean("isAnyFileAttached") || item.boolean("HasAttachments") ||
+                (item["Attachments"] as? JsonArray)?.isNotEmpty() == true || (item["files"] as? JsonArray)?.isNotEmpty() == true
         )
     }
 
@@ -784,11 +790,18 @@ class LibrusMessagesRepository(
         val id = item.firstString("messageId", "message_id", "Id", "id")
         if (id.isBlank()) return null
         val sender = if (sent) {
-            sequenceOf("recipientName", "receiverName", "toName").map { item.string(it) }.firstOrNull(String::isNotBlank)
-                ?: listOf(item.string("recipientFirstName"), item.string("recipientLastName")).filter(String::isNotBlank).joinToString(" ")
-        } else item.firstString("senderName", "SenderName", "sender", "Sender").ifBlank {
-            listOf(item.string("senderFirstName"), item.string("senderLastName")).filter(String::isNotBlank).joinToString(" ")
+            item.firstString("recipientName", "receiverName", "toName", "RecipientName", "ReceiverName")
+                .ifBlank { item.personName("Recipient", "recipient", "Receiver", "receiver", "To", "to") }
+                .ifBlank { listOf(item.firstString("recipientFirstName", "RecipientFirstName"), item.firstString("recipientLastName", "RecipientLastName")).filter(String::isNotBlank).joinToString(" ") }
+        } else {
+            item.firstString("senderName", "SenderName", "sender", "Sender")
+                .ifBlank { item.personName("Sender", "sender", "From", "from") }
+                .ifBlank { listOf(item.firstString("senderFirstName", "SenderFirstName"), item.firstString("senderLastName", "SenderLastName")).filter(String::isNotBlank).joinToString(" ") }
         }
+        val senderObject = sequenceOf("Sender", "sender", "From", "from").mapNotNull { item[it] as? JsonObject }.firstOrNull()
+        val replyId = item.firstString("senderId", "SenderId", "UserId", "userId")
+            .ifBlank { senderObject?.firstString("Id", "id", "UserId", "userId").orEmpty() }
+            .takeIf { it.matches(Regex("""\d{3,12}""")) }
         return LibrusMessageDetail(
             id = id,
             sender = sender,
@@ -796,9 +809,23 @@ class LibrusMessagesRepository(
             body = decodeContent(item.firstString("Message", "Body", "body", "content", "Content")),
             sentAt = item.firstString("sendDate", "SendDate", "Date", "sentAt"),
             readAt = item.firstString("readDate", "ReadDate").takeIf(String::isNotBlank),
-            hasAttachments = (item["attachments"] as? JsonArray)?.isNotEmpty() == true || (item["Attachments"] as? JsonArray)?.isNotEmpty() == true || item.boolean("HasAttachments"),
-            replyRecipientId = item.firstString("senderId", "SenderId", "UserId", "userId").takeIf { it.matches(Regex("\\d{3,12}")) }
+            hasAttachments = (item["attachments"] as? JsonArray)?.isNotEmpty() == true ||
+                (item["Attachments"] as? JsonArray)?.isNotEmpty() == true || item.boolean("HasAttachments"),
+            replyRecipientId = replyId
         )
+    }
+
+    private fun JsonObject.personName(vararg keys: String): String {
+        for (key in keys) {
+            val person = this[key] as? JsonObject ?: continue
+            val direct = person.firstString("Name", "name", "FullName", "fullName", "DisplayName", "displayName")
+            if (direct.isNotBlank()) return direct
+            val first = person.firstString("FirstName", "firstName", "GivenName")
+            val last = person.firstString("LastName", "lastName", "Surname")
+            val combined = listOf(first, last).filter(String::isNotBlank).joinToString(" ")
+            if (combined.isNotBlank()) return combined
+        }
+        return ""
     }
 
     private fun decodeContent(value: String): String {
