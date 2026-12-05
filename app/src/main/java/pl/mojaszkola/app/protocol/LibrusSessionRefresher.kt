@@ -44,12 +44,12 @@ class LibrusSessionRefresher(
         if (!bodyToken.isNullOrBlank()) {
             runCatching {
                 cookieJar.saveFromResponse(
-                    response.finalUrl,
+                    REFRESH_URL,
                     listOf(
                         Cookie.Builder()
                             .name("oauth_token")
                             .value(bodyToken)
-                            .hostOnlyDomain(response.finalUrl.host)
+                            .hostOnlyDomain("synergia.librus.pl")
                             .path("/")
                             .secure()
                             .httpOnly()
