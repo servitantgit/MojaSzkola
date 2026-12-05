@@ -109,7 +109,7 @@ class LibrusMessagesSessionBootstrap(
 
         // Full Synergia re-login is attempt 1. Re-run the normal bootstrap
         // (refresh + activation + hand-off pages), then validate the real API.
-        val retry = establishWithDiagnosticsUsingRoot(apiRoot)
+        val retry = establishWithDiagnostics()
         if (!retry.ready) {
             return retry.copy(
                 ready = false,
@@ -193,7 +193,7 @@ class LibrusMessagesSessionBootstrap(
             return Result(false, "messages_inbox_page=${stage(inboxPage, includePath = true)}")
         }
 
-        val retry = establishWithDiagnostics()
+        val retry = establishWithDiagnosticsUsingRoot(apiRoot)
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none"}}; messages_handoff_copied_cookie_names=${copiedCookieNames.joinToString(",").ifBlank { "none" }}"
         return retry.copy(
