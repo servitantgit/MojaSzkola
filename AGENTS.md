@@ -111,3 +111,28 @@ Required invariants:
 - JSON parsing must not depend solely on the HTTP Content-Type; accept valid JSON in text/plain and recognize HTML by body as well as headers.
 
 Release gate: do not publish a stable release until CI passes and the complete mailbox flow has been verified against a real Librus account: inbox, sent, detail, recipients, new send, and reply. Green unit tests alone do not prove account-level authentication works. Do not send intermediate/debug APKs for user testing.
+
+
+## Verified Wiadomości reference implementation (2026-12-05)
+
+Use the working implementation in `https://github.com/adrbogacz/WolnaSzkola` as the behavioral reference. The inspected upstream `main` tree was `061c5b20e6d3cee22aad85e1d75e900f0e052088`.
+
+Relevant source files:
+- `src/librus/client.ts`: login-selected `apiRoot`, `refreshOauth`, `activateWiadomosciUser`, `bootstrapWiadomosciToken`, `wiadomosciJson`, inbox/outbox/detail, recipient lookup and HTML compose/reply.
+- `src/librus/http.ts`: shared `CookieJar`, redirect-following session requests, cross-host cookie copy.
+- `src/librus/normalize.ts`: JSON message and recipient normalization.
+- `src/librus/scrape.ts`: Synergia HTML parsing, CSRF/hidden form fields, recipient and message detail parsing.
+- `src/librus/receiversPlan.ts`, `src/librus/types.ts`: recipient type plan and message contracts.
+
+Verified reference behavior:
+1. Keep the API root selected by successful OAuth login for subsequent mailbox API calls.
+2. On mailbox API 401/403 or HTML in place of JSON, first run `refreshOauth()`, then `bootstrapWiadomosciToken()` through the selected API root.
+3. `apiJson()` itself retries HTTP 401: first re-establish portal login, then perform a full session recovery on the next 401. This retry behavior is part of the AutoLoginToken hand-off, not optional diagnostics.
+4. Visit `https://wiadomosci.librus.pl/loguj/{token}`, copy Synergia cookies to `wiadomosci.librus.pl`, visit `/nowy/inbox`, run the regular Wiadomości bootstrap, then retry the original inbox/outbox request.
+5. If that still fails, perform full session recovery and retry once more. Never treat Synergia HTML fallback as proof that the Wiadomości SPA session is authenticated.
+6. Inbox: `/api/inbox/messages?page=1&limit=80`; sent: `/api/outbox/messages?page=1&limit=80`, then `/api/sent/messages?page=1&limit=80`; details use inbox/outbox message detail endpoints, then Synergia HTML.
+7. Recipient discovery and send/reply use the Synergia compose form, hidden inputs, CSRF request key, `/getRecipients`, and `/wiadomosci/5`. The reference retries the legacy scalar `DoKogo` form when the array form is ambiguous.
+
+MojaSzkola parity note:
+- `LibrusMessagesSessionBootstrap` previously issued AutoLoginToken only once and did not reproduce the reference `apiJson()` 401 re-login retries. The first parity change now retries that token request after successful account reauthentication, reselecting the active API root. See commits `33a940f7d9ed7f44e9c37717333c20bc5059cbb7`, `43611a58404d374b1d09a6994970bb4a3c089442`, and test commit `f878fe181775170e187abc2bc354cb7c18d33712`.
+- A green unit test does not prove a real Librus account's Wiadomości session works. Do not publish a release based only on unit tests.
