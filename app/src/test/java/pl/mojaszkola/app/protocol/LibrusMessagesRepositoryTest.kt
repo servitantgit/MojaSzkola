@@ -304,4 +304,64 @@ class LibrusMessagesRepositoryTest {
         assertTrue(repository.replyToMessage("123", "Dziękuję za wiadomość"))
     }
 
+    @Test fun discoversRecipientsThroughSynergiaAjaxForm() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/wiadomosci/2/5" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """<script>var csrfTokenValue = "csrf";</script><script>selectRecipients('nauczyciel', false, 0, 0);</script>""",
+                    "text/html", null, request.url
+                )
+                "/getRecipients" -> {
+                    assertEquals("POST", request.method)
+                    val form = request.body as FormBody
+                    val names = (0 until form.size).map { form.name(it) }.toSet()
+                    assertTrue(names.containsAll(setOf("poprzednia", "tabZaznaczonych", "czyWirtualneKlasy", "idGrupy", "typAdresata")))
+                    assertEquals("nauczyciel", (0 until form.size).firstNotNullOfOrNull { i -> if (form.name(i) == "typAdresata") form.value(i) else null })
+                    assertEquals("XMLHttpRequest", request.header("X-Requested-With"))
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """<table><tr><td><input type="checkbox" name="DoKogo[]" value="123456"></td><td>Jan Nowak</td></tr></table>""",
+                        "text/html", null, request.url
+                    )
+                }
+                else -> LibrusAuthenticationHttpResponse(200, "<table></table>", "text/html", null, request.url)
+            }
+        }, MemoryCache())
+
+        val recipients = repository.loadRecipients()
+
+        assertTrue(recipients.any { it.id == "123456" && it.name == "Jan Nowak" && it.typeId == "nauczyciel" })
+    }
+
+    @Test fun sendsNewMessageOnlyAfterPositiveSynergiaConfirmation() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/wiadomosci/2/5" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """<script>var csrfTokenValue = "csrf";</script><input type="hidden" name="Wid" value="0">""",
+                    "text/html", null, request.url
+                )
+                "/wiadomosci/5" -> {
+                    val form = request.body as FormBody
+                    assertEquals("123456", (0 until form.size).firstNotNullOfOrNull { i -> if (form.name(i) == "DoKogo[]") form.value(i) else null })
+                    assertEquals("nauczyciel", (0 until form.size).firstNotNullOfOrNull { i -> if (form.name(i) == "typAdresata") form.value(i) else null })
+                    assertTrue((0 until form.size).any { form.name(it) == "temat" && form.value(it) == "Spotkanie" })
+                    assertTrue((0 until form.size).any { form.name(it) == "tresc" && form.value(it) == "Proszę o informację." })
+                    LibrusAuthenticationHttpResponse(
+                        200, """<div class="green container">Wiadomość została wysłana.</div>""",
+                        "text/html", null, request.url
+                    )
+                }
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }, MemoryCache())
+
+        assertTrue(repository.sendNewMessage(
+            LibrusMessageRecipient("123456", "Jan Nowak", "nauczyciel", "Nauczyciele"),
+            "Spotkanie",
+            "Proszę o informację."
+        ))
+    }
+
 }
