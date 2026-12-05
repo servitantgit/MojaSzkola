@@ -376,6 +376,80 @@ class LibrusMessagesRepository(
         )
     }
 
+    /**
+     * Sends a reply through the legacy Synergia compose form, as WolnaSzkola does.
+     * A 2xx response alone is not treated as success: the returned page must
+     * contain Librus' positive send confirmation.
+     */
+    fun replyToMessage(messageId: String, body: String): Boolean {
+        val text = body.trim()
+        if (text.isBlank() || text.length > 50_000) return false
+        val numericId = messageId.substringAfterLast('-').removePrefix("w-")
+        if (!numericId.matches(Regex("\\d{1,12}"))) return false
+        val detail = (openMessage(messageId) as? LibrusMessageDetailResult.Success)?.message
+            ?: runCatching { cache.readMessage(messageId) }.getOrNull()
+            ?: return false
+
+        val composePaths = listOf("/wiadomosci/3/5/$numericId", "/wiadomosci/2/5")
+        for (composePath in composePaths) {
+            val compose = executeSynergiaGet(composePath) ?: continue
+            val html = compose.body.orEmpty()
+            if (compose.statusCode !in 200..299 || isLoginOrDeniedHtml(html)) continue
+            if (!Regex("name=[\\"'](?:DoKogo|temat|tresc)|requestkey|csrfTokenValue", RegexOption.IGNORE_CASE).containsMatchIn(html)) continue
+
+            val hidden = linkedMapOf<String, String>()
+            Regex("<input\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+                val tag = match.value
+                if (!Regex("type=[\\"']hidden[\\"']", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
+                val name = Regex("name=[\\"']([^\\"']+)[\\"']", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: return@forEach
+                if (name == "wyslij") return@forEach
+                val value = Regex("value=[\\"']([^\\"']*)[\\"']", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
+                hidden[name] = value
+            }
+            val recipient = sequenceOf(
+                detail.replyRecipientId.orEmpty(),
+                hidden["idOdpowiadajacego"].orEmpty(),
+                hidden["DoKogo"].orEmpty(),
+                hidden["DoKogo[]"].orEmpty()
+            ).firstOrNull { it.matches(Regex("\\d{3,12}")) }.orEmpty()
+            if (recipient.isBlank()) continue
+
+            val csrf = Regex("csrfTokenValue\\s*=\\s*[\\"']([^\\"']+)[\\"']", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.get(1)
+                ?: Regex("name=[\\"']requestkey[\\"'][^>]*value=[\\"']([^\\"']+)[\\"']", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.get(1)
+                ?: Regex("value=[\\"']([^\\"']+)[\\"'][^>]*name=[\\"']requestkey[\\"']", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.get(1)
+
+            val form = FormBody.Builder()
+            hidden.filterKeys { it !in setOf("DoKogo", "DoKogo[]", "idOdpowiadajacego", "wyslij") }
+                .forEach { (name, value) -> form.add(name, value) }
+            val subject = detail.subject.trim().let { if (it.startsWith("Re:", true)) it else "Re: $it" }
+            form.add("poprzednia", hidden["poprzednia"] ?: "5")
+                .add("temat", subject)
+                .add("tresc", text)
+                .add("wyslij", "Wyślij")
+                .add("DoKogo[]", recipient)
+            hidden["Wid"]?.takeIf(String::isNotBlank)?.let { form.add("Wid", it) }
+            hidden["idWiadomosciOrg"]?.takeIf(String::isNotBlank)?.let { form.add("idWiadomosciOrg", it) }
+            csrf?.let { form.add("requestkey", it) }
+
+            val requestBuilder = Request.Builder()
+                .url("https://synergia.librus.pl/wiadomosci/5".toHttpUrl())
+                .header("Accept", "text/html,application/xhtml+xml")
+                .header("Referer", "https://synergia.librus.pl$composePath")
+                .post(form.build())
+            csrf?.let { requestBuilder.header("requestkey", it) }
+            val posted = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
+            val responseHtml = posted.body.orEmpty()
+            if (posted.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
+                Regex("została wysłana|zostala wyslana|wysłano wiadomość", RegexOption.IGNORE_CASE).containsMatchIn(htmlToText(responseHtml))
+            ) return true
+            if (posted.statusCode == 401 || posted.statusCode == 403 || isLoginOrDeniedHtml(responseHtml)) return false
+        }
+        return false
+    }
+
     private fun loadUnreadCount(): Int? {
         val request = runCatching { withMessagesHeaders(requestFactory.create(UNREAD_COUNT_ENDPOINT_ID)) }.getOrNull() ?: return null
         val response = runCatching { executor.execute(request) }.getOrNull() ?: return null
