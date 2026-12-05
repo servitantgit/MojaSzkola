@@ -311,6 +311,20 @@
       }
     },
     {
+      "id": "messages-sent-alternate",
+      "method": "GET",
+      "baseUrlId": "messages",
+      "path": "/sent/messages",
+      "query": { "page": "page", "limit": "limit", "sort": "sort" }
+    },
+    {
+      "id": "messages-synergia-inbox",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Messages",
+      "query": { "alternativeBody": "alternativeBody", "changeNewLine": "changeNewLine", "getAllTypes": "getAllTypes", "page": "page", "limit": "limit" }
+    },
+    {
       "id": "messages-outbox-detail",
       "method": "GET",
       "baseUrlId": "messages",
