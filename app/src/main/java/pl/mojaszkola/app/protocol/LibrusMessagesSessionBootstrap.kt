@@ -161,9 +161,9 @@ class LibrusMessagesSessionBootstrap(
         // select the active root again just as loginNumericOAuth does.
         var activeApiRoot = apiRoot
         var resolvedTokenResponse = execute(activeApiRoot.autoLoginTokenEndpointId)
-        repeat(2) {
-            if (resolvedTokenResponse?.statusCode != 401) return@repeat
-            if (!runCatching(reauthenticate).getOrDefault(false)) return@repeat
+        for (attempt in 0 until 2) {
+            if (resolvedTokenResponse?.statusCode != 401) break
+            if (!runCatching(reauthenticate).getOrDefault(false)) break
             activeApiRoot = resolveApiRoot()?.takeIf { it.label.isNotBlank() } ?: activeApiRoot
             resolvedTokenResponse = execute(activeApiRoot.autoLoginTokenEndpointId)
         }
