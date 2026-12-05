@@ -93,7 +93,7 @@ class LibrusCookieJar : CookieJar {
                     .name(cookie.name)
                     .value(cookie.value)
                     .hostOnlyDomain(toUrl.host)
-                    .path("/")
+                    .path(cookie.path)
                 if (cookie.secure) builder.secure()
                 if (cookie.httpOnly) builder.httpOnly()
                 if (cookie.persistent) builder.expiresAt(cookie.expiresAt)
