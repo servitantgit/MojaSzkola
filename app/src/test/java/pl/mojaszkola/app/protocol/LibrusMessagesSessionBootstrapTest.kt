@@ -261,7 +261,7 @@ class LibrusMessagesSessionBootstrapTest {
         assertFalse(recovery.diagnostic.contains("synthetic-token"))
     }
     @Test
-    fun recoveryAcceptsLiveSynergiaHtmlFallbackAsSuccessfulMailboxValidation() {
+    fun recoveryDoesNotTreatSynergiaHtmlFallbackAsMessagesApiSessionValidation() {
         val jar = LibrusCookieJar()
         val executor = LibrusAuthenticationExecutor { request ->
             when (request.url.encodedPath) {
@@ -292,10 +292,11 @@ class LibrusMessagesSessionBootstrapTest {
             }
         )
 
-        assertTrue(recovery.ready)
+        assertFalse(recovery.ready)
         assertEquals(1, reauthenticationAttempts)
-        assertTrue(recovery.diagnostic.contains("inbox_retry=success"))
+        assertTrue(recovery.diagnostic.contains("inbox_retry=failed"))
         assertTrue(recovery.apiResult is LibrusMessagesResult.Success)
+        assertTrue((recovery.apiResult as LibrusMessagesResult.Success).diagnostic.orEmpty().contains("source=synergia"))
     }
 
 }

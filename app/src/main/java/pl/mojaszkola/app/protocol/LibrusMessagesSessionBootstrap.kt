@@ -127,7 +127,9 @@ class LibrusMessagesSessionBootstrap(
     }
 
     private fun LibrusMessagesResult?.isLiveMailboxSuccess(): Boolean =
-        this is LibrusMessagesResult.Success && !fromCache
+        this is LibrusMessagesResult.Success &&
+            !fromCache &&
+            !diagnostic.orEmpty().contains("source=synergia")
 
 
     /**
