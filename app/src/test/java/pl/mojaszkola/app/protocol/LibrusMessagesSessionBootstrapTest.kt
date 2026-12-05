@@ -57,7 +57,13 @@ class LibrusMessagesSessionBootstrapTest {
             val path = request.url.encodedPath
             onRequest(path)
             when (path) {
-                "/refreshToken" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/refreshToken" -> {
+                    jar.saveFromResponse(request.url, listOf(
+                        Cookie.Builder().name("cookiesession1").value("synthetic-session")
+                            .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build()
+                    ))
+                    LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                }
                 "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
                     200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""",
                     "application/json", null, request.url
@@ -157,9 +163,11 @@ class LibrusMessagesSessionBootstrapTest {
         assertFalse(visited.contains("/api/me"))
         visited.clear()
 
-        val recovery = bootstrap.recoverAfterApiUnauthorized { false }
+        val recovery = bootstrap.recoverAfterApiUnauthorized(reauthenticate = { false }, validateInbox = { true })
         assertTrue(recovery.ready)
         assertTrue(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
+        assertTrue(visited.indexOf("/refreshToken") < visited.indexOf("/gateway/api/2.0/Auth/AutoLoginToken"))
+        assertTrue(jar.cookieNamesForRequest(messagesUrl).contains("cookiesession1"))
         assertTrue(visited.contains("/loguj/synthetic-token"))
         assertTrue(visited.contains("/nowy/inbox"))
         assertFalse(visited.contains("/api/me"))
