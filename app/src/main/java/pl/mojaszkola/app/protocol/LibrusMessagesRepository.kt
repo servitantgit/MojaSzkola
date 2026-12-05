@@ -464,7 +464,7 @@ class LibrusMessagesRepository(
     private fun isJson(value: String?): Boolean =
         value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
 
-    private fun JsonObject.firstString(vararg keys: String): String = keys.asSequence().map(::string).firstOrNull(String::isNotBlank).orEmpty()
+    private fun JsonObject.firstString(vararg keys: String): String = keys.asSequence().map { key -> string(key) }.firstOrNull(String::isNotBlank).orEmpty()
 
     private fun JsonObject.string(key: String): String {
         val value = this[key] as? JsonPrimitive ?: return ""
