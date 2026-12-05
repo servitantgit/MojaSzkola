@@ -26,7 +26,8 @@ class LibrusMessagesSessionBootstrap(
 
     fun establish(): Boolean = establishWithDiagnostics().ready
 
-    fun establishWithDiagnostics(): Result = establishWithDiagnosticsUsingRoot(null)
+    fun establishWithDiagnostics(selectedApiRoot: String? = null): Result =
+        establishWithDiagnosticsUsingRoot(resolveApiRoot(selectedApiRoot))
 
     private fun establishWithDiagnosticsUsingRoot(selectedApiRoot: ApiRootProbe?): Result {
         // Match WolnaSzkola: Synergia activation and HTML page visits are
