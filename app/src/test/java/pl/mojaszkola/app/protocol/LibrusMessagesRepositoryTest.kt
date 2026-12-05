@@ -263,8 +263,43 @@ class LibrusMessagesRepositoryTest {
 
         assertEquals("Jan Nowak", result.message.sender)
         assertEquals("Spotkanie", result.message.subject)
-        assertEquals("Treść wiadomości\\nДруга лінія", result.message.body.replace("Druga linia", "Друга лінія"))
+        assertEquals("Treść wiadomości\\nDruga linia", result.message.body)
         assertEquals("123456", result.message.replyRecipientId)
+    }
+
+    @Test fun repliesThroughSynergiaComposeFormAndRequiresPositiveConfirmation() {
+        val cache = MemoryCache()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/inbox/messages/123" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"data":{"messageId":"123","senderName":"Jan Nowak","senderId":"123456","topic":"Spotkanie","Message":"VGVzdA==","sendDate":"05.12.2026"}}""",
+                    "application/json", null, request.url
+                )
+                "/wiadomosci/3/5/123" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """<script>var csrfTokenValue = "csrf-token";</script><input type="hidden" name="Wid" value="123"><input type="hidden" name="idWiadomosciOrg" value="123">""",
+                    "text/html", null, request.url
+                )
+                "/wiadomosci/5" -> {
+                    assertEquals("POST", request.method)
+                    val form = request.body as FormBody
+                    assertEquals("123456", (0 until form.size).firstNotNullOfOrNull { i ->
+                        if (form.name(i) == "DoKogo[]") form.value(i) else null
+                    })
+                    assertTrue((0 until form.size).any { form.name(it) == "temat" && form.value(it) == "Re: Spotkanie" })
+                    assertTrue((0 until form.size).any { form.name(it) == "tresc" && form.value(it) == "Dziękuję za wiadomość" })
+                    assertEquals("csrf-token", request.header("requestkey"))
+                    LibrusAuthenticationHttpResponse(
+                        200, """<div class="green container">Wiadomość została wysłana.</div>""",
+                        "text/html", null, request.url
+                    )
+                }
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }, cache)
+
+        assertTrue(repository.replyToMessage("123", "Dziękuję za wiadomość"))
     }
 
 }
