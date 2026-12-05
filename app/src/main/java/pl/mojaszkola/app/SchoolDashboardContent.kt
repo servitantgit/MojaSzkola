@@ -396,10 +396,11 @@ private fun MessagesContent(
                                 composeStatus = if (sent) "Повідомлення надіслано." else "Не вдалося підтвердити надсилання."
                                 if (sent) {
                                     composing = false
+                                    val alreadyOnSentFolder = selectedFolder == "sent"
                                     selectedFolder = "sent"
                                     newSubject = ""
                                     newBody = ""
-                                    refreshInbox()
+                                    if (alreadyOnSentFolder) refreshInbox()
                                 }
                             } finally { newMessageSending = false }
                         }
