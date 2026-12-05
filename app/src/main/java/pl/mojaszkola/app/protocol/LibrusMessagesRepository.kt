@@ -28,6 +28,14 @@ data class LibrusMessageSummary(
 }
 
 @Serializable
+data class LibrusMessageRecipient(
+    val id: String,
+    val name: String,
+    val typeId: String,
+    val group: String,
+    val classId: String? = null
+)
+
 data class LibrusMessageDetail(
     val id: String,
     val sender: String,
@@ -375,6 +383,194 @@ class LibrusMessagesRepository(
             replyRecipientId = recipientId
         )
     }
+
+    /** Discovers actual recipients through the same Synergia form endpoint used by WolnaSzkola. */
+    fun loadRecipients(): List<LibrusMessageRecipient> {
+        var composePath = "/wiadomosci/2/5"
+        var composeHtml: String? = null
+        for (path in listOf("/wiadomosci/2/5", "/wiadomosci/2/6")) {
+            val response = executeSynergiaGet(path) ?: continue
+            val html = response.body.orEmpty()
+            if (response.statusCode in 200..299 && !isLoginOrDeniedHtml(html) &&
+                Regex("""selectRecipients\s*\(|typAdresata|recipiantTypeRadio""", RegexOption.IGNORE_CASE).containsMatchIn(html)
+            ) {
+                composePath = path
+                composeHtml = html
+                break
+            }
+        }
+        val html = composeHtml ?: return emptyList()
+        val csrf = extractCsrf(html)
+        val discoveredTypes = mutableListOf<String>()
+        Regex("""selectRecipients\s*\(\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { discoveredTypes += it.groupValues[1] }
+        Regex("""<input\b[^>]*(?:typAdresata|recipiantTypeRadio|adresat)[^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { discoveredTypes += it.groupValues[1] }
+        val types = (discoveredTypes + DEFAULT_RECIPIENT_TYPES).map(::canonicalRecipientType)
+            .filter(String::isNotBlank).distinct()
+        val classIds = linkedSetOf<String>()
+        Regex("""selectRecipients\s*\(\s*["'][^"']+["']\s*,\s*(?:true|false)\s*,\s*\d+\s*,\s*(\d+)""", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { classIds += it.groupValues[1] }
+        Regex("""name=["']klasa_[^"']+["'][^>]*value=["'](\d+)["']""", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { classIds += it.groupValues[1] }
+        val recipients = linkedMapOf<String, LibrusMessageRecipient>()
+        for (type in types) {
+            val needsClass = type in setOf("rodzic", "opiekun", "rada")
+            val classes = if (needsClass) classIds.take(2) else listOf("")
+            if (classes.isEmpty()) continue
+            for (alias in recipientAliases(type)) {
+                var foundForType = false
+                for (classId in classes) {
+                    val form = FormBody.Builder()
+                        .add("poprzednia", "5")
+                        .add("tabZaznaczonych", "")
+                        .add("czyWirtualneKlasy", "false")
+                        .add("idGrupy", "0")
+                        .add("typAdresata", alias)
+                    if (classId.isNotBlank() && needsClass) {
+                        form.add("klasa_rodzice", classId)
+                            .add("klasa_opiekunowie", classId)
+                            .add("klasa_rada_rodzicow", classId)
+                            .add("klasa", classId)
+                    }
+                    if (classId.isNotBlank() && type == "nauczyciel") form.add("nauczyciele", classId)
+                    if (!csrf.isNullOrBlank()) form.add("requestkey", csrf)
+                    val requestBuilder = Request.Builder()
+                        .url("https://synergia.librus.pl/getRecipients".toHttpUrl())
+                        .header("Accept", "text/html,application/xhtml+xml,application/json")
+                        .header("Referer", "https://synergia.librus.pl$composePath")
+                        .header("X-Requested-With", "XMLHttpRequest")
+                        .post(form.build())
+                    csrf?.let { requestBuilder.header("requestkey", it) }
+                    val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: continue
+                    if (response.statusCode !in 200..299 || isLoginOrDeniedHtml(response.body.orEmpty())) continue
+                    val payload = response.body.orEmpty()
+                    val htmlFragment = runCatching {
+                        val obj = json.parseToJsonElement(payload) as? JsonObject
+                        obj?.firstString("html", "data")?.takeIf(String::isNotBlank)
+                    }.getOrNull() ?: payload
+                    val parsed = parseRecipientsHtml(htmlFragment, type, classId)
+                    parsed.forEach { recipient -> recipients.putIfAbsent(recipient.id, recipient) }
+                    if (parsed.isNotEmpty()) {
+                        foundForType = true
+                        break
+                    }
+                }
+                if (foundForType) break
+            }
+        }
+        return recipients.values.sortedBy { it.name.lowercase() }
+    }
+
+    /** Sends a new message through the observed Synergia HTML compose form. */
+    fun sendNewMessage(recipient: LibrusMessageRecipient, subject: String, body: String): Boolean {
+        val topic = subject.trim()
+        val content = body.trim()
+        if (!recipient.id.matches(Regex("""\d{3,12}""")) || topic.isBlank() || content.isBlank() ||
+            topic.length > 300 || content.length > 50_000
+        ) return false
+        val composePath = "/wiadomosci/2/5"
+        val compose = executeSynergiaGet(composePath) ?: return false
+        val html = compose.body.orEmpty()
+        if (compose.statusCode !in 200..299 || isLoginOrDeniedHtml(html)) return false
+        val hidden = linkedMapOf<String, String>()
+        Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            val tag = match.value
+            if (!Regex("""type=["']hidden["']""", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
+            val name = Regex("""name=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: return@forEach
+            if (name == "wyslij" || name.startsWith("DoKogo")) return@forEach
+            hidden[name] = Regex("""value=["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
+        }
+        val csrf = extractCsrf(html)
+        val form = FormBody.Builder()
+        hidden.forEach { (name, value) -> form.add(name, value) }
+        form.add("filtrUzytkownikow", hidden["filtrUzytkownikow"] ?: "0")
+            .add("idPojemnika", hidden["idPojemnika"] ?: "")
+            .add("Rodzaj", hidden["Rodzaj"] ?: "0")
+            .add("poprzednia", hidden["poprzednia"] ?: "5")
+            .add("fileStorageIdentifier", hidden["fileStorageIdentifier"] ?: "")
+            .add("typAdresata", recipient.typeId)
+            .add("temat", topic)
+            .add("tresc", content)
+            .add("wyslij", "Wyślij")
+            .add("DoKogo[]", recipient.id)
+        if (!recipient.classId.isNullOrBlank() && recipient.typeId in setOf("rodzic", "opiekun", "rada")) {
+            form.add("klasa_rodzice", recipient.classId)
+                .add("klasa_opiekunowie", recipient.classId)
+                .add("klasa_rada_rodzicow", recipient.classId)
+                .add("klasa", recipient.classId)
+        }
+        csrf?.let { form.add("requestkey", it) }
+        val requestBuilder = Request.Builder()
+            .url("https://synergia.librus.pl/wiadomosci/5".toHttpUrl())
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Referer", "https://synergia.librus.pl$composePath")
+            .post(form.build())
+        csrf?.let { requestBuilder.header("requestkey", it) }
+        val response = runCatching { executor.execute(requestBuilder.build()) }.getOrNull() ?: return false
+        val responseHtml = response.body.orEmpty()
+        return response.statusCode in 200..299 && !isLoginOrDeniedHtml(responseHtml) &&
+            Regex("""została wysłana|zostala wyslana|wysłano wiadomość""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(htmlToText(responseHtml))
+    }
+
+    private fun extractCsrf(html: String): String? =
+        Regex("""csrfTokenValue\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+            ?: Regex("""name=["']requestkey["'][^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+            ?: Regex("""value=["']([^"']+)["'][^>]*name=["']requestkey["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+
+    private fun canonicalRecipientType(value: String): String {
+        val id = value.trim().lowercase()
+        return when (id) {
+            "wychowawcy" -> "wychowawca"
+            "nauczyciele" -> "nauczyciel"
+            "rodzice" -> "rodzic"
+            "opiekunowie" -> "opiekun"
+            "rada_klasowa", "rada_rodzicow" -> "rada"
+            "szkolnarada" -> "szkolna_rada"
+            "biblioteka" -> "bibliotekarz"
+            "administrator", "administracja" -> "admin"
+            else -> id
+        }
+    }
+
+    private fun recipientAliases(type: String): List<String> = when (type) {
+        "wychowawca" -> listOf("wychowawca", "wychowawcy")
+        "nauczyciel" -> listOf("nauczyciel", "nauczyciele")
+        "rodzic" -> listOf("rodzic", "rodzice")
+        "opiekun" -> listOf("opiekun", "opiekunowie")
+        "rada" -> listOf("rada", "rada_klasowa", "rada_rodzicow")
+        "szkolna_rada" -> listOf("szkolna_rada", "szkolnaRada")
+        "bibliotekarz" -> listOf("bibliotekarz", "biblioteka")
+        "admin" -> listOf("admin", "administrator")
+        else -> listOf(type)
+    }
+
+    private fun parseRecipientsHtml(html: String, type: String, classId: String): List<LibrusMessageRecipient> {
+        val result = linkedMapOf<String, LibrusMessageRecipient>()
+        val inputs = Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html)
+        for (match in inputs) {
+            val tag = match.value
+            if (!Regex("""name=["'](?:DoKogo(?:\[\])?|adresat|receiverId)["']""", RegexOption.IGNORE_CASE).containsMatchIn(tag)) continue
+            val id = Regex("""value=["'](\d{3,12})["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: continue
+            val aroundStart = (match.range.first - 180).coerceAtLeast(0)
+            val aroundEnd = (match.range.last + 500).coerceAtMost(html.length)
+            val around = html.substring(aroundStart, aroundEnd)
+            val label = Regex("""<label\b[^>]*>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE)
+                .find(around)?.groupValues?.get(1)
+            val cells = Regex("""<td\b[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE)
+                .findAll(around).map { htmlToText(it.groupValues[1]) }.filter(String::isNotBlank).toList()
+            val name = htmlToText(label ?: cells.lastOrNull().orEmpty())
+            if (name.isBlank() || name.length > 90 || name.matches(Regex("""\d{1,2}[a-z]?""", RegexOption.IGNORE_CASE))) continue
+            result[id] = LibrusMessageRecipient(id, name, type, type, classId.takeIf(String::isNotBlank))
+        }
+        return result.values.toList()
+    }
+
+    private val DEFAULT_RECIPIENT_TYPES = listOf(
+        "wychowawca", "rodzic", "opiekun", "rada", "szkolna_rada",
+        "nauczyciel", "bibliotekarz", "admin", "sekretariat"
+    )
 
     /**
      * Sends a reply through the legacy Synergia compose form, as WolnaSzkola does.
