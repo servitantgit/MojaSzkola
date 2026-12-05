@@ -772,7 +772,9 @@ class AppContainer(
             if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
             val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            when (val result = repository.openMessage(messageId)) {
+            when (val primary = repository.openMessagePrimary(messageId, sent = false)) {
+                is LibrusMessageDetailResult.Success -> primary
+                LibrusMessageDetailResult.Unknown -> primary
                 LibrusMessageDetailResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
@@ -780,13 +782,18 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadInboxPrimary() }
                     )
+                    val recoveredRepository = createLibrusMessagesRepository(
+                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
+                    )
                     if (recovery.ready) {
-                        createLibrusMessagesRepository(
-                            id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
-                        ).openMessage(messageId)
-                    } else result
+                        when (val retried = recoveredRepository.openMessagePrimary(messageId, sent = false)) {
+                            is LibrusMessageDetailResult.Success -> retried
+                            LibrusMessageDetailResult.Unknown -> retried
+                            else -> recoveredRepository.openMessageFallback(messageId, sent = false)
+                        }
+                    } else repository.openMessageFallback(messageId, sent = false)
                 }
-                else -> result
+                else -> repository.openMessageFallback(messageId, sent = false)
             }
         } finally { lock.unlock() }
     }
@@ -805,7 +812,9 @@ class AppContainer(
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
                 ?: return LibrusMessageDetailResult.Unavailable
             val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            when (val result = repository.openSentMessage(messageId)) {
+            when (val primary = repository.openMessagePrimary(messageId, sent = true)) {
+                is LibrusMessageDetailResult.Success -> primary
+                LibrusMessageDetailResult.Unknown -> primary
                 LibrusMessageDetailResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
@@ -813,13 +822,18 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadSentPrimary() }
                     )
+                    val recoveredRepository = createLibrusMessagesRepository(
+                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
+                    )
                     if (recovery.ready) {
-                        createLibrusMessagesRepository(
-                            id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
-                        ).openSentMessage(messageId)
-                    } else result
+                        when (val retried = recoveredRepository.openMessagePrimary(messageId, sent = true)) {
+                            is LibrusMessageDetailResult.Success -> retried
+                            LibrusMessageDetailResult.Unknown -> retried
+                            else -> recoveredRepository.openMessageFallback(messageId, sent = true)
+                        }
+                    } else repository.openMessageFallback(messageId, sent = true)
                 }
-                else -> result
+                else -> repository.openMessageFallback(messageId, sent = true)
             }
         } finally { lock.unlock() }
     }

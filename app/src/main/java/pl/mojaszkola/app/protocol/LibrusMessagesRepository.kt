@@ -378,37 +378,47 @@ class LibrusMessagesRepository(
     fun openSentMessage(id: String): LibrusMessageDetailResult =
         openMessageFromFolder(id, SENT_DETAIL_ENDPOINT_ID, sent = true)
 
-    private fun openMessageFromFolder(id: String, endpointId: String, sent: Boolean): LibrusMessageDetailResult {
+    fun openMessagePrimary(id: String, sent: Boolean): LibrusMessageDetailResult {
+        if (!id.matches(Regex("[A-Za-z0-9_-]{1,96}"))) return LibrusMessageDetailResult.Unknown
+        val cacheId = if (sent) "sent_$id" else id
+        val cached = cachedMessage(cacheId)
+        if (cached is LibrusMessageDetailResult.Success && cached.message.body.isNotBlank()) return cached
+        val endpointId = if (sent) SENT_DETAIL_ENDPOINT_ID else MESSAGE_DETAIL_ENDPOINT_ID
+        val request = runCatching {
+            withMessagesHeaders(requestFactory.create(endpointId, pathParameters = mapOf("id" to id)))
+        }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
+        val response = runCatching { executor.execute(request) }.getOrNull()
+            ?: return LibrusMessageDetailResult.Unavailable
+        if (response.statusCode == 401 || response.statusCode == 403 ||
+            (response.statusCode in 200..299 && isHtmlResponse(response.contentType, response.body))
+        ) return LibrusMessageDetailResult.Unauthorized
+        if (response.statusCode !in 200..299) return LibrusMessageDetailResult.Unavailable
+        val root = runCatching { json.parseToJsonElement(response.body.orEmpty()) as? JsonObject }.getOrNull()
+            ?: return LibrusMessageDetailResult.Unavailable
+        val payload = root["data"] as? JsonObject ?: root["Message"] as? JsonObject ?: root
+        val parsed = parseDetail(payload, sent) ?: return LibrusMessageDetailResult.Unavailable
+        if (parsed.body.isBlank() && (parsed.subject.isBlank() || parsed.subject == "(bez tematu)")) {
+            return LibrusMessageDetailResult.Unavailable
+        }
+        cacheMessage(parsed, cacheId, sent, id)
+        return LibrusMessageDetailResult.Success(parsed)
+    }
+
+    fun openMessageFallback(id: String, sent: Boolean): LibrusMessageDetailResult {
         if (!id.matches(Regex("[A-Za-z0-9_-]{1,96}"))) return LibrusMessageDetailResult.Unknown
         val cacheId = if (sent) "sent_$id" else id
         val numeric = id.substringAfterLast('-').removePrefix("w-")
-        val request = runCatching {
-            withMessagesHeaders(requestFactory.create(endpointId, pathParameters = mapOf("id" to id)))
-        }.getOrNull()
-        val response = request?.let { runCatching { executor.execute(it) }.getOrNull() }
-        if (response?.statusCode == 401 || response?.statusCode == 403) {
-            // The SPA can reject a message while the Synergia cookie session is
-            // still valid. Match WolnaSzkola and try the legacy HTML detail first.
-        } else if (response != null && response.statusCode in 200..299 &&
-            !isHtmlResponse(response.contentType, response.body)) {
-            val root = runCatching { json.parseToJsonElement(response.body.orEmpty()) as? JsonObject }.getOrNull()
-            val data = root?.get("data") as? JsonObject
-            val message = data?.let { parseDetail(it, sent) }
-            if (message != null) {
-                cacheMessage(message, cacheId, sent, id)
-                return LibrusMessageDetailResult.Success(message)
-            }
-        }
-
         var legacyHtmlUnauthorized = false
+        var synergiaApiUnauthorized = false
         if (numeric.matches(Regex("\\d{1,12}"))) {
             val folder = if (sent) "6" else "5"
             val html = executeSynergiaGet("/wiadomosci/1/$folder/$numeric")
             if (html != null && html.statusCode in 200..299 && !isLoginOrDeniedHtml(html.body.orEmpty())) {
                 val parsed = parseMessageDetailHtml(html.body.orEmpty(), "$folder-$numeric", sent)
                 if (parsed.body.isNotBlank() || parsed.subject.isNotBlank() && parsed.subject != "(bez tematu)") {
-                    cacheMessage(parsed.copy(id = id), cacheId, sent, id)
-                    return LibrusMessageDetailResult.Success(parsed.copy(id = id))
+                    val normalized = parsed.copy(id = id)
+                    cacheMessage(normalized, cacheId, sent, id)
+                    return LibrusMessageDetailResult.Success(normalized)
                 }
             } else if (html != null && (html.statusCode == 401 || html.statusCode == 403 ||
                     isLoginOrDeniedHtml(html.body.orEmpty()))) {
@@ -430,11 +440,27 @@ class LibrusMessagesRepository(
                     cacheMessage(normalized, cacheId, sent, id)
                     return LibrusMessageDetailResult.Success(normalized)
                 }
+            } else if (synergiaResponse != null &&
+                (synergiaResponse.statusCode == 401 || synergiaResponse.statusCode == 403)
+            ) {
+                synergiaApiUnauthorized = true
             }
         }
         val cached = cachedMessage(cacheId)
         if (cached is LibrusMessageDetailResult.Success) return cached
-        return if (legacyHtmlUnauthorized) LibrusMessageDetailResult.Unauthorized else cached
+        return if (legacyHtmlUnauthorized || synergiaApiUnauthorized) LibrusMessageDetailResult.Unauthorized
+        else LibrusMessageDetailResult.Unavailable
+    }
+
+    private fun openMessageFromFolder(id: String, endpointId: String, sent: Boolean): LibrusMessageDetailResult {
+        val primary = openMessagePrimary(id, sent)
+        if (primary is LibrusMessageDetailResult.Success || primary == LibrusMessageDetailResult.Unknown) return primary
+        val fallback = openMessageFallback(id, sent)
+        if (fallback is LibrusMessageDetailResult.Success || fallback == LibrusMessageDetailResult.Unknown) return fallback
+        if (primary == LibrusMessageDetailResult.Unauthorized && fallback == LibrusMessageDetailResult.Unauthorized) {
+            return LibrusMessageDetailResult.Unauthorized
+        }
+        return fallback
     }
 
     private fun cacheMessage(message: LibrusMessageDetail, cacheId: String, sent: Boolean, id: String) {
