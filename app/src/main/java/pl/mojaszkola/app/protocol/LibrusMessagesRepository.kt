@@ -581,24 +581,68 @@ class LibrusMessagesRepository(
 
     private fun parseRecipientsHtml(html: String, type: String, classId: String): List<LibrusMessageRecipient> {
         val result = linkedMapOf<String, LibrusMessageRecipient>()
-        val inputs = Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html)
-        for (match in inputs) {
-            val tag = match.value
-            if (!Regex("""name=["'](?:DoKogo(?:\[\])?|adresat|receiverId)["']""", RegexOption.IGNORE_CASE).containsMatchIn(tag)) continue
-            val id = Regex("""value=["'](\d{3,12})["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: continue
-            val aroundStart = (match.range.first - 180).coerceAtLeast(0)
-            val aroundEnd = (match.range.last + 500).coerceAtMost(html.length)
-            val around = html.substring(aroundStart, aroundEnd)
-            val label = Regex("""<label\b[^>]*>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE)
-                .find(around)?.groupValues?.get(1)
-            val cells = Regex("""<td\b[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE)
-                .findAll(around).map { htmlToText(it.groupValues[1]) }.filter(String::isNotBlank).toList()
-            val name = htmlToText(label ?: cells.lastOrNull().orEmpty())
-            if (name.isBlank() || name.length > 90 || name.matches(Regex("""\d{1,2}[a-z]?""", RegexOption.IGNORE_CASE))) continue
-            result[id] = LibrusMessageRecipient(id, name, type, type, classId.takeIf(String::isNotBlank))
+        fun add(idValue: String?, nameValue: String?) {
+            val id = idValue?.trim().orEmpty()
+            val name = nameValue?.replace(Regex("""\s+"""), " ")?.trim().orEmpty()
+            if (!id.matches(Regex("""[1-9]\d{2,11}""")) || name.isBlank() || name.length > 90) return
+            if (name.matches(Regex("""\d{1,2}[a-z]?""", RegexOption.IGNORE_CASE)) ||
+                name.startsWith("wybierz", true) || name.startsWith("zaznacz", true) ||
+                name.startsWith("klasa", true)
+            ) return
+            result.putIfAbsent(id, LibrusMessageRecipient(id, name, type, type, classId.takeIf(String::isNotBlank)))
+        }
+        fun receiverId(chunk: String): String? =
+            Regex("""name=["']DoKogo(?:\[\])?["'][^>]*value=["']?(\d{3,12})""", RegexOption.IGNORE_CASE)
+                .find(chunk)?.groupValues?.get(1)
+                ?: Regex("""value=["']?(\d{3,12})["']?[^>]*name=["']DoKogo(?:\[\])?["']""", RegexOption.IGNORE_CASE)
+                    .find(chunk)?.groupValues?.get(1)
+                ?: Regex("""name=["'](?:adresat|receiverId)(?:\[\])?["'][^>]*value=["']?(\d{3,12})""", RegexOption.IGNORE_CASE)
+                    .find(chunk)?.groupValues?.get(1)
+                ?: Regex("""<label[^>]*for=["'][^"']*?(\d{3,12})["']""", RegexOption.IGNORE_CASE)
+                    .find(chunk)?.groupValues?.get(1)
+        fun receiverName(chunk: String): String =
+            Regex("""<label[^>]*>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)?.let(::htmlToText)
+                ?.takeIf(String::isNotBlank)
+                ?: Regex("""<span[^>]*>([\s\S]*?)</span>""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)?.let(::htmlToText)
+                    ?.takeIf(String::isNotBlank)
+                ?: htmlToText(Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).replace(chunk, ""))
+
+        Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            add(receiverId(match.groupValues[1]), receiverName(match.groupValues[1]))
+        }
+        if (result.isEmpty()) {
+            Regex("""<(?:div|li)[^>]*class=["'][^"']*\bline[01]\b[^"']*["'][^>]*>([\s\S]*?)</(?:div|li)>""", RegexOption.IGNORE_CASE)
+                .findAll(html).forEach { match -> add(receiverId(match.groupValues[1]), receiverName(match.groupValues[1])) }
+        }
+        if (result.isEmpty()) {
+            Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+                val tag = match.value
+                if (!Regex("""DoKogo|adresat|receiverId""", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
+                val around = html.substring((match.range.first - 120).coerceAtLeast(0), (match.range.last + 400).coerceAtMost(html.length))
+                add(receiverId(tag), receiverName(around))
+            }
+        }
+        if (result.isEmpty()) {
+            Regex("""<label\b([^>]*)>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+                val forId = Regex("""\bfor=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(match.groupValues[1])?.groupValues?.get(1).orEmpty()
+                if (forId.contains("klasa", true)) return@forEach
+                val id = Regex("""(\d{3,12})(?:\D*$)""").find(forId)?.groupValues?.get(1)
+                    ?: forId.split(Regex("""[_-]""")).lastOrNull()
+                add(id, htmlToText(match.groupValues[2]))
+            }
+        }
+        if (result.isEmpty()) {
+            Regex("""<select[^>]*(?:name|id)=["'][^"']*DoKogo[^"']*["'][^>]*>([\s\S]*?)</select>""", RegexOption.IGNORE_CASE)
+                .findAll(html).forEach { select ->
+                    Regex("""<option[^>]*value=["'](\d{3,12})["'][^>]*>([\s\S]*?)</option>""", RegexOption.IGNORE_CASE)
+                        .findAll(select.groupValues[1]).forEach { option ->
+                            add(option.groupValues[1], htmlToText(option.groupValues[2]))
+                        }
+                }
         }
         return result.values.toList()
     }
+
 
     private val DEFAULT_RECIPIENT_TYPES = listOf(
         "wychowawca", "rodzic", "opiekun", "rada", "szkolna_rada",
