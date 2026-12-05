@@ -143,12 +143,12 @@ class LibrusMessagesSessionBootstrapTest {
             val path = request.url.encodedPath
             visited += path
             when (path) {
-                "/gateway/api/2.0/Me" ->
-                    LibrusAuthenticationHttpResponse(404, "not found", "text/plain", null, request.url)
-                "/2.0/Me" ->
-                    LibrusAuthenticationHttpResponse(401, "unauthorized", "application/json", null, request.url)
-                "/3.0/Me" ->
+                "/gateway/api/2.0/Me", "/2.0/Me", "/3.0/Me" ->
                     LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(404, """{"error":"not found"}""", "application/json", null, request.url)
+                "/2.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(401, """{"error":"unauthorized"}""", "application/json", null, request.url)
                 "/3.0/Auth/AutoLoginToken" ->
                     LibrusAuthenticationHttpResponse(200, """{"Token":"synthetic-token"}""", "application/json", null, request.url)
                 "/loguj/synthetic-token", "/nowy/inbox" ->
@@ -172,11 +172,11 @@ class LibrusMessagesSessionBootstrapTest {
         )
 
         assertTrue(recovery.ready)
-        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/2.0/Me"))
-        assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/3.0/Me"))
+        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/gateway/api/2.0/Auth/AutoLoginToken"))
+        assertTrue(visited.indexOf("/gateway/api/2.0/Auth/AutoLoginToken") < visited.indexOf("/2.0/Me"))
+        assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/2.0/Auth/AutoLoginToken"))
+        assertTrue(visited.indexOf("/2.0/Auth/AutoLoginToken") < visited.indexOf("/3.0/Me"))
         assertTrue(visited.indexOf("/3.0/Me") < visited.indexOf("/3.0/Auth/AutoLoginToken"))
-        assertFalse(visited.contains("/2.0/Auth/AutoLoginToken"))
-        assertFalse(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
         assertTrue(recovery.diagnostic.contains("messages_auto_login_token_root=api-v3"))
         assertFalse(recovery.diagnostic.contains("synthetic-token"))
     }

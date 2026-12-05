@@ -157,37 +157,16 @@ class LibrusMessagesSessionBootstrap(
             }
         }
 
-        // Match WolnaSzkola's loginNumericOAuth(): select the API root by probing
-        // /Me in GATEWAY -> API_V2 -> API order, then use that exact root for
-        // /Auth/AutoLoginToken. Do not infer the root from TokenInfo or blindly
-        // stop on a 401 from a different API root. This is Synergia /Me, not
-        // the separate messages service's /api/me endpoint.
-        val selectedRoot = selectAuthenticatedApiRoot()
-            ?: return Result(false, "messages_api_root=not_found")
-        val tokenRoot = selectedRoot.label
-        val resolvedTokenResponse = execute(selectedRoot.autoLoginTokenEndpointId)
-            ?: return Result(false, "messages_auto_login_token=transport_error; messages_auto_login_token_root=$tokenRoot")
-        if (resolvedTokenResponse.statusCode !in 200..299 ||
-            !isJson(resolvedTokenResponse.contentType) ||
-            resolvedTokenResponse.body.isNullOrBlank()
-        ) {
-            return Result(
-                false,
-                "messages_auto_login_token=${stage(resolvedTokenResponse, includePath = true)}; messages_auto_login_token_root=$tokenRoot"
-            )
-        }
-        val payload = runCatching { json.parseToJsonElement(resolvedTokenResponse.body!!) as? JsonObject }.getOrNull()
-            ?: return Result(false, "messages_auto_login_token_json=invalid")
-        val data = payload["data"] as? JsonObject ?: payload
-        val nested = data["AutoLoginToken"] as? JsonObject
-        val token = sequenceOf(
-            data["Token"] as? JsonPrimitive,
-            (data["AutoLoginToken"] as? JsonPrimitive),
-            nested?.get("Token") as? JsonPrimitive,
-            nested?.get("token") as? JsonPrimitive
-        ).filterNotNull().map { it.content.trim() }.firstOrNull {
-            it.length in 1..2048 && it.matches(Regex("[A-Za-z0-9._~+/=-]+"))
-        } ?: return Result(false, "messages_auto_login_token=missing_or_invalid")
+        // Probe /Me and then the actual /Auth/AutoLoginToken endpoint for
+        // each candidate root. A successful /Me alone is insufficient: Gateway
+        // can answer /Me but return 404 for AutoLoginToken. Continue until a
+        // valid token is returned. This is Synergia /Me, not messages /api/me.
+        val resolved = resolveAutoLoginToken()
+            ?: return Result(false, "messages_auto_login_token=no_usable_api_root")
+        val tokenRoot = resolved.first.label
+        val resolvedTokenResponse = resolved.second
+        val token = extractAutoLoginToken(resolvedTokenResponse.body)
+            ?: return Result(false, "messages_auto_login_token=missing_or_invalid; messages_auto_login_token_root=$tokenRoot")
 
         val login = execute(MESSAGES_LOGIN_TOKEN_ENDPOINT_ID, mapOf("token" to token))
             ?: return Result(false, "messages_login_token=transport_error")
@@ -225,21 +204,46 @@ class LibrusMessagesSessionBootstrap(
         val autoLoginTokenEndpointId: String
     )
 
-    private fun selectAuthenticatedApiRoot(): ApiRootProbe? {
+    /**
+     * A successful /Me response does not guarantee that the same root exposes
+     * /Auth/AutoLoginToken. Probe the actual token endpoint on every candidate
+     * and accept a root only when it returns a parseable token. Gateway /Me can
+     * work while Gateway AutoLoginToken returns 404.
+     */
+    private fun resolveAutoLoginToken(): Pair<ApiRootProbe, LibrusAuthenticationHttpResponse>? {
         val probes = listOf(
             ApiRootProbe("gateway", API_ROOT_GATEWAY_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_ENDPOINT_ID),
             ApiRootProbe("api-v2", API_ROOT_V2_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID),
             ApiRootProbe("api-v3", API_ROOT_V3_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID)
         )
         for (probe in probes) {
-            val response = execute(probe.meEndpointId) ?: continue
-            if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) {
-                continue
-            }
-            val validJson = runCatching { json.parseToJsonElement(response.body!!) }.isSuccess
-            if (validJson) return probe
+            val me = execute(probe.meEndpointId) ?: continue
+            if (me.statusCode !in 200..299 || !isJson(me.contentType) || me.body.isNullOrBlank()) continue
+            if (runCatching { json.parseToJsonElement(me.body!!) }.isFailure) continue
+
+            val tokenResponse = execute(probe.autoLoginTokenEndpointId) ?: continue
+            if (tokenResponse.statusCode !in 200..299 ||
+                !isJson(tokenResponse.contentType) ||
+                tokenResponse.body.isNullOrBlank()
+            ) continue
+            if (extractAutoLoginToken(tokenResponse.body) != null) return probe to tokenResponse
         }
         return null
+    }
+
+    private fun extractAutoLoginToken(body: String?): String? {
+        if (body.isNullOrBlank()) return null
+        val payload = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+        val data = payload["data"] as? JsonObject ?: payload
+        val nested = data["AutoLoginToken"] as? JsonObject
+        return sequenceOf(
+            data["Token"] as? JsonPrimitive,
+            data["AutoLoginToken"] as? JsonPrimitive,
+            nested?.get("Token") as? JsonPrimitive,
+            nested?.get("token") as? JsonPrimitive
+        ).filterNotNull().map { it.content.trim() }.firstOrNull {
+            it.length in 1..2048 && it.matches(Regex("[A-Za-z0-9._~+/=-]+"))
+        }
     }
 
     private fun execute(endpointId: String, pathParameters: Map<String, String> = emptyMap()): LibrusAuthenticationHttpResponse? =
