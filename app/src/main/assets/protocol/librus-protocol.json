@@ -5,6 +5,8 @@
   "minimumEngineVersion": "1.0.0",
   "baseUrls": {
     "api": "https://api.librus.pl",
+    "api-v2": "https://api.librus.pl/2.0",
+    "api-v3": "https://api.librus.pl/3.0",
     "synergia": "https://synergia.librus.pl",
     "gateway": "https://synergia.librus.pl/gateway/api/2.0",
     "messages": "https://wiadomosci.librus.pl/api",
@@ -72,6 +74,18 @@
       "id": "messages-auto-login-token",
       "method": "GET",
       "baseUrlId": "gateway",
+      "path": "/Auth/AutoLoginToken"
+    },
+    {
+      "id": "messages-auto-login-token-api-v2",
+      "method": "GET",
+      "baseUrlId": "api-v2",
+      "path": "/Auth/AutoLoginToken"
+    },
+    {
+      "id": "messages-auto-login-token-api-v3",
+      "method": "GET",
+      "baseUrlId": "api-v3",
       "path": "/Auth/AutoLoginToken"
     },
     {
