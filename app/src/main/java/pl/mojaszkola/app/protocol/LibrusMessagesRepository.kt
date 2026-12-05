@@ -94,12 +94,12 @@ class LibrusMessagesRepository(
         }.getOrNull() ?: return LibrusMessagesResult.Failure("inbox_api=request_unavailable")
         val response = runCatching { executor.execute(request) }.getOrNull()
             ?: return LibrusMessagesResult.Failure("inbox_api=transport_error")
-        val endpoint = "\${response.finalUrl.host}\${response.finalUrl.encodedPath}"
+        val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
         if (response.statusCode == 401 || response.statusCode == 403 ||
             (response.statusCode in 200..299 && !isJson(response.contentType))
         ) return LibrusMessagesResult.Unauthorized
         if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
-            return withInboxDiagnostic("inbox_api=status_\${response.statusCode}; content_type=\${response.contentType ?: "missing"}; endpoint=$endpoint")
+            return LibrusMessagesResult.Failure("inbox_api=status_${response.statusCode}; content_type=${response.contentType ?: "missing"}; endpoint=$endpoint")
         }
         val parsed = parseJsonMessages(response.body, sent = false)
         if (parsed == null) return LibrusMessagesResult.Failure("inbox_api=empty_or_unrecognized; endpoint=$endpoint")
@@ -127,7 +127,7 @@ class LibrusMessagesRepository(
                 }
                 lastDiagnostic = "inbox_synergia=empty_or_unrecognized"
             } else if (response != null) {
-                lastDiagnostic = "inbox_synergia=status_\${response.statusCode}"
+                lastDiagnostic = "inbox_synergia=status_${response.statusCode}"
             }
         }
         val htmlMessages = mutableListOf<LibrusMessageSummary>()
@@ -196,7 +196,7 @@ class LibrusMessagesRepository(
                     return LibrusMessagesResult.Success(parsed, null)
                 }
                 lastDiagnostic = "sent_api=empty_or_unrecognized"
-            } else lastDiagnostic = "sent_api=status_\${response.statusCode}"
+            } else lastDiagnostic = "sent_api=status_${response.statusCode}"
         }
         return if (unauthorized) LibrusMessagesResult.Unauthorized else LibrusMessagesResult.Failure(lastDiagnostic)
     }
