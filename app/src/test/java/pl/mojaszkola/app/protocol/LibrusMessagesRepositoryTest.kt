@@ -24,6 +24,7 @@ class LibrusMessagesRepositoryTest {
             {"id":"messages-outbox-detail","method":"GET","baseUrlId":"messages","path":"/outbox/messages/{id}"},
             {"id":"messages-sent-alternate","method":"GET","baseUrlId":"messages","path":"/sent/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
             {"id":"messages-synergia-inbox","method":"GET","baseUrlId":"gateway","path":"/Messages","query":{"alternativeBody":"alternativeBody","changeNewLine":"changeNewLine","getAllTypes":"getAllTypes","page":"page","limit":"limit"}},
+            {"id":"messages-synergia-detail","method":"GET","baseUrlId":"gateway","path":"/Messages/{id"},
             {"id":"messages-detail","method":"GET","baseUrlId":"messages","path":"/inbox/messages/{id}"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -267,6 +268,32 @@ class LibrusMessagesRepositoryTest {
         assertTrue(result.message.body.contains("Treść wiadomości"))
         assertTrue(result.message.body.contains("Druga linia"))
         assertEquals("123456", result.message.replyRecipientId)
+    }
+
+    @Test fun messageDetailUsesSynergiaMessagesDetailAfterLegacyHtmlPageHasNoContent() {
+        val cache = MemoryCache()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/inbox/messages/123" ->
+                    LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
+                "/wiadomosci/1/5/123" ->
+                    LibrusAuthenticationHttpResponse(200, "<html><body>legacy page without message fields</body></html>", "text/html", null, request.url)
+                "/gateway/api/2.0/Messages/123" ->
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """{"Message":{"messageId":"123","senderName":"Jan Nowak","topic":"Spotkanie","Message":"VGVzdCBtZXNzYWdl","sendDate":"05.12.2026"}}""",
+                        "application/json", null, request.url
+                    )
+                else -> error("Unexpected endpoint: \${request.url}")
+            }
+        }, cache)
+
+        val result = repository.openMessage("123") as LibrusMessageDetailResult.Success
+
+        assertEquals("123", result.message.id)
+        assertEquals("Jan Nowak", result.message.sender)
+        assertEquals("Spotkanie", result.message.subject)
+        assertEquals("Test message", result.message.body)
     }
 
     @Test fun repliesThroughSynergiaComposeFormAndRequiresPositiveConfirmation() {

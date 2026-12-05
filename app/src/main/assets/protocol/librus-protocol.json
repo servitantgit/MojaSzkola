@@ -349,6 +349,12 @@
       "query": { "alternativeBody": "alternativeBody", "changeNewLine": "changeNewLine", "getAllTypes": "getAllTypes", "page": "page", "limit": "limit" }
     },
     {
+      "id": "messages-synergia-detail",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Messages/{id}"
+    },
+    {
       "id": "messages-outbox-detail",
       "method": "GET",
       "baseUrlId": "messages",

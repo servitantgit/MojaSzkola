@@ -345,6 +345,7 @@ class LibrusMessagesRepository(
             }
         }
 
+        var legacyHtmlUnauthorized = false
         if (numeric.matches(Regex("\\d{1,12}"))) {
             val folder = if (sent) "6" else "5"
             val html = executeSynergiaGet("/wiadomosci/1/$folder/$numeric")
@@ -356,11 +357,28 @@ class LibrusMessagesRepository(
                 }
             } else if (html != null && (html.statusCode == 401 || html.statusCode == 403 ||
                     isLoginOrDeniedHtml(html.body.orEmpty()))) {
-                return cachedMessage(cacheId).takeIf { it is LibrusMessageDetailResult.Success }
-                    ?: LibrusMessageDetailResult.Unauthorized
+                legacyHtmlUnauthorized = true
+            }
+
+            val synergiaRequest = runCatching {
+                requestFactory.create(SYNERGIA_MESSAGE_DETAIL_ENDPOINT_ID, pathParameters = mapOf("id" to numeric))
+                    .newBuilder().header("Accept", "application/json").build()
+            }.getOrNull()
+            val synergiaResponse = synergiaRequest?.let { runCatching { executor.execute(it) }.getOrNull() }
+            if (synergiaResponse != null && synergiaResponse.statusCode in 200..299 && isJson(synergiaResponse.contentType)) {
+                val root = runCatching { json.parseToJsonElement(synergiaResponse.body.orEmpty()) as? JsonObject }.getOrNull()
+                val payload = root?.get("data") as? JsonObject ?: root?.get("Message") as? JsonObject ?: root
+                val parsed = payload?.let { parseDetail(it, sent) }
+                if (parsed != null) {
+                    val normalized = parsed.copy(id = id)
+                    cacheMessage(normalized, cacheId, sent, id)
+                    return LibrusMessageDetailResult.Success(normalized)
+                }
             }
         }
-        return cachedMessage(cacheId)
+        val cached = cachedMessage(cacheId)
+        if (cached is LibrusMessageDetailResult.Success) return cached
+        return if (legacyHtmlUnauthorized) LibrusMessageDetailResult.Unauthorized else cached
     }
 
     private fun cacheMessage(message: LibrusMessageDetail, cacheId: String, sent: Boolean, id: String) {
@@ -945,6 +963,7 @@ class LibrusMessagesRepository(
         const val SENT_ENDPOINT_ID = "messages-outbox"
         const val SENT_ALTERNATE_ENDPOINT_ID = "messages-sent-alternate"
         const val SYNERGIA_INBOX_ENDPOINT_ID = "messages-synergia-inbox"
+        const val SYNERGIA_MESSAGE_DETAIL_ENDPOINT_ID = "messages-synergia-detail"
         const val SENT_DETAIL_ENDPOINT_ID = "messages-outbox-detail"
         private const val MESSAGES_INBOX_REFERER = "https://wiadomosci.librus.pl/nowy/inbox"
     }
