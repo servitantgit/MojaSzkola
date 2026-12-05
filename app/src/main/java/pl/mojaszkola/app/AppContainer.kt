@@ -616,26 +616,14 @@ class AppContainer(
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
             if (!tryAutomaticLibrusReauthentication(id)) return MessagesSessionPreparation.Unauthorized
         }
-        when (accountCoordinator(id).restoreSession()) {
+        return when (accountCoordinator(id).restoreSession()) {
             pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> Unit
+            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> MessagesSessionPreparation.Ready
             pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
             pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired ->
-                if (!tryAutomaticLibrusReauthentication(id)) return MessagesSessionPreparation.Unauthorized
-            else -> return MessagesSessionPreparation.Unavailable
-        }
-        return when (accountCoordinator(id).refreshSession()) {
-            LibrusSessionRefreshResult.Refreshed -> MessagesSessionPreparation.Ready
-            LibrusSessionRefreshResult.Unavailable -> MessagesSessionPreparation.Unavailable
-            LibrusSessionRefreshResult.NotRefreshed -> when (accountCoordinator(id).restoreAndValidateSession()) {
-                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> MessagesSessionPreparation.Ready
-                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired,
-                pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession -> {
-                    librusAccountRegistry.markRequiresLogin(accountId)
-                    MessagesSessionPreparation.Unauthorized
-                }
-                else -> MessagesSessionPreparation.Unavailable
-            }
+                if (tryAutomaticLibrusReauthentication(id)) MessagesSessionPreparation.Ready
+                else MessagesSessionPreparation.Unauthorized
+            else -> MessagesSessionPreparation.Unavailable
         }
     }
 
