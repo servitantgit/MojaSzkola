@@ -170,9 +170,7 @@ class LibrusMessagesSessionBootstrap(
         }
         // copyHost semantics: transfer every unexpired cookie visible to
         // Synergia, including cookiesession1 and any future session cookies.
-        val synergiaCookieNames = cookieJar.snapshotCookies()
-            .filter { it.matches(SYNERGIA_ROOT_URL) }
-            .mapTo(linkedSetOf()) { it.name }
+        val synergiaCookieNames = cookieJar.cookieNamesForHost(SYNERGIA_ROOT_URL)
         val copiedCookieNames = cookieJar.copyCookiesToHost(
             SYNERGIA_ROOT_URL,
             MESSAGES_ROOT_URL,
