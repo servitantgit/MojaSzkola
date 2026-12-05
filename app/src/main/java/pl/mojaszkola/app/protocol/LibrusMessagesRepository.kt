@@ -294,8 +294,15 @@ class LibrusMessagesRepository(
         .replace(Regex(" *\\n *"), "\\n")
         .trim()
 
-    private fun isLoginOrDeniedHtml(value: String): Boolean =
-        Regex("(?is)<form[^>]+(?:login|password)|bootstrap_access_denied|access denied|zaloguj się|logowanie|<html[^>]*>\\s*login|<title[^>]*>[^<]*(?:login|logowanie)").containsMatchIn(value)
+    private fun isLoginOrDeniedHtml(value: String): Boolean {
+        val loginForm = Regex("""name=["']pass["']""", RegexOption.IGNORE_CASE).containsMatchIn(value) &&
+            Regex("""name=["']login["']""", RegexOption.IGNORE_CASE).containsMatchIn(value)
+        val denied = Regex(
+            """bootstrap_access_denied|access denied|brak dostępu|nie masz uprawnie|brak uprawnie|zaloguj się|logowanie|<title[^>]*>[^<]*(?:login|logowanie)""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(value)
+        return loginForm || denied
+    }
 
     private fun withSentDiagnostic(diagnostic: String): LibrusMessagesResult =
         runCatching { cache.readSent() }.getOrNull()?.let {
