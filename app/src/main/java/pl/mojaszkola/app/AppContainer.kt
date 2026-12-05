@@ -688,7 +688,13 @@ class AppContainer(
                 ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
             val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             when (val primary = repository.loadInboxPrimary()) {
-                is LibrusMessagesResult.Success -> primary
+                is LibrusMessagesResult.Success -> {
+                    if (primary.messages.isNotEmpty()) primary
+                    else {
+                        val fallback = repository.loadInboxFallback()
+                        if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback else primary
+                    }
+                }
                 LibrusMessagesResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
@@ -699,8 +705,16 @@ class AppContainer(
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
                     )
-                    if (recovery.ready) recovery.apiResult ?: recoveredRepository.loadInboxFallback()
-                    else recoveredRepository.loadInboxFallback()
+                    if (recovery.ready) {
+                        val recoveredPrimary = recovery.apiResult
+                        if (recoveredPrimary is LibrusMessagesResult.Success && recoveredPrimary.messages.isNotEmpty()) {
+                            recoveredPrimary
+                        } else {
+                            val fallback = recoveredRepository.loadInboxFallback()
+                            if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback
+                            else recoveredPrimary ?: fallback
+                        }
+                    } else recoveredRepository.loadInboxFallback()
                 }
                 else -> repository.loadInboxFallback()
             }
@@ -723,7 +737,13 @@ class AppContainer(
                 ?: return LibrusMessagesResult.Failure("sent_catalog=unavailable")
             val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             when (val primary = repository.loadSentPrimary()) {
-                is LibrusMessagesResult.Success -> primary
+                is LibrusMessagesResult.Success -> {
+                    if (primary.messages.isNotEmpty()) primary
+                    else {
+                        val fallback = repository.loadSentFallback()
+                        if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback else primary
+                    }
+                }
                 LibrusMessagesResult.Unauthorized -> {
                     val recovery = LibrusMessagesSessionBootstrap(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
@@ -734,8 +754,16 @@ class AppContainer(
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
                     )
-                    if (recovery.ready) recovery.apiResult ?: recoveredRepository.loadSentFallback()
-                    else recoveredRepository.loadSentFallback()
+                    if (recovery.ready) {
+                        val recoveredPrimary = recovery.apiResult
+                        if (recoveredPrimary is LibrusMessagesResult.Success && recoveredPrimary.messages.isNotEmpty()) {
+                            recoveredPrimary
+                        } else {
+                            val fallback = recoveredRepository.loadSentFallback()
+                            if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback
+                            else recoveredPrimary ?: fallback
+                        }
+                    } else recoveredRepository.loadSentFallback()
                 }
                 else -> repository.loadSentFallback()
             }

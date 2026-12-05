@@ -157,8 +157,10 @@ class LibrusMessagesRepository(
 
     fun loadInbox(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
         val primary = loadInboxPrimary(page, limit)
-        if (primary is LibrusMessagesResult.Success) return primary
+        if (primary is LibrusMessagesResult.Success && primary.messages.isNotEmpty()) return primary
         val fallback = loadInboxFallback(page, limit)
+        if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) return fallback
+        if (primary is LibrusMessagesResult.Success) return primary
         if (fallback is LibrusMessagesResult.Success) return fallback
         if (primary is LibrusMessagesResult.Unauthorized && fallback is LibrusMessagesResult.Unauthorized) {
             return LibrusMessagesResult.Unauthorized
@@ -221,8 +223,10 @@ class LibrusMessagesRepository(
 
     fun loadSent(page: Int = 1, limit: Int = 80): LibrusMessagesResult {
         val primary = loadSentPrimary(page, limit)
-        if (primary is LibrusMessagesResult.Success) return primary
+        if (primary is LibrusMessagesResult.Success && primary.messages.isNotEmpty()) return primary
         val fallback = loadSentFallback()
+        if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) return fallback
+        if (primary is LibrusMessagesResult.Success) return primary
         if (fallback is LibrusMessagesResult.Success) return fallback
         if (primary is LibrusMessagesResult.Unauthorized && fallback is LibrusMessagesResult.Unauthorized) {
             return LibrusMessagesResult.Unauthorized
