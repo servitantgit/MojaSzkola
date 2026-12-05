@@ -59,19 +59,35 @@ class LibrusMessagesSessionBootstrap(
     private fun handoffTrace(name: String, response: LibrusAuthenticationHttpResponse?): String? =
         response?.let { "$name=${stage(it, includePath = true)}" }
 
-    /** Called only after the real inbox/sent API request reports an auth/session failure. */
-    fun recoverAfterApiUnauthorized(reauthenticate: () -> Boolean): Result {
+    /**
+     * Runs the two recovery stages used by the working client. A hand-off is
+     * not considered successful until the caller's real inbox/sent API request
+     * returns valid JSON successfully.
+     */
+    fun recoverAfterApiUnauthorized(
+        reauthenticate: () -> Boolean,
+        validateInbox: () -> Boolean
+    ): Result {
         val tokenRecovery = establishWithAutoLoginToken()
-        if (tokenRecovery.ready) {
-            return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success")
+        if (tokenRecovery.ready && runCatching(validateInbox).getOrDefault(false)) {
+            return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success; inbox_retry=success")
         }
+
         val authenticated = runCatching(reauthenticate).getOrDefault(false)
         if (!authenticated) {
-            return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=failed; reauthentication=failed")
+            return tokenRecovery.copy(
+                ready = false,
+                diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=${if (tokenRecovery.ready) "handoff_only" else "failed"}; inbox_retry=failed; reauthentication=failed"
+            )
         }
-        val retry = establishWithDiagnostics()
+
+        // Full Synergia re-login is attempt 1. Repeat the same refresh +
+        // AutoLoginToken + messages-domain hand-off before validating the API.
+        val retry = establishWithAutoLoginToken()
+        val inboxReady = retry.ready && runCatching(validateInbox).getOrDefault(false)
         return retry.copy(
-            diagnostic = "${retry.diagnostic}; auto_login_token=failed; reauthentication=${if (retry.ready) "success" else "success_retry_failed"}"
+            ready = inboxReady,
+            diagnostic = "${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=${if (inboxReady) "success" else "failed"}"
         )
     }
 
@@ -83,6 +99,29 @@ class LibrusMessagesSessionBootstrap(
      * and then the regular bootstrap sequence.
      */
     private fun establishWithAutoLoginToken(): Result {
+        // Match WolnaSzkola: refresh the Synergia OAuth cookie before requesting
+        // AutoLoginToken. A body token is installed into the same account-scoped jar
+        // by LibrusSessionRefresher-compatible parsing below; failure is best-effort.
+        val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
+        val refreshToken = extractOauthToken(refresh?.body)
+        if (!refreshToken.isNullOrBlank()) {
+            runCatching {
+                cookieJar.saveFromResponse(
+                    refresh!!.finalUrl,
+                    listOf(
+                        okhttp3.Cookie.Builder()
+                            .name("oauth_token")
+                            .value(refreshToken)
+                            .hostOnlyDomain(refresh.finalUrl.host)
+                            .path("/")
+                            .secure()
+                            .httpOnly()
+                            .build()
+                    )
+                )
+            }
+        }
+
         // WolnaSzkola uses the API root selected for the authenticated account.
         // This app does not persist that selected root, so try the same supported roots
         // in reference order. A 404 means this route is absent on that root, not that
@@ -129,10 +168,15 @@ class LibrusMessagesSessionBootstrap(
         if (login.statusCode !in 200..299) {
             return Result(false, "messages_login_token=${stage(login)}")
         }
+        // copyHost semantics: transfer every unexpired cookie visible to
+        // Synergia, including cookiesession1 and any future session cookies.
+        val synergiaCookieNames = cookieJar.snapshotCookies()
+            .filter { it.matches(SYNERGIA_ROOT_URL) }
+            .mapTo(linkedSetOf()) { it.name }
         val copiedCookieNames = cookieJar.copyCookiesToHost(
             SYNERGIA_ROOT_URL,
             MESSAGES_ROOT_URL,
-            HANDOFF_COOKIE_NAMES
+            synergiaCookieNames
         )
 
         // The reference opens the inbox and then repeats the Synergia hand-off.
@@ -159,6 +203,13 @@ class LibrusMessagesSessionBootstrap(
             } else request
             executor.execute(prepared)
         }.getOrNull()
+
+    private fun extractOauthToken(body: String?): String? {
+        if (body.isNullOrBlank()) return null
+        val token = OAUTH_TOKEN_PATTERN.find(body)?.groupValues?.getOrNull(1)?.trim()
+            ?: return null
+        return token.takeIf { it.length in 1..4096 && it.none(Char::isWhitespace) }
+    }
 
     private fun isJson(value: String?): Boolean =
         value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
@@ -193,7 +244,7 @@ class LibrusMessagesSessionBootstrap(
         private val MESSAGES_API_URL = "https://wiadomosci.librus.pl/api/".toHttpUrl()
         private val SYNERGIA_ROOT_URL = "https://synergia.librus.pl/".toHttpUrl()
         private val MESSAGES_ROOT_URL = "https://wiadomosci.librus.pl/".toHttpUrl()
-        private val HANDOFF_COOKIE_NAMES = setOf("DZIENNIKSID", "SDZIENNIKSID", "oauth_token", "DeviceCookie")
+        private val OAUTH_TOKEN_PATTERN = Regex("""oauth_token["']?\s*[:=]\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
         private val SAFE_DIAGNOSTIC_PATHS = setOf(
             "/gateway/api/2.0/Auth/TokenInfo/",
             "/wiadomosci2",
