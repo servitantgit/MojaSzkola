@@ -42,12 +42,15 @@ The separate inbox used by the current Librus web application is hosted at:
 
 `https://wiadomosci.librus.pl/api/`
 
-Community implementations observed these read endpoints:
+Community implementations observed these messages-domain endpoints:
 
-- `GET /inbox/messages?page=1&limit=20` — received-message summaries.
+- `GET /inbox/messages?page=1&limit=80&sort=date:DESC` — received-message summaries.
 - `GET /inbox/unreadMessagesCount` — unread counts.
 - `GET /inbox/messages/{messageId}` — full message details. Fetching details is observed to update the message's read state.
-- `GET /inbox/messages?unreadOnly=1&page=1&limit=20` — unread-only list.
+- `GET /outbox/messages?page=1&limit=80&sort=date:DESC` — sent-message summaries.
+- `GET /outbox/messages/{messageId}` — sent-message details.
+- `GET /sent/messages` — alternate sent-list route observed in community implementations.
+- `GET /receivers/student-subjects` — recipient/subject metadata; this is not itself a complete recipient list.
 
 The messages service uses a separate domain session. A community client documents a Synergia OAuth bootstrap through `GET https://synergia.librus.pl/wiadomosci3`, which establishes the MultiDomainLogon session for `wiadomosci.librus.pl`. This is observed behavior, not an official endpoint contract. The Android client must validate the bootstrap response and confirm that a valid cookie will be sent to the messages API host before calling the inbox API; otherwise a failed cross-domain handoff can be misreported as a bad Synergia login.
 
@@ -56,7 +59,9 @@ References:
 - https://github.com/FlakM/librus-rs
 - https://github.com/Mati365/librus-api/issues/32
 
-MojaSzkola uses only the inbox-list, unread-count, and message-detail GET requests. It does not implement sending, replying, forwarding, deleting, archiving, or attachment downloads. Opening a message intentionally invokes the detail GET and therefore marks it read. The separate messages-domain cookies are persisted only inside the existing encrypted account session snapshot.
+MojaSzkola now implements the following read sequence: Wiadomości inbox JSON, Synergia `/Messages` JSON fallback, legacy Synergia HTML inbox (`/wiadomosci/5`, `/wiadomosci`), Wiadomości outbox JSON with an alternate sent-list route, legacy sent HTML (`/wiadomosci/6`), and legacy HTML detail fallback (`/wiadomosci/1/5/{id}` or `/wiadomosci/1/6/{id}`). It also implements replying through the Synergia HTML compose form, with a positive confirmation check rather than treating any 2xx response as success. Recipient discovery and new-message composing are not yet implemented. Forwarding, deleting, archiving, and attachment downloads remain out of scope. Opening an incoming message intentionally invokes the detail route and may mark it read. The separate messages-domain cookies are persisted only inside the existing encrypted account session snapshot.
+
+The full working reference is `https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts`; HTML parsing and form behavior are in `src/librus/scrape.ts`. These are unofficial behavioral references, not official API documentation. The Kotlin implementation is an independent port of the observed flow, not a literal code copy.
 
 ## Implications for MojaSzkola
 
