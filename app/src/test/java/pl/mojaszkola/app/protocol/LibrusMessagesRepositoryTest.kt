@@ -138,6 +138,36 @@ class LibrusMessagesRepositoryTest {
         assertTrue(cache.inbox!!.single().isUnread)
     }
 
+    @Test fun emptyInboxJsonIsAValidLiveMailboxSession() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/api/inbox/messages" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":[]}""", "application/json", null, request.url
+                )
+                "/api/inbox/unreadMessagesCount" -> LibrusAuthenticationHttpResponse(
+                    200, """{"data":{"inbox":0}}""", "application/json", null, request.url
+                )
+                else -> error("Unexpected endpoint: \${request.url}")
+            }
+        }, MemoryCache())
+
+        val result = repository.loadInboxPrimary() as LibrusMessagesResult.Success
+
+        assertTrue(result.messages.isEmpty())
+        assertEquals(0, result.unreadCount)
+        assertFalse(result.fromCache)
+    }
+
+    @Test fun sentApiHtmlIsTreatedAsLostMessagesSessionBeforeSynergiaFallback() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(
+                200, "<html><title>Login</title></html>", "text/html", null, request.url
+            )
+        }, MemoryCache())
+
+        assertTrue(repository.loadSentPrimary() is LibrusMessagesResult.Unauthorized)
+    }
+
     @Test fun unauthorizedInboxDoesNotReplaceExistingCache() {
         val cache = MemoryCache()
         val previous = listOf(LibrusMessageSummary("old", "A", "B", "C", "D"))

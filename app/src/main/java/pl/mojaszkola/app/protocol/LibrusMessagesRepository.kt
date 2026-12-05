@@ -91,9 +91,9 @@ class LibrusMessagesRepository(
             withMessagesHeaders(requestFactory.create(INBOX_ENDPOINT_ID, queryParameters = mapOf(
                 "page" to page.toString(), "limit" to limit.toString(), "sort" to "date:DESC"
             )))
-        }.getOrNull() ?: return withInboxDiagnostic("inbox_api=request_unavailable")
+        }.getOrNull() ?: return LibrusMessagesResult.Failure("inbox_api=request_unavailable")
         val response = runCatching { executor.execute(request) }.getOrNull()
-            ?: return withInboxDiagnostic("inbox_api=transport_error")
+            ?: return LibrusMessagesResult.Failure("inbox_api=transport_error")
         val endpoint = "\${response.finalUrl.host}\${response.finalUrl.encodedPath}"
         if (response.statusCode == 401 || response.statusCode == 403 ||
             (response.statusCode in 200..299 && !isJson(response.contentType))
@@ -102,7 +102,7 @@ class LibrusMessagesRepository(
             return withInboxDiagnostic("inbox_api=status_\${response.statusCode}; content_type=\${response.contentType ?: "missing"}; endpoint=$endpoint")
         }
         val parsed = parseJsonMessages(response.body, sent = false)
-        if (parsed.isNullOrEmpty()) return withInboxDiagnostic("inbox_api=empty_or_unrecognized; endpoint=$endpoint")
+        if (parsed == null) return LibrusMessagesResult.Failure("inbox_api=empty_or_unrecognized; endpoint=$endpoint")
         cacheInbox(parsed)
         return LibrusMessagesResult.Success(parsed, loadUnreadCount())
     }
@@ -161,6 +161,9 @@ class LibrusMessagesRepository(
         if (primary is LibrusMessagesResult.Unauthorized && fallback is LibrusMessagesResult.Unauthorized) {
             return LibrusMessagesResult.Unauthorized
         }
+        if (primary is LibrusMessagesResult.Failure && fallback is LibrusMessagesResult.Failure) {
+            return LibrusMessagesResult.Failure(primary.diagnostic + "; " + fallback.diagnostic)
+        }
         return fallback
     }
 
@@ -188,14 +191,14 @@ class LibrusMessagesRepository(
             }
             if (response.statusCode in 200..299 && isJson(response.contentType)) {
                 val parsed = parseJsonMessages(response.body, sent = true)
-                if (!parsed.isNullOrEmpty()) {
+                if (parsed != null) {
                     cacheSent(parsed)
                     return LibrusMessagesResult.Success(parsed, null)
                 }
                 lastDiagnostic = "sent_api=empty_or_unrecognized"
             } else lastDiagnostic = "sent_api=status_\${response.statusCode}"
         }
-        return if (unauthorized) LibrusMessagesResult.Unauthorized else withSentDiagnostic(lastDiagnostic)
+        return if (unauthorized) LibrusMessagesResult.Unauthorized else LibrusMessagesResult.Failure(lastDiagnostic)
     }
 
     fun loadSentFallback(): LibrusMessagesResult {
@@ -221,6 +224,9 @@ class LibrusMessagesRepository(
         if (fallback is LibrusMessagesResult.Success) return fallback
         if (primary is LibrusMessagesResult.Unauthorized && fallback is LibrusMessagesResult.Unauthorized) {
             return LibrusMessagesResult.Unauthorized
+        }
+        if (primary is LibrusMessagesResult.Failure && fallback is LibrusMessagesResult.Failure) {
+            return LibrusMessagesResult.Failure(primary.diagnostic + "; " + fallback.diagnostic)
         }
         return fallback
     }
