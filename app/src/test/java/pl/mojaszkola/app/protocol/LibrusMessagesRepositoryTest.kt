@@ -154,7 +154,7 @@ class LibrusMessagesRepositoryTest {
         val previous = listOf(LibrusMessageSummary("old", "A", "B", "C", "D"))
         cache.inbox = previous
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
-            LibrusAuthenticationHttpResponse(200, "<html>login</html>", "text/html", null, request.url)
+            LibrusAuthenticationHttpResponse(200, "<html><form><input name=\"login\"><input name=\"pass\"></form></html>", "text/html", null, request.url)
         }, cache)
 
         val result = repository.loadInbox()
