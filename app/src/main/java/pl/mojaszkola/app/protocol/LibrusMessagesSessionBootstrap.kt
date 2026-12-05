@@ -80,7 +80,7 @@ class LibrusMessagesSessionBootstrap(
         val tokenRecovery = establishWithAutoLoginToken()
         if (tokenRecovery.ready) {
             val firstResult = runCatching(validateInbox).getOrNull()
-            if (firstResult.isLiveMessagesApiSuccess()) {
+            if (firstResult.isLiveMailboxSuccess()) {
                 return tokenRecovery.copy(
                     ready = true,
                     diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success; inbox_retry=success",
@@ -124,8 +124,8 @@ class LibrusMessagesSessionBootstrap(
         )
     }
 
-    private fun LibrusMessagesResult?.isLiveMessagesApiSuccess(): Boolean =
-        this is LibrusMessagesResult.Success && !fromCache && diagnostic == null
+    private fun LibrusMessagesResult?.isLiveMailboxSuccess(): Boolean =
+        this is LibrusMessagesResult.Success && !fromCache
 
 
     /**

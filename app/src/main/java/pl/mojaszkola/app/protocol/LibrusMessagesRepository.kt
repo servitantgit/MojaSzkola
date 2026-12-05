@@ -186,18 +186,18 @@ class LibrusMessagesRepository(
         }
 
         val html = executeSynergiaGet("/wiadomosci/6")
-        if (html != null && html.statusCode in 200..299 &&
-            !isLoginOrDeniedHtml(html.body.orEmpty())
-        ) {
+        val htmlUnauthorized = html != null && (
+            html.statusCode == 401 || html.statusCode == 403 || isLoginOrDeniedHtml(html.body.orEmpty())
+        )
+        if (html != null && html.statusCode in 200..299 && !htmlUnauthorized) {
             val parsed = parseInboxHtml(html.body.orEmpty(), sent = true)
             if (parsed.isNotEmpty()) {
                 cacheSent(parsed)
                 return LibrusMessagesResult.Success(parsed, null, diagnostic = "sent_source=synergia_html")
             }
-        } else if (html != null && (html.statusCode == 401 || html.statusCode == 403 ||
-                isLoginOrDeniedHtml(html.body.orEmpty()))) apiUnauthorized = true
-
-        if (apiUnauthorized && (html?.statusCode == 401 || html?.statusCode == 403)) return LibrusMessagesResult.Unauthorized
+        }
+        if (htmlUnauthorized) apiUnauthorized = true
+        if (apiUnauthorized && htmlUnauthorized) return LibrusMessagesResult.Unauthorized
         return withSentDiagnostic("$lastDiagnostic; sent_html=empty")
     }
 
