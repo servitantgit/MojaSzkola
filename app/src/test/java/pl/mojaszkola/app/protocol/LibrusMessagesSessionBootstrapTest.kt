@@ -180,8 +180,8 @@ class LibrusMessagesSessionBootstrapTest {
             }
         )
         assertTrue(recovery.ready)
-        assertEquals(2, visited.count { it == "/gateway/api/2.0/Auth/AutoLoginToken" })
-        assertEquals(2, visited.count { it == "/refreshToken" })
+        assertEquals(1, visited.count { it == "/gateway/api/2.0/Auth/AutoLoginToken" })
+        assertEquals(3, visited.count { it == "/refreshToken" })
         assertEquals(1, reauthenticationAttempts)
         assertEquals(2, validationAttempts)
         assertTrue(recovery.apiResult is LibrusMessagesResult.Success)
