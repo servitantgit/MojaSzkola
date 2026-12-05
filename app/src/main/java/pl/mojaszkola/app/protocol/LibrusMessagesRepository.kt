@@ -117,7 +117,7 @@ class LibrusMessagesRepository(
             .getOrElse { return withSentDiagnostic("sent_transport_exception=${it::class.simpleName}") }
         val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
         val contentType = response.contentType?.substringBefore(';')?.take(80) ?: "missing"
-        if (response.statusCode == 401) return LibrusMessagesResult.Unauthorized
+        if (response.statusCode == 401 || response.statusCode == 403) return LibrusMessagesResult.Unauthorized
         if (response.statusCode !in 200..299) {
             return withSentDiagnostic("sent_http_status=${response.statusCode}; content_type=$contentType; endpoint=$endpoint")
         }
