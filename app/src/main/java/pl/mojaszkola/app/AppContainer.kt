@@ -721,7 +721,8 @@ class AppContainer(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { repository.loadInboxPrimary() }
+                        validateInbox = { repository.loadInboxPrimary() },
+                        selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) clearMessagesApiUnavailable(id)
                     else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
