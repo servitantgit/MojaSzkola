@@ -123,6 +123,22 @@ class LibrusMessagesRepositoryTest {
         assertFalse(cache.inbox!!.single().isUnread)
     }
 
+    @Test fun stripsWiadomosciLocalIdPrefixBeforeOpeningApiMessage() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            assertEquals("/api/inbox/messages/17", request.url.encodedPath)
+            LibrusAuthenticationHttpResponse(
+                200,
+                """{"data":{"messageId":"17","senderName":"Jan Nowak","topic":"Spotkanie","Message":"VGVzdA=="}}""",
+                "application/json", null, request.url
+            )
+        }, MemoryCache())
+
+        val result = repository.openMessage("w-17") as LibrusMessageDetailResult.Success
+
+        assertEquals("w-17", result.message.id)
+        assertEquals("Test", result.message.body)
+    }
+
     @Test fun opensSentMessageWithoutChangingInboxReadState() {
         val cache = MemoryCache()
         cache.inbox = listOf(LibrusMessageSummary("17", "Jan Nowak", "Spotkanie", "Treść", "2026-12-04", null))
@@ -410,7 +426,7 @@ class LibrusMessagesRepositoryTest {
                 )
                 "/wiadomosci/3/5/123" -> LibrusAuthenticationHttpResponse(
                     200,
-                    """<script>var csrfTokenValue = "csrf-token";</script><input type="hidden" name="Wid" value="123"><input type="hidden" name="idWiadomosciOrg" value="123">""",
+                    """<script>var csrfTokenValue = "csrf-token"; selectRecipients('rodzic', false, 0, 456);</script><input type="hidden" name="Wid" value="123"><input type="hidden" name="idWiadomosciOrg" value="123">""",
                     "text/html", null, request.url
                 )
                 "/wiadomosci/5" -> {
@@ -419,6 +435,12 @@ class LibrusMessagesRepositoryTest {
                     assertEquals("123456", (0 until form.size).firstNotNullOfOrNull { i ->
                         if (form.name(i) == "DoKogo[]") form.value(i) else null
                     })
+                    val fields = (0 until form.size).associate { i -> form.name(i) to form.value(i) }
+                    assertEquals("rodzic", fields["typAdresata"])
+                    assertEquals("456", fields["klasa_rodzice"])
+                    assertEquals("456", fields["klasa_opiekunowie"])
+                    assertEquals("456", fields["klasa_rada_rodzicow"])
+                    assertEquals("456", fields["klasa"])
                     assertTrue((0 until form.size).any { form.name(it) == "temat" && form.value(it) == "Re: Spotkanie" })
                     assertTrue((0 until form.size).any { form.name(it) == "tresc" && form.value(it) == "Dziękuję za wiadomość" })
                     assertEquals("csrf-token", request.header("requestkey"))
