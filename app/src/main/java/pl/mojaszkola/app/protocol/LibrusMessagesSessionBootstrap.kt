@@ -98,9 +98,9 @@ class LibrusMessagesSessionBootstrap(
             )
         }
 
-        // Full Synergia re-login is attempt 1. Repeat refresh + AutoLoginToken +
-        // messages-domain hand-off, then validate the real messages API once more.
-        val retry = establishWithAutoLoginToken()
+        // Full Synergia re-login is attempt 1. Re-run the normal bootstrap
+        // (refresh + activation + hand-off pages), then validate the real API.
+        val retry = establishWithDiagnostics()
         if (!retry.ready) {
             return retry.copy(
                 ready = false,
