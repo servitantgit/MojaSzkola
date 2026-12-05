@@ -231,6 +231,58 @@ class LibrusMessagesSessionBootstrapTest {
     }
 
     @Test
+    fun recoveryKeepsApiRootSelectedByInitialBootstrapWhenOtherMeProbeStartsWorking() {
+        val jar = LibrusCookieJar()
+        val visited = mutableListOf<String>()
+        var gatewayMeCalls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath
+            visited += path
+            when (path) {
+                "/refreshToken" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/gateway/api/2.0/Me" -> {
+                    gatewayMeCalls++
+                    if (gatewayMeCalls == 1) LibrusAuthenticationHttpResponse(
+                        200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url
+                    ) else LibrusAuthenticationHttpResponse(401, "unauthorized", "application/json", null, request.url)
+                }
+                "/2.0/Me" -> LibrusAuthenticationHttpResponse(
+                    200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
+                    200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/UserInfo/TEST-USER" -> LibrusAuthenticationHttpResponse(
+                    200, "{}", "application/json", null, request.url
+                )
+                "/gateway/api/2.0/Auth/AutoLoginToken" -> LibrusAuthenticationHttpResponse(
+                    200, """{"Token":"gateway-token"}""", "application/json", null, request.url
+                )
+                "/2.0/Auth/AutoLoginToken" -> error("Recovery must not switch to api-v2")
+                "/loguj/gateway-token", "/nowy/inbox", "/wiadomosci2", "/wiadomosci3" ->
+                    LibrusAuthenticationHttpResponse(200, "<html>ok</html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }
+        val bootstrap = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+        val initial = bootstrap.establishWithDiagnostics()
+        assertEquals("gateway", initial.selectedApiRoot)
+        visited.clear()
+
+        val recovery = bootstrap.recoverAfterApiUnauthorized(
+            reauthenticate = { false },
+            validateInbox = { LibrusMessagesResult.Success(emptyList(), null) },
+            selectedApiRoot = initial.selectedApiRoot
+        )
+
+        assertTrue(recovery.ready)
+        assertTrue(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
+        assertFalse(visited.contains("/2.0/Auth/AutoLoginToken"))
+        assertFalse(visited.contains("/2.0/Me"))
+        assertTrue(recovery.diagnostic.contains("messages_auto_login_token_root=gateway"))
+    }
+
+    @Test
     fun recoveryRunsOnlyAfterActualInboxFailureAndDoesNotProbeMe() {
         val jar = LibrusCookieJar()
         val visited = mutableListOf<String>()
