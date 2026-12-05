@@ -8,7 +8,7 @@ The Android app connects directly to Librus using a validated declarative protoc
 
 The app includes an in-app updater that checks published GitHub Releases, downloads the signed APK, verifies its published SHA-256 digest when available, and hands installation to Android. The user confirms installation through the system package installer; Android does not permit silent self-installation for an ordinary app.
 
-The app now supports up to three independent Librus accounts. Each account has its own cookie jar, encrypted session snapshot, and encrypted cache namespace. The account list and active selection are stored locally without raw logins or passwords. Users can add another account and switch between saved accounts. Removing an account clears only that account's session and cached data. Existing single-account sessions remain available through a compatibility fallback.
+The app includes the separate Librus Wiadomości mailbox with received and sent folders, encrypted account-scoped message cache, and inbox-driven session recovery. A recovered session is accepted only after the real messages API returns valid JSON. The app now supports up to three independent Librus accounts. Each account has its own cookie jar, encrypted session snapshot, and encrypted cache namespace. The account list and active selection are stored locally without raw logins or passwords. Users can add another account and switch between saved accounts. Removing an account clears only that account's session and cached data. Existing single-account sessions remain available through a compatibility fallback.
 
 Multi-account behavior is covered by synthetic registry/cache tests and Android CI. Verification against multiple real Librus accounts is still pending.
 
