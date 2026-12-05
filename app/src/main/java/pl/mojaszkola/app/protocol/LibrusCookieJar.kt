@@ -79,6 +79,15 @@ class LibrusCookieJar : CookieJar {
     fun cookieNamesForRequest(url: HttpUrl): Set<String> =
         loadForRequest(url).mapTo(sortedSetOf()) { it.name }
 
+    /** Returns every unexpired cookie scoped to a trusted host, regardless of its path. */
+    @Synchronized
+    fun cookieNamesForHost(url: HttpUrl): Set<String> {
+        if (!isTrustedLibrusUrl(url)) return emptySet()
+        return snapshotCookies()
+            .filter { cookieMatchesResponseHost(it, url) }
+            .mapTo(sortedSetOf()) { it.name }
+    }
+
 
     /**
      * Copies only explicitly allowlisted session cookies between two trusted Librus hosts.
