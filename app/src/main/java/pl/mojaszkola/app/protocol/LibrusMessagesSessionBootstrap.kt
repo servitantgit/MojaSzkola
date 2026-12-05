@@ -103,16 +103,16 @@ class LibrusMessagesSessionBootstrap(
         // AutoLoginToken. A body token is installed into the same account-scoped jar
         // by LibrusSessionRefresher-compatible parsing below; failure is best-effort.
         val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
-        val refreshToken = extractOauthToken(refresh?.body)
+        val refreshToken = refresh?.takeIf { it.statusCode == 200 }?.body?.let(::extractOauthToken)
         if (!refreshToken.isNullOrBlank()) {
             runCatching {
                 cookieJar.saveFromResponse(
-                    refresh!!.finalUrl,
+                    SYNERGIA_ROOT_URL,
                     listOf(
                         okhttp3.Cookie.Builder()
                             .name("oauth_token")
                             .value(refreshToken)
-                            .hostOnlyDomain(refresh.finalUrl.host)
+                            .hostOnlyDomain("synergia.librus.pl")
                             .path("/")
                             .secure()
                             .httpOnly()
