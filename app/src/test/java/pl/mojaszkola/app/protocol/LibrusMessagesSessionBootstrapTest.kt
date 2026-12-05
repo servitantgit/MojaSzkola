@@ -221,9 +221,9 @@ class LibrusMessagesSessionBootstrapTest {
         )
 
         assertTrue(recovery.ready)
-        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/refreshToken"))
-        assertTrue(visited.indexOf("/refreshToken") < visited.indexOf("/2.0/Me"))
-        assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/2.0/Auth/AutoLoginToken"))
+        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/2.0/Me"))
+        assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/refreshToken"))
+        assertTrue(visited.indexOf("/refreshToken") < visited.indexOf("/2.0/Auth/AutoLoginToken"))
         assertFalse(visited.contains("/3.0/Me"))
         assertFalse(visited.contains("/3.0/Auth/AutoLoginToken"))
         assertTrue(recovery.diagnostic.contains("messages_auto_login_token_root=api-v2"))
