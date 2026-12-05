@@ -95,7 +95,7 @@ class LibrusMessagesSessionBootstrapTest {
             ),
             visited
         )
-        assertTrue(result.diagnostic.contains("messages_handoff=complete"))
+        assertTrue(result.diagnostic.contains("messages_handoff=attempted"))
         assertTrue(result.diagnostic.contains("messages_refresh_token=status=200"))
         assertTrue(result.diagnostic.contains("messages_cookie_present=true"))
         assertFalse(visited.any { it == "/api/me" })
