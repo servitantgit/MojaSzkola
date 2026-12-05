@@ -26,10 +26,12 @@ class LibrusMessagesSessionBootstrap(
 
     fun establish(): Boolean = establishWithDiagnostics().ready
 
-    fun establishWithDiagnostics(): Result {
+    fun establishWithDiagnostics(): Result = establishWithDiagnosticsUsingRoot(null)
+
+    private fun establishWithDiagnosticsUsingRoot(selectedApiRoot: ApiRootProbe?): Result {
         // Match WolnaSzkola: Synergia activation and HTML page visits are
         // best-effort preparation, not proof or a gate for messages API auth.
-        val apiRoot = resolveApiRoot()
+        val apiRoot = selectedApiRoot ?: resolveApiRoot()
         val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
         val tokenInfo = apiRoot?.let { execute(it.tokenInfoEndpointId) }
         val tokenData = tokenInfo?.body?.let { body ->
@@ -107,7 +109,7 @@ class LibrusMessagesSessionBootstrap(
 
         // Full Synergia re-login is attempt 1. Re-run the normal bootstrap
         // (refresh + activation + hand-off pages), then validate the real API.
-        val retry = establishWithDiagnostics()
+        val retry = establishWithDiagnosticsUsingRoot(apiRoot)
         if (!retry.ready) {
             return retry.copy(
                 ready = false,
