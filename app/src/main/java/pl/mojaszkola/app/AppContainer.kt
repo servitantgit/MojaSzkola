@@ -778,6 +778,25 @@ class AppContainer(
         } finally { lock.unlock() }
     }
 
+    /** Sends a reply using the account-scoped Synergia HTML compose flow. */
+    fun replyLibrusMessage(accountId: String, messageId: String, body: String): Boolean {
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return false
+        return try {
+            when (prepareMessagesSession(accountId, id)) {
+                MessagesSessionPreparation.Ready -> Unit
+                else -> return false
+            }
+            if (!bootstrapMessagesSession(id).ready) return false
+            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
+            val repository = LibrusMessagesRepository(requestFactory, accountMailboxTransport(id), messagesCache(id))
+            repository.replyToMessage(messageId, body)
+        } finally {
+            lock.unlock()
+        }
+    }
+
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
         val id = LibrusAccountId.fromValue(accountId)
         val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusTimetableResult.Unknown }

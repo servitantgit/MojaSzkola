@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import okhttp3.FormBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

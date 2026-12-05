@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
                 onOpenSentMessage = { accountId, messageId ->
                     withContext(Dispatchers.IO) { container.openLibrusSentMessage(accountId, messageId) }
                 },
+                onReplyMessage = { accountId, messageId, body ->
+                    withContext(Dispatchers.IO) { container.replyLibrusMessage(accountId, messageId, body) }
+                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -246,6 +249,7 @@ private fun MojaSzkolaApp(
     onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
+    onReplyMessage: suspend (String, String, String) -> Boolean,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
@@ -675,6 +679,7 @@ private fun MojaSzkolaApp(
                         onLoadSentMessages = onLoadSentMessages,
                         onOpenMessage = onOpenMessage,
                         onOpenSentMessage = onOpenSentMessage,
+                        onReplyMessage = onReplyMessage,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,

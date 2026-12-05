@@ -430,8 +430,6 @@ class LibrusMessagesRepository(
                 .add("tresc", text)
                 .add("wyslij", "Wyślij")
                 .add("DoKogo[]", recipient)
-            hidden["Wid"]?.takeIf(String::isNotBlank)?.let { form.add("Wid", it) }
-            hidden["idWiadomosciOrg"]?.takeIf(String::isNotBlank)?.let { form.add("idWiadomosciOrg", it) }
             csrf?.let { form.add("requestkey", it) }
 
             val requestBuilder = Request.Builder()

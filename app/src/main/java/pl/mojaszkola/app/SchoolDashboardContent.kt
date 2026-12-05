@@ -107,6 +107,7 @@ internal fun SchoolDashboardContent(
     onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
     onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
+    onReplyMessage: suspend (String, String, String) -> Boolean,
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
@@ -125,7 +126,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage, onOpenSentMessage)
+            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage, onOpenSentMessage, onReplyMessage)
             5 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
@@ -281,7 +282,8 @@ private fun MessagesContent(
     onLoadMessages: suspend (String) -> LibrusMessagesResult,
     onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
     onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult
+    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
+    onReplyMessage: suspend (String, String, String) -> Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -294,6 +296,10 @@ private fun MessagesContent(
     var status by remember(accountId) { mutableStateOf<String?>(null) }
     var cacheNotice by remember(accountId) { mutableStateOf(false) }
     var technicalDiagnostic by remember(accountId) { mutableStateOf<String?>(null) }
+    var replyText by remember(accountId) { mutableStateOf("") }
+    var replyMode by remember(accountId) { mutableStateOf(false) }
+    var replySending by remember(accountId) { mutableStateOf(false) }
+    var replyStatus by remember(accountId) { mutableStateOf<String?>(null) }
 
     fun refreshInbox() {
         val id = accountId ?: return
@@ -437,6 +443,42 @@ private fun MessagesContent(
                 Text(stringResource(R.string.messages_attachments_notice),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (selectedFolder == "inbox") {
+                if (!replyMode) {
+                    OutlinedButton(onClick = { replyMode = true; replyStatus = null }) {
+                        Text("Відповісти")
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = replyText,
+                        onValueChange = { replyText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Текст відповіді") },
+                        minLines = 3
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = !replySending && replyText.isNotBlank() && accountId != null,
+                            onClick = {
+                                val id = accountId ?: return@Button
+                                scope.launch {
+                                    replySending = true
+                                    replyStatus = null
+                                    try {
+                                        val sent = onReplyMessage(id, message.id, replyText)
+                                        replyStatus = if (sent) "Відповідь надіслано." else "Не вдалося надіслати відповідь."
+                                        if (sent) { replyText = ""; replyMode = false }
+                                    } finally { replySending = false }
+                                }
+                            }
+                        ) { Text(if (replySending) "Надсилання…" else "Надіслати") }
+                        TextButton(onClick = { replyMode = false; replyText = ""; replyStatus = null }) {
+                            Text("Скасувати")
+                        }
+                    }
+                }
+                replyStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
         if (detailLoading) Text(stringResource(R.string.messages_loading))
