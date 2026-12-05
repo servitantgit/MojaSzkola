@@ -173,13 +173,18 @@ class LibrusMessagesSessionBootstrapTest {
         var reauthenticationAttempts = 0
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { reauthenticationAttempts++; true },
-            validateInbox = { validationAttempts++; validationAttempts == 2 }
+            validateInbox = {
+                validationAttempts++
+                if (validationAttempts == 1) LibrusMessagesResult.Unauthorized
+                else LibrusMessagesResult.Success(emptyList(), null)
+            }
         )
         assertTrue(recovery.ready)
         assertEquals(2, visited.count { it == "/gateway/api/2.0/Auth/AutoLoginToken" })
         assertEquals(2, visited.count { it == "/refreshToken" })
         assertEquals(1, reauthenticationAttempts)
         assertEquals(2, validationAttempts)
+        assertTrue(recovery.apiResult is LibrusMessagesResult.Success)
         assertTrue(visited.indexOf("/refreshToken") < visited.indexOf("/gateway/api/2.0/Auth/AutoLoginToken"))
         assertTrue(jar.cookieNamesForRequest(messagesUrl).contains("cookiesession1"))
         assertTrue(visited.contains("/loguj/synthetic-token"))
