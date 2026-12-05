@@ -158,10 +158,10 @@ class LibrusMessagesSessionBootstrap(
             }
         }
 
-        // Probe /Me and then the actual /Auth/AutoLoginToken endpoint for
-        // each candidate root. A successful /Me alone is insufficient: Gateway
-        // can answer /Me but return 404 for AutoLoginToken. Continue until a
-        // valid token is returned. This is Synergia /Me, not messages /api/me.
+        // Select the first root with a successful /Me in WolnaSzkola's order,
+        // then request AutoLoginToken on that same root. Do not independently
+        // switch roots after selection: the reference client keeps one apiRoot
+        // for Me, TokenInfo, UserInfo and AutoLoginToken.
         val resolved = resolveAutoLoginToken()
             ?: return Result(false, "messages_auto_login_token=no_usable_api_root")
         val tokenRoot = resolved.first.label
