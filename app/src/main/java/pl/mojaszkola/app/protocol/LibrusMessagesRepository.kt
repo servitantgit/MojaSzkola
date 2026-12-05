@@ -387,7 +387,7 @@ class LibrusMessagesRepository(
         // Synergia folder IDs. The prefix is local-only and must never reach Librus.
         if (Regex("""\d{1,12}-\d{1,12}""").matches(id)) return LibrusMessageDetailResult.Unavailable
         val apiMessageId = id.removePrefix("w-")
-        if (!apiMessageId.matches(Regex("""[A-Za-z0-9_]{1,96}"""))) return LibrusMessageDetailResult.Unavailable
+        if (!apiMessageId.matches(Regex("""[A-Za-z0-9_-]{1,96}"""))) return LibrusMessageDetailResult.Unavailable
         val endpointId = if (sent) SENT_DETAIL_ENDPOINT_ID else MESSAGE_DETAIL_ENDPOINT_ID
         val request = runCatching {
             withMessagesHeaders(requestFactory.create(endpointId, pathParameters = mapOf("id" to apiMessageId)))
@@ -934,6 +934,13 @@ class LibrusMessagesRepository(
                 .add("tresc", text)
                 .add("wyslij", "Wyślij")
                 .add("DoKogo[]", recipient)
+            val originalMessageId = sequenceOf(
+                hidden["idWiadomosciOrg"].orEmpty(), hidden["Wid"].orEmpty(), numericId
+            ).firstOrNull { it.matches(Regex("""\d{1,12}""")) }.orEmpty()
+            if (originalMessageId.isNotBlank()) {
+                if (hidden["Wid"].isNullOrBlank()) form.add("Wid", originalMessageId)
+                if (hidden["idWiadomosciOrg"].isNullOrBlank()) form.add("idWiadomosciOrg", originalMessageId)
+            }
             if (classId != null && recipientType in setOf("rodzic", "opiekun", "rada")) {
                 form.add("klasa_rodzice", classId)
                     .add("klasa_opiekunowie", classId)

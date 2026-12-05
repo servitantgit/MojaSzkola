@@ -426,7 +426,7 @@ class LibrusMessagesRepositoryTest {
                 )
                 "/wiadomosci/3/5/123" -> LibrusAuthenticationHttpResponse(
                     200,
-                    """<script>var csrfTokenValue = "csrf-token"; selectRecipients('rodzic', false, 0, 456);</script><input type="hidden" name="Wid" value="123"><input type="hidden" name="idWiadomosciOrg" value="123">""",
+                    """<script>var csrfTokenValue = "csrf-token"; selectRecipients('rodzic', false, 0, 456);</script>""",
                     "text/html", null, request.url
                 )
                 "/wiadomosci/5" -> {
@@ -441,6 +441,8 @@ class LibrusMessagesRepositoryTest {
                     assertEquals("456", fields["klasa_opiekunowie"])
                     assertEquals("456", fields["klasa_rada_rodzicow"])
                     assertEquals("456", fields["klasa"])
+                    assertEquals("123", fields["Wid"])
+                    assertEquals("123", fields["idWiadomosciOrg"])
                     assertTrue((0 until form.size).any { form.name(it) == "temat" && form.value(it) == "Re: Spotkanie" })
                     assertTrue((0 until form.size).any { form.name(it) == "tresc" && form.value(it) == "Dziękuję za wiadomość" })
                     assertEquals("csrf-token", request.header("requestkey"))
