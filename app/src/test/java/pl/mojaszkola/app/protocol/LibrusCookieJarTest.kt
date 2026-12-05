@@ -60,6 +60,27 @@ class LibrusCookieJarTest {
     }
 
     @Test
+    fun copiesAllHostCookiesIncludingPathScopedCookiesAndPreservesTheirPaths() {
+        val source = "https://synergia.librus.pl/refreshToken".toHttpUrl()
+        val destination = "https://wiadomosci.librus.pl/".toHttpUrl()
+        jar.saveFromResponse(source, listOf(
+            Cookie.Builder().name("cookiesession1").value("path-cookie")
+                .hostOnlyDomain("synergia.librus.pl").path("/gateway").secure().build(),
+            Cookie.Builder().name("root-session").value("root-cookie")
+                .hostOnlyDomain("synergia.librus.pl").path("/").secure().build()
+        ))
+
+        val names = jar.cookieNamesForHost(source)
+        val copied = jar.copyCookiesToHost(source, destination, names)
+        val messagesCookies = jar.snapshotCookies().filter { it.domain == "wiadomosci.librus.pl" }
+
+        assertEquals(setOf("cookiesession1", "root-session"), names)
+        assertEquals(names, copied)
+        assertEquals(setOf("/gateway", "/"), messagesCookies.map { it.path }.toSet())
+        assertTrue(messagesCookies.all { it.hostOnly })
+    }
+
+    @Test
     fun requiresBothSessionCookiesToMatchTheSynergiaHost() {
         jar.saveFromResponse(apiUrl, listOf(
             cookie("DZIENNIKSID", "session-a", "librus.pl"),
