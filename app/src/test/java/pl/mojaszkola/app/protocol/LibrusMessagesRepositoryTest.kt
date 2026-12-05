@@ -364,4 +364,26 @@ class LibrusMessagesRepositoryTest {
         ))
     }
 
+    @Test fun parsesJsonRecipientGroupsFromSynergia() {
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/wiadomosci/2/5" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """<script>selectRecipients('nauczyciel', false, 0, 0);</script>""",
+                    "text/html", null, request.url
+                )
+                "/getRecipients" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"Users":[{"Id":123456,"Name":"Jan Nowak"}]}""",
+                    "application/json", null, request.url
+                )
+                else -> LibrusAuthenticationHttpResponse(200, """{"Users":[]}""", "application/json", null, request.url)
+            }
+        }, MemoryCache())
+
+        val recipients = repository.loadRecipients()
+
+        assertTrue(recipients.any { it.id == "123456" && it.name == "Jan Nowak" })
+    }
+
 }
