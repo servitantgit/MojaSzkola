@@ -170,6 +170,7 @@ class LibrusMailboxTransport internal constructor(
             path == "/wiadomosci/2/6" ||
             path.matches(Regex("^/wiadomosci/(?:1/[56]|2/5|3/[56])/\\d+$")) ||
             path == "/Messages" || path == "/Messages/" ||
+            path == "/gateway/api/2.0/Classes" ||
             path == "/loguj" || path.startsWith("/loguj/")
     }
 
