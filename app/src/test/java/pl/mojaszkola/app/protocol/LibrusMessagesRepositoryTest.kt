@@ -15,7 +15,7 @@ class LibrusMessagesRepositoryTest {
           "protocolId":"librus-synergia",
           "protocolVersion":"1.0.0",
           "minimumEngineVersion":"1.0.0",
-          "baseUrls":{"messages":"https://wiadomosci.librus.pl/api","gateway":"https://synergia.librus.pl/gateway/api/2.0"},
+          "baseUrls":{"messages":"https://wiadomosci.librus.pl/api","gateway":"https://synergia.librus.pl/gateway/api/2.0","api-v2":"https://api.librus.pl/2.0","api-v3":"https://api.librus.pl/3.0"},
           "security":{"httpsOnly":true},
           "endpoints":[
             {"id":"messages-inbox","method":"GET","baseUrlId":"messages","path":"/inbox/messages","query":{"page":"page","limit":"limit","sort":"sort"}},
@@ -252,6 +252,27 @@ class LibrusMessagesRepositoryTest {
         assertTrue(visited.indexOf("/gateway/api/2.0/Messages") < visited.indexOf("/wiadomosci/5"))
     }
 
+    @Test fun inboxFallbackUsesTheApiRootSelectedBySynergiaMe() {
+        val visited = mutableListOf<String>()
+        val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
+            visited += request.url.encodedPath
+            when (request.url.encodedPath) {
+                "/2.0/Messages" -> LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"data":[{"messageId":"777","senderName":"Jan Nowak","topic":"Temat","content":"VGVzdA==","sendDate":"05.12.2026"}]}""",
+                    "application/json", null, request.url
+                )
+                else -> error("Unexpected endpoint: \${request.url}")
+            }
+        }, MemoryCache(), apiRootProvider = { "api-v2" })
+
+        val result = repository.loadInboxFallback() as LibrusMessagesResult.Success
+
+        assertEquals("777", result.messages.single().id)
+        assertTrue(visited.contains("/2.0/Messages"))
+        assertFalse(visited.contains("/gateway/api/2.0/Messages"))
+    }
+
     @Test fun sentFolderFallsBackToLegacySentHtml() {
         val cache = MemoryCache()
         val html = """
@@ -314,7 +335,7 @@ class LibrusMessagesRepositoryTest {
                     LibrusAuthenticationHttpResponse(401, null, null, null, request.url)
                 "/wiadomosci/1/5/123" ->
                     LibrusAuthenticationHttpResponse(200, "<html><body>legacy page without message fields</body></html>", "text/html", null, request.url)
-                "/gateway/api/2.0/Messages/123" ->
+                "/2.0/Messages/123" ->
                     LibrusAuthenticationHttpResponse(
                         200,
                         """{"Message":{"messageId":"123","senderName":"Jan Nowak","topic":"Spotkanie","Message":"VGVzdCBtZXNzYWdl","sendDate":"05.12.2026"}}""",
@@ -322,7 +343,7 @@ class LibrusMessagesRepositoryTest {
                     )
                 else -> error("Unexpected endpoint: \${request.url}")
             }
-        }, cache)
+        }, cache, apiRootProvider = { "api-v2" })
 
         val result = repository.openMessage("123") as LibrusMessageDetailResult.Success
 

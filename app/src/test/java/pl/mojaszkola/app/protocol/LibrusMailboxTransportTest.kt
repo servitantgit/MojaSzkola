@@ -30,6 +30,7 @@ class LibrusMailboxTransportTest {
         val certificate = HeldCertificate.Builder()
             .addSubjectAlternativeName("wiadomosci.librus.pl")
             .addSubjectAlternativeName("synergia.librus.pl")
+            .addSubjectAlternativeName("api.librus.pl")
             .build()
         val serverCertificates = HandshakeCertificates.Builder().heldCertificate(certificate).build()
         val clientCertificates = HandshakeCertificates.Builder()
@@ -145,6 +146,26 @@ class LibrusMailboxTransportTest {
 
         assertThrows(CatalogValidationException::class.java) { transport.execute(request) }
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun permitsOnlySelectedRootSynergiaMessageCollectionOnApiHost() {
+        server.enqueue(MockResponse(code = 200, body = """{"data":[]}"""))
+        val request = Request.Builder()
+            .url("https://api.librus.pl/2.0/Messages?page=1&limit=80")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+
+        assertEquals(200, transport.execute(request).statusCode)
+        assertEquals("/2.0/Messages?page=1&limit=80", server.takeRequest().target)
+
+        val disallowed = Request.Builder()
+            .url("https://api.librus.pl/2.0/Users")
+            .get()
+            .build()
+        assertThrows(CatalogValidationException::class.java) { transport.execute(disallowed) }
+        assertEquals(1, server.requestCount)
     }
 
     @Test

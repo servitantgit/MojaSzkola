@@ -774,7 +774,8 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
             }
-            if (!bootstrapMessagesSession(id).ready) return LibrusMessageDetailResult.Unavailable
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
                 ?: return LibrusMessageDetailResult.Unavailable
             val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
@@ -845,7 +846,8 @@ class AppContainer(
                 MessagesSessionPreparation.Ready -> Unit
                 else -> return false
             }
-            if (!bootstrapMessagesSession(id).ready) return false
+            val bootstrap = bootstrapMessagesSession(id)
+            if (!bootstrap.ready) return false
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
             val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
             repository.replyToMessage(messageId, body)
