@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.61] - 2026-12-05
+
+- Fix mailbox fallback for the Gateway API root: allow `/gateway/api/2.0/Messages` and `/gateway/api/2.0/Messages/{id}` in the mailbox transport allowlist. They were rejected and the failure was silently swallowed, so the Synergia inbox/detail fallback never ran for the default root.
+- Surface swallowed inbox request failures as sanitized `exception:<ClassName>` diagnostics.
+- Make the Wiadomości hand-off best-effort like WolnaSzkola: a failed AutoLoginToken or `/loguj/{token}` step no longer stops cookie copy, the `/nowy/inbox` visit, or the real API retry. Store `oauth_token` from the `/refreshToken` body in every bootstrap, regardless of status.
+- Treat a non-live (fallback) result during recovery as a reason for the saved-credential re-login stage, preserving the previous behavior.
+- Remember in memory for 30 minutes that the messages SPA API stayed unauthorized after both recovery stages and use the Synergia fallbacks directly during that window.
+- Not verified: Gradle build and unit tests were not run in the authoring environment; no real Librus account was used.
+
 ## [0.1.58] - 2026-12-05
 
 - Match the verified WolnaSzkola mailbox login flow when selecting the authenticated Synergia API root: probe `/Me` on Gateway, API v2, then API v3, and request `/Auth/AutoLoginToken` only from the first successful JSON root.

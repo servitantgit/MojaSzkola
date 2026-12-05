@@ -627,6 +627,34 @@ class AppContainer(
         }
     }
 
+    /**
+     * In-memory only. Mirrors the reference client's 30 minute window after the Wiadomości SPA API
+     * stayed unauthorized even after both recovery stages: skip bootstrap, SPA calls and password
+     * re-login, and use the Synergia fallbacks directly.
+     */
+    private data class MessagesApiUnavailable(val untilMillis: Long, val root: String?)
+
+    private val messagesApiUnavailable = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, MessagesApiUnavailable>()
+
+    private fun messagesApiMarker(id: LibrusAccountId): MessagesApiUnavailable? {
+        val marker = messagesApiUnavailable[id] ?: return null
+        if (System.currentTimeMillis() >= marker.untilMillis) {
+            messagesApiUnavailable.remove(id)
+            return null
+        }
+        return marker
+    }
+
+    private fun markMessagesApiUnavailable(id: LibrusAccountId, root: String?) {
+        messagesApiUnavailable[id] = MessagesApiUnavailable(
+            System.currentTimeMillis() + MESSAGES_API_UNAVAILABLE_MS, root
+        )
+    }
+
+    private fun clearMessagesApiUnavailable(id: LibrusAccountId) {
+        messagesApiUnavailable.remove(id)
+    }
+
     /** Establishes Librus' separate messages-domain session on demand. */
     private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result {
         val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
@@ -670,6 +698,11 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Failure("session_preparation=unavailable")
             }
+            messagesApiMarker(id)?.let { marker ->
+                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                    ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
+                return createLibrusMessagesRepository(id, rf, marker.root).loadInboxFallback()
+            }
             val bootstrap = bootstrapMessagesSession(id)
             if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
@@ -690,6 +723,8 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadInboxPrimary() }
                     )
+                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
                     )
@@ -719,6 +754,11 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Failure("session_preparation=unavailable")
             }
+            messagesApiMarker(id)?.let { marker ->
+                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                    ?: return LibrusMessagesResult.Failure("sent_catalog=unavailable")
+                return createLibrusMessagesRepository(id, rf, marker.root).loadSentFallback()
+            }
             val bootstrap = bootstrapMessagesSession(id)
             if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
@@ -739,6 +779,8 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadSentPrimary() }
                     )
+                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
                     )
@@ -768,6 +810,11 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
             }
+            messagesApiMarker(id)?.let { marker ->
+                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                    ?: return LibrusMessageDetailResult.Unavailable
+                return createLibrusMessagesRepository(id, rf, marker.root).openMessageFallback(messageId, sent = false)
+            }
             val bootstrap = bootstrapMessagesSession(id)
             if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
@@ -782,6 +829,8 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadInboxPrimary() }
                     )
+                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
                     )
@@ -807,6 +856,11 @@ class AppContainer(
                 MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
                 MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
             }
+            messagesApiMarker(id)?.let { marker ->
+                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
+                    ?: return LibrusMessageDetailResult.Unavailable
+                return createLibrusMessagesRepository(id, rf, marker.root).openMessageFallback(messageId, sent = true)
+            }
             val bootstrap = bootstrapMessagesSession(id)
             if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
             val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
@@ -822,6 +876,8 @@ class AppContainer(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                         validateInbox = { repository.loadSentPrimary() }
                     )
+                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
                     )
@@ -1248,3 +1304,5 @@ class AppContainer(
         )
     }
 }
+
+private const val MESSAGES_API_UNAVAILABLE_MS = 30L * 60L * 1000L

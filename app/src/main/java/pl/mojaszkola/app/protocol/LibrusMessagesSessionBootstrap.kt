@@ -33,6 +33,7 @@ class LibrusMessagesSessionBootstrap(
         // best-effort preparation, not proof or a gate for messages API auth.
         val apiRoot = selectedApiRoot ?: resolveApiRoot()
         val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
+        storeRefreshedOauthToken(refresh)
         val tokenInfo = apiRoot?.let { execute(it.tokenInfoEndpointId) }
         val tokenData = tokenInfo?.body?.let { body ->
             runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
@@ -90,7 +91,8 @@ class LibrusMessagesSessionBootstrap(
             }
             // Only a repeated authentication failure justifies a password re-login.
             // Transport, server, or malformed-response failures are not session expiry.
-            if (firstResult != LibrusMessagesResult.Unauthorized) {
+            val notLiveSuccess = firstResult is LibrusMessagesResult.Success && !firstResult.isLiveMailboxSuccess()
+            if (firstResult != LibrusMessagesResult.Unauthorized && !notLiveSuccess) {
                 return tokenRecovery.copy(
                     ready = false,
                     diagnostic = "${tokenRecovery.diagnostic}; inbox_retry=not_authenticated_or_unavailable",
@@ -142,40 +144,18 @@ class LibrusMessagesSessionBootstrap(
         // root for AutoLoginToken instead of probing later roots independently.
         val apiRoot = resolveApiRoot()
             ?: return Result(false, "messages_auto_login_token=no_usable_api_root")
-        val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
-        val refreshToken = refresh?.takeIf { it.statusCode == 200 }?.body?.let(::extractOauthToken)
-        if (!refreshToken.isNullOrBlank()) {
-            runCatching {
-                cookieJar.saveFromResponse(
-                    SYNERGIA_ROOT_URL,
-                    listOf(
-                        okhttp3.Cookie.Builder()
-                            .name("oauth_token")
-                            .value(refreshToken)
-                            .hostOnlyDomain("synergia.librus.pl")
-                            .path("/")
-                            .secure()
-                            .httpOnly()
-                            .build()
-                    )
-                )
-            }
-        }
+        storeRefreshedOauthToken(execute(REFRESH_TOKEN_ENDPOINT_ID))
 
+        // Best-effort like the reference client: a failed or missing step is recorded
+        // but never stops the hand-off. Only the real inbox/sent API call decides success.
         val tokenRoot = apiRoot.label
         val resolvedTokenResponse = execute(apiRoot.autoLoginTokenEndpointId)
-            ?: return Result(false, "messages_auto_login_token=transport_error; messages_auto_login_token_root=$tokenRoot")
-        if (resolvedTokenResponse.statusCode !in 200..299 || resolvedTokenResponse.body.isNullOrBlank()) {
-            return Result(false, "messages_auto_login_token=${stage(resolvedTokenResponse)}; messages_auto_login_token_root=$tokenRoot")
-        }
-        val token = extractAutoLoginToken(resolvedTokenResponse.body)
-            ?: return Result(false, "messages_auto_login_token=missing_or_invalid; messages_auto_login_token_root=$tokenRoot")
+        val token = resolvedTokenResponse
+            ?.takeIf { it.statusCode in 200..299 }
+            ?.body
+            ?.let(::extractAutoLoginToken)
+        val login = token?.let { execute(MESSAGES_LOGIN_TOKEN_ENDPOINT_ID, mapOf("token" to it)) }
 
-        val login = execute(MESSAGES_LOGIN_TOKEN_ENDPOINT_ID, mapOf("token" to token))
-            ?: return Result(false, "messages_login_token=transport_error")
-        if (login.statusCode !in 200..299) {
-            return Result(false, "messages_login_token=${stage(login)}")
-        }
         // copyHost semantics: transfer every unexpired cookie visible to
         // Synergia, including cookiesession1 and any future session cookies.
         val synergiaCookieNames = cookieJar.cookieNamesForHost(SYNERGIA_ROOT_URL)
@@ -186,19 +166,38 @@ class LibrusMessagesSessionBootstrap(
         )
 
         // The reference opens the inbox and then repeats the Synergia hand-off.
-        // The retry itself is verified by the caller's next real inbox/sent API request.
         val inboxPage = execute(MESSAGES_INBOX_PAGE_ENDPOINT_ID)
-            ?: return Result(false, "messages_inbox_page=transport_error")
-        if (inboxPage.statusCode !in 200..299) {
-            return Result(false, "messages_inbox_page=${stage(inboxPage, includePath = true)}")
-        }
 
         val retry = establishWithDiagnosticsUsingRoot(apiRoot)
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none"}}; messages_handoff_copied_cookie_names=${copiedCookieNames.joinToString(",").ifBlank { "none" }}"
         return retry.copy(
-            diagnostic = "${retry.diagnostic}; auto_login_token_status=${resolvedTokenResponse.statusCode}; messages_auto_login_token_root=$tokenRoot; messages_login=${stage(login)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; $cookieTrace"
+            diagnostic = "${retry.diagnostic}; auto_login_token_status=${resolvedTokenResponse?.statusCode ?: "transport_error"}; " +
+                "messages_auto_login_token=${if (token != null) "present" else "missing"}; messages_auto_login_token_root=$tokenRoot; " +
+                "messages_login=${login?.let { stage(it) } ?: "skipped_or_transport_error"}; " +
+                "messages_inbox_page=${inboxPage?.let { stage(it, includePath = true) } ?: "transport_error"}; $cookieTrace"
         )
+    }
+
+    /** Mirrors the reference refreshOauth: keep a body-provided oauth_token regardless of status. Never logged. */
+    private fun storeRefreshedOauthToken(refresh: LibrusAuthenticationHttpResponse?) {
+        val refreshToken = refresh?.body?.let(::extractOauthToken)
+        if (refreshToken.isNullOrBlank()) return
+        runCatching {
+            cookieJar.saveFromResponse(
+                SYNERGIA_ROOT_URL,
+                listOf(
+                    okhttp3.Cookie.Builder()
+                        .name("oauth_token")
+                        .value(refreshToken)
+                        .hostOnlyDomain("synergia.librus.pl")
+                        .path("/")
+                        .secure()
+                        .httpOnly()
+                        .build()
+                )
+            )
+        }
     }
 
     private data class ApiRootProbe(

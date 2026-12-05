@@ -93,8 +93,11 @@ class LibrusMessagesRepository(
                 "page" to page.toString(), "limit" to limit.toString(), "sort" to "date:DESC"
             )))
         }.getOrNull() ?: return LibrusMessagesResult.Failure("inbox_api=request_unavailable")
-        val response = runCatching { executor.execute(request) }.getOrNull()
-            ?: return LibrusMessagesResult.Failure("inbox_api=transport_error")
+        var inboxError = ""
+        val response = runCatching { executor.execute(request) }
+            .onFailure { inboxError = it.javaClass.simpleName }
+            .getOrNull()
+            ?: return LibrusMessagesResult.Failure("inbox_api=transport_error:$inboxError")
         val endpoint = "${response.finalUrl.host}${response.finalUrl.encodedPath}"
         if (response.statusCode == 401 || response.statusCode == 403 ||
             (response.statusCode in 200..299 && isHtmlResponse(response.contentType, response.body))
@@ -119,7 +122,11 @@ class LibrusMessagesRepository(
             )).newBuilder().header("Accept", "application/json").build()
         }.getOrNull()
         if (synergia != null) {
-            val response = runCatching { executor.execute(synergia) }.getOrNull()
+            var synergiaError = ""
+            val response = runCatching { executor.execute(synergia) }
+                .onFailure { synergiaError = it.javaClass.simpleName }
+                .getOrNull()
+            if (response == null) lastDiagnostic = "inbox_synergia=exception:$synergiaError"
             if (response != null && response.statusCode in 200..299 &&
                 !isHtmlResponse(response.contentType, response.body)) {
                 val parsed = parseJsonMessages(response.body, sent = false)

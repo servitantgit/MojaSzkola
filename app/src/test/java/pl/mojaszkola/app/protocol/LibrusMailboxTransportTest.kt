@@ -169,6 +169,34 @@ class LibrusMailboxTransportTest {
     }
 
     @Test
+    fun permitsGatewayRootMessageCollectionAndDetailOnly() {
+        server.enqueue(MockResponse(code = 200, body = """{"data":[]}"""))
+        server.enqueue(MockResponse(code = 200, body = """{"data":{}}"""))
+        val list = Request.Builder()
+            .url("https://synergia.librus.pl/gateway/api/2.0/Messages?page=1&limit=80")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        assertEquals(200, transport.execute(list).statusCode)
+        val detail = Request.Builder()
+            .url("https://synergia.librus.pl/gateway/api/2.0/Messages/123456")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        assertEquals(200, transport.execute(detail).statusCode)
+        assertEquals(2, server.requestCount)
+
+        listOf("Users", "Messages/abc", "Messages/0").forEach { tail ->
+            val disallowed = Request.Builder()
+                .url("https://synergia.librus.pl/gateway/api/2.0/$tail")
+                .get()
+                .build()
+            assertThrows(CatalogValidationException::class.java) { transport.execute(disallowed) }
+        }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun rejectsUntrustedHostsAndArbitraryHeaders() {
         val untrusted = Request.Builder().url("https://example.com/api/inbox/messages").get().build()
         assertThrows(CatalogValidationException::class.java) { transport.execute(untrusted) }
