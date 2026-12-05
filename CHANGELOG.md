@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.58] - 2026-12-05
+
+- Match the verified WolnaSzkola mailbox login flow when selecting the authenticated Synergia API root: probe `/Me` on Gateway, API v2, then API v3, and request `/Auth/AutoLoginToken` only from the first successful JSON root.
+- Add a regression test for Gateway 404 and API v2 401 followed by successful API v3 authentication.
+- Bump Android `versionName` to `0.1.58` and `versionCode` to `60`.
+
 ## [0.1.57] - 2026-12-05
 
 - Fix mailbox session hand-off: copied Synergia cookies use `Path=/` on `wiadomosci.librus.pl`, ensuring gateway-scoped session cookies reach the `/api/inbox` and sent-message endpoints.
