@@ -61,6 +61,30 @@
       "path": "/Auth/UserInfo/{id}"
     },
     {
+      "id": "messages-token-info-api-v2",
+      "method": "GET",
+      "baseUrlId": "api-v2",
+      "path": "/Auth/TokenInfo/"
+    },
+    {
+      "id": "messages-user-info-api-v2",
+      "method": "GET",
+      "baseUrlId": "api-v2",
+      "path": "/Auth/UserInfo/{id}"
+    },
+    {
+      "id": "messages-token-info-api-v3",
+      "method": "GET",
+      "baseUrlId": "api-v3",
+      "path": "/Auth/TokenInfo/"
+    },
+    {
+      "id": "messages-user-info-api-v3",
+      "method": "GET",
+      "baseUrlId": "api-v3",
+      "path": "/Auth/UserInfo/{id}"
+    },
+    {
       "id": "messages-bootstrap-wiadomosci2",
       "method": "GET",
       "url": "https://synergia.librus.pl/wiadomosci2"

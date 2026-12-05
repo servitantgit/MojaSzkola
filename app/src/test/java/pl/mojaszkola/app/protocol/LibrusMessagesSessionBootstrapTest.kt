@@ -28,6 +28,10 @@ class LibrusMessagesSessionBootstrapTest {
             {"id":"messages-refresh-token","method":"GET","url":"https://synergia.librus.pl/refreshToken"},
             {"id":"token-info","method":"GET","url":"https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"},
             {"id":"messages-user-info","method":"GET","baseUrlId":"gateway","path":"/Auth/UserInfo/{id}"},
+            {"id":"messages-token-info-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Auth/TokenInfo/"},
+            {"id":"messages-user-info-api-v2","method":"GET","baseUrlId":"api-v2","path":"/Auth/UserInfo/{id}"},
+            {"id":"messages-token-info-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Auth/TokenInfo/"},
+            {"id":"messages-user-info-api-v3","method":"GET","baseUrlId":"api-v3","path":"/Auth/UserInfo/{id}"},
             {"id":"messages-bootstrap-wiadomosci2","method":"GET","url":"https://synergia.librus.pl/wiadomosci2"},
             {"id":"messages-bootstrap-wiadomosci3","method":"GET","url":"https://synergia.librus.pl/wiadomosci3"},
             {"id":"messages-session-me","method":"GET","baseUrlId":"messages","path":"/me"},
@@ -67,6 +71,9 @@ class LibrusMessagesSessionBootstrapTest {
                     ))
                     LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
                 }
+                "/gateway/api/2.0/Me" -> LibrusAuthenticationHttpResponse(
+                    200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url
+                )
                 "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
                     200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""",
                     "application/json", null, request.url
@@ -97,6 +104,7 @@ class LibrusMessagesSessionBootstrapTest {
         assertEquals(
             listOf(
                 "/refreshToken",
+                "/gateway/api/2.0/Me",
                 "/gateway/api/2.0/Auth/TokenInfo/",
                 "/gateway/api/2.0/Auth/UserInfo/LID-AUTH-USER-TEST-123",
                 "/wiadomosci2",
@@ -143,21 +151,23 @@ class LibrusMessagesSessionBootstrapTest {
             val path = request.url.encodedPath
             visited += path
             when (path) {
-                "/gateway/api/2.0/Me", "/2.0/Me", "/3.0/Me" ->
-                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
-                "/gateway/api/2.0/Auth/AutoLoginToken" ->
-                    LibrusAuthenticationHttpResponse(404, """{"error":"not found"}""", "application/json", null, request.url)
-                "/2.0/Auth/AutoLoginToken" ->
+                "/gateway/api/2.0/Me" ->
                     LibrusAuthenticationHttpResponse(401, """{"error":"unauthorized"}""", "application/json", null, request.url)
+                "/2.0/Me" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "text/plain", null, request.url)
+                "/2.0/Auth/AutoLoginToken" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Token":"synthetic-token"}""", "text/plain", null, request.url)
+                "/3.0/Me" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
                 "/3.0/Auth/AutoLoginToken" ->
-                    LibrusAuthenticationHttpResponse(200, """{"Token":"synthetic-token"}""", "application/json", null, request.url)
+                    LibrusAuthenticationHttpResponse(200, """{"Token":"must-not-be-used"}""", "application/json", null, request.url)
                 "/loguj/synthetic-token", "/nowy/inbox" ->
                     LibrusAuthenticationHttpResponse(200, "<html>ok</html>", "text/html", null, request.url)
                 "/refreshToken" ->
                     LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
-                "/gateway/api/2.0/Auth/TokenInfo/" ->
+                "/2.0/Auth/TokenInfo/" ->
                     LibrusAuthenticationHttpResponse(200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url)
-                "/gateway/api/2.0/Auth/UserInfo/TEST-USER" ->
+                "/2.0/Auth/UserInfo/TEST-USER" ->
                     LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
                 "/wiadomosci2", "/wiadomosci3" ->
                     LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
@@ -172,12 +182,11 @@ class LibrusMessagesSessionBootstrapTest {
         )
 
         assertTrue(recovery.ready)
-        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/gateway/api/2.0/Auth/AutoLoginToken"))
-        assertTrue(visited.indexOf("/gateway/api/2.0/Auth/AutoLoginToken") < visited.indexOf("/2.0/Me"))
+        assertTrue(visited.indexOf("/gateway/api/2.0/Me") < visited.indexOf("/2.0/Me"))
         assertTrue(visited.indexOf("/2.0/Me") < visited.indexOf("/2.0/Auth/AutoLoginToken"))
-        assertTrue(visited.indexOf("/2.0/Auth/AutoLoginToken") < visited.indexOf("/3.0/Me"))
-        assertTrue(visited.indexOf("/3.0/Me") < visited.indexOf("/3.0/Auth/AutoLoginToken"))
-        assertTrue(recovery.diagnostic.contains("messages_auto_login_token_root=api-v3"))
+        assertFalse(visited.contains("/3.0/Me"))
+        assertFalse(visited.contains("/3.0/Auth/AutoLoginToken"))
+        assertTrue(recovery.diagnostic.contains("messages_auto_login_token_root=api-v2"))
         assertFalse(recovery.diagnostic.contains("synthetic-token"))
     }
 
@@ -196,6 +205,9 @@ class LibrusMessagesSessionBootstrapTest {
                     ))
                     LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
                 }
+                "/gateway/api/2.0/Me" -> LibrusAuthenticationHttpResponse(
+                    200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url
+                )
                 "/gateway/api/2.0/Auth/TokenInfo/" -> LibrusAuthenticationHttpResponse(
                     200, """{"UserIdentifier":"LID-AUTH-USER-TEST-123"}""", "application/json", null, request.url
                 )
@@ -256,6 +268,8 @@ class LibrusMessagesSessionBootstrapTest {
                     LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
                 "/gateway/api/2.0/Auth/AutoLoginToken", "/2.0/Auth/AutoLoginToken", "/3.0/Auth/AutoLoginToken" ->
                     LibrusAuthenticationHttpResponse(404, """{"error":"not found"}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Me" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url)
                 "/gateway/api/2.0/Auth/TokenInfo/" ->
                     LibrusAuthenticationHttpResponse(200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url)
                 "/gateway/api/2.0/Auth/UserInfo/TEST-USER" ->

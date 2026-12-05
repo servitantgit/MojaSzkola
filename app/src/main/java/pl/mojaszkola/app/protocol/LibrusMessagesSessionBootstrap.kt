@@ -29,14 +29,15 @@ class LibrusMessagesSessionBootstrap(
         // Match WolnaSzkola: Synergia activation and HTML page visits are
         // best-effort preparation, not proof or a gate for messages API auth.
         val refresh = execute(REFRESH_TOKEN_ENDPOINT_ID)
-        val tokenInfo = execute(TOKEN_INFO_ENDPOINT_ID)
+        val apiRoot = resolveApiRoot()
+        val tokenInfo = apiRoot?.let { execute(it.tokenInfoEndpointId) }
         val tokenData = tokenInfo?.body?.let { body ->
             runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
         }
         val tokenObject = tokenData?.get("data") as? JsonObject ?: tokenData
         val userIdentifier = (tokenObject?.get("UserIdentifier") as? JsonPrimitive)?.content?.trim().orEmpty()
-        val userInfo = if (userIdentifier.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
-            execute(USER_INFO_ENDPOINT_ID, mapOf("id" to userIdentifier))
+        val userInfo = if (apiRoot != null && userIdentifier.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
+            execute(apiRoot.userInfoEndpointId, mapOf("id" to userIdentifier))
         } else null
 
         val wiadomosci2 = execute(WIADOMOSCI2_ENDPOINT_ID)
@@ -53,6 +54,7 @@ class LibrusMessagesSessionBootstrap(
         val cookieTrace = "messages_proactive_copied=${proactivelyCopied.joinToString(",").ifBlank { "none" }}; messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none" }}"
         val trace = listOfNotNull(
             refresh?.let { "messages_refresh_token=${stage(it, includePath = true)}" },
+            apiRoot?.let { "messages_api_root=${it.label}" },
             tokenInfo?.let { "token_info=${stage(it, includePath = true)}" },
             userInfo?.let { "user_info=${stage(it)}" },
             handoffTrace("wiadomosci2", wiadomosci2),
@@ -201,34 +203,37 @@ class LibrusMessagesSessionBootstrap(
     private data class ApiRootProbe(
         val label: String,
         val meEndpointId: String,
+        val tokenInfoEndpointId: String,
+        val userInfoEndpointId: String,
         val autoLoginTokenEndpointId: String
     )
 
     /**
-     * A successful /Me response does not guarantee that the same root exposes
-     * /Auth/AutoLoginToken. Probe the actual token endpoint on every candidate
-     * and accept a root only when it returns a parseable token. Gateway /Me can
-     * work while Gateway AutoLoginToken returns 404.
+     * Selects the first API root with a valid /Me response in the same order as
+     * WolnaSzkola loginNumericOAuth. All subsequent activation calls use this root.
      */
-    private fun resolveAutoLoginToken(): Pair<ApiRootProbe, LibrusAuthenticationHttpResponse>? {
+    private fun resolveApiRoot(): ApiRootProbe? {
         val probes = listOf(
-            ApiRootProbe("gateway", API_ROOT_GATEWAY_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_ENDPOINT_ID),
-            ApiRootProbe("api-v2", API_ROOT_V2_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID),
-            ApiRootProbe("api-v3", API_ROOT_V3_ME_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID)
+            ApiRootProbe("gateway", API_ROOT_GATEWAY_ME_ENDPOINT_ID, TOKEN_INFO_ENDPOINT_ID,
+                USER_INFO_ENDPOINT_ID, AUTO_LOGIN_TOKEN_ENDPOINT_ID),
+            ApiRootProbe("api-v2", API_ROOT_V2_ME_ENDPOINT_ID, TOKEN_INFO_API_V2_ENDPOINT_ID,
+                USER_INFO_API_V2_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID),
+            ApiRootProbe("api-v3", API_ROOT_V3_ME_ENDPOINT_ID, TOKEN_INFO_API_V3_ENDPOINT_ID,
+                USER_INFO_API_V3_ENDPOINT_ID, AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID)
         )
-        for (probe in probes) {
-            val me = execute(probe.meEndpointId) ?: continue
-            if (me.statusCode !in 200..299 || !isJson(me.contentType) || me.body.isNullOrBlank()) continue
-            if (runCatching { json.parseToJsonElement(me.body!!) }.isFailure) continue
-
-            val tokenResponse = execute(probe.autoLoginTokenEndpointId) ?: continue
-            if (tokenResponse.statusCode !in 200..299 ||
-                !isJson(tokenResponse.contentType) ||
-                tokenResponse.body.isNullOrBlank()
-            ) continue
-            if (extractAutoLoginToken(tokenResponse.body) != null) return probe to tokenResponse
+        return probes.firstOrNull { probe ->
+            val me = execute(probe.meEndpointId)
+            me != null && me.statusCode in 200..299 && !me.body.isNullOrBlank() &&
+                runCatching { json.parseToJsonElement(me.body!!) }.isSuccess
         }
-        return null
+    }
+
+    private fun resolveAutoLoginToken(): Pair<ApiRootProbe, LibrusAuthenticationHttpResponse>? {
+        val probe = resolveApiRoot() ?: return null
+        val tokenResponse = execute(probe.autoLoginTokenEndpointId) ?: return null
+        if (tokenResponse.statusCode !in 200..299 || tokenResponse.body.isNullOrBlank()) return null
+        if (extractAutoLoginToken(tokenResponse.body) == null) return null
+        return probe to tokenResponse
     }
 
     private fun extractAutoLoginToken(body: String?): String? {
@@ -284,6 +289,10 @@ class LibrusMessagesSessionBootstrap(
         const val REFRESH_TOKEN_ENDPOINT_ID = "messages-refresh-token"
         const val TOKEN_INFO_ENDPOINT_ID = "token-info"
         const val USER_INFO_ENDPOINT_ID = "messages-user-info"
+        const val TOKEN_INFO_API_V2_ENDPOINT_ID = "messages-token-info-api-v2"
+        const val USER_INFO_API_V2_ENDPOINT_ID = "messages-user-info-api-v2"
+        const val TOKEN_INFO_API_V3_ENDPOINT_ID = "messages-token-info-api-v3"
+        const val USER_INFO_API_V3_ENDPOINT_ID = "messages-user-info-api-v3"
         const val WIADOMOSCI2_ENDPOINT_ID = "messages-bootstrap-wiadomosci2"
         const val WIADOMOSCI3_ENDPOINT_ID = "messages-bootstrap-wiadomosci3"
         const val MESSAGES_ME_ENDPOINT_ID = "messages-session-me"
