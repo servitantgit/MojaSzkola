@@ -139,12 +139,35 @@ class LibrusMessagesSessionBootstrap(
      * and then the regular bootstrap sequence.
      */
     private fun establishWithAutoLoginToken(): Result {
-        val tokenResponse = execute(AUTO_LOGIN_TOKEN_ENDPOINT_ID)
-            ?: return Result(false, "messages_auto_login_token=transport_error")
-        if (tokenResponse.statusCode !in 200..299 || !isJson(tokenResponse.contentType) || tokenResponse.body.isNullOrBlank()) {
-            return Result(false, "messages_auto_login_token=${stage(tokenResponse, includePath = true)}")
+        // WolnaSzkola uses the API root selected for the authenticated account.
+        // This app does not persist that selected root, so try the same supported roots
+        // in reference order. A 404 means this route is absent on that root, not that
+        // the Synergia session is invalid; continue to the next root.
+        val candidates = listOf(
+            AUTO_LOGIN_TOKEN_ENDPOINT_ID to "gateway",
+            AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID to "api-v2",
+            AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID to "api-v3"
+        )
+        var tokenResponse: LibrusAuthenticationHttpResponse? = null
+        var tokenRoot = "unknown"
+        for ((endpointId, rootLabel) in candidates) {
+            val response = execute(endpointId) ?: continue
+            tokenResponse = response
+            tokenRoot = rootLabel
+            if (response.statusCode != 404) break
         }
-        val payload = runCatching { json.parseToJsonElement(tokenResponse.body!!) as? JsonObject }.getOrNull()
+        val resolvedTokenResponse = tokenResponse
+            ?: return Result(false, "messages_auto_login_token=transport_error")
+        if (resolvedTokenResponse.statusCode !in 200..299 ||
+            !isJson(resolvedTokenResponse.contentType) ||
+            resolvedTokenResponse.body.isNullOrBlank()
+        ) {
+            return Result(
+                false,
+                "messages_auto_login_token=${stage(resolvedTokenResponse, includePath = true)}; messages_auto_login_token_root=$tokenRoot"
+            )
+        }
+        val payload = runCatching { json.parseToJsonElement(resolvedTokenResponse.body!!) as? JsonObject }.getOrNull()
             ?: return Result(false, "messages_auto_login_token_json=invalid")
         val data = payload["data"] as? JsonObject ?: payload
         val nested = data["AutoLoginToken"] as? JsonObject
@@ -180,7 +203,7 @@ class LibrusMessagesSessionBootstrap(
         val cookieNames = cookieJar.cookieNamesForRequest(MESSAGES_API_URL)
         val cookieTrace = "messages_cookie_names=${cookieNames.joinToString(",").ifBlank { "none"}}; messages_handoff_copied_cookie_names=${copiedCookieNames.joinToString(",").ifBlank { "none" }}"
         return retry.copy(
-            diagnostic = "${retry.diagnostic}; auto_login_token_status=${tokenResponse.statusCode}; messages_login=${stage(login)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; $cookieTrace"
+            diagnostic = "${retry.diagnostic}; auto_login_token_status=${resolvedTokenResponse.statusCode}; messages_auto_login_token_root=$tokenRoot; messages_login=${stage(login)}; messages_inbox_page=${stage(inboxPage, includePath = true)}; $cookieTrace"
         )
     }
 
@@ -219,6 +242,8 @@ class LibrusMessagesSessionBootstrap(
         const val WIADOMOSCI3_ENDPOINT_ID = "messages-bootstrap-wiadomosci3"
         const val MESSAGES_ME_ENDPOINT_ID = "messages-session-me"
         const val AUTO_LOGIN_TOKEN_ENDPOINT_ID = "messages-auto-login-token"
+        const val AUTO_LOGIN_TOKEN_API_V2_ENDPOINT_ID = "messages-auto-login-token-api-v2"
+        const val AUTO_LOGIN_TOKEN_API_V3_ENDPOINT_ID = "messages-auto-login-token-api-v3"
         const val MESSAGES_LOGIN_TOKEN_ENDPOINT_ID = "messages-login-token"
         const val MESSAGES_INBOX_PAGE_ENDPOINT_ID = "messages-inbox-page"
         private val MESSAGES_API_URL = "https://wiadomosci.librus.pl/api/".toHttpUrl()
