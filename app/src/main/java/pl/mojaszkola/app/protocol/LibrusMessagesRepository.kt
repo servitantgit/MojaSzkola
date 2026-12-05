@@ -1044,8 +1044,7 @@ class LibrusMessagesRepository(
         val text = body.orEmpty().trimStart()
         return type.contains("text/html", ignoreCase = true) ||
             type.contains("application/xhtml+xml", ignoreCase = true) ||
-            text.startsWith("<!doctype html", ignoreCase = true) ||
-            text.startsWith("<html", ignoreCase = true)
+            text.startsWith("<")
     }
 
     private fun isJson(value: String?): Boolean =

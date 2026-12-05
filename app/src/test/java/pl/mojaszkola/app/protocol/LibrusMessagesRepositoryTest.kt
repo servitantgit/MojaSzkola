@@ -184,7 +184,7 @@ class LibrusMessagesRepositoryTest {
     @Test fun sentApiHtmlIsTreatedAsLostMessagesSessionBeforeSynergiaFallback() {
         val repository = LibrusMessagesRepository(factory, LibrusAuthenticationExecutor { request ->
             LibrusAuthenticationHttpResponse(
-                200, "<html><title>Login</title></html>", "text/html", null, request.url
+                200, "<html><title>Login</title></html>", "text/plain", null, request.url
             )
         }, MemoryCache())
 
