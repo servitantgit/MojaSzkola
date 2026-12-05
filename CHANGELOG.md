@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.56] - 2026-12-05
+
+- Align mailbox recovery with the verified WolnaSzkola sequence: refresh OAuth before AutoLoginToken, accept the refreshed token from Set-Cookie or response body, and copy all Synergia-host cookies to the messages host while preserving cookie paths.
+- Retry the actual inbox/sent JSON API after hand-off and after one full saved-credential re-login; recovery is successful only when a live JSON response is received.
+- Treat HTTP 403 and HTML responses from the sent API as session failures and add focused tests for refresh ordering, body-token parsing, cookie hand-off, and the second recovery stage.
+- Bump Android `versionName` to `0.1.56` and `versionCode` to `58`.
+
 ## [0.1.53] - 2026-12-04
 
 - Match the proven WolnaSzkola mailbox session bootstrap by requesting `/refreshToken` before TokenInfo and the remaining Wiadomości handoff.
