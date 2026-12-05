@@ -19,7 +19,8 @@ class LibrusMessagesSessionBootstrap(
     data class Result(
         val ready: Boolean,
         val diagnostic: String,
-        val requiresReauthentication: Boolean = false
+        val requiresReauthentication: Boolean = false,
+        val apiResult: LibrusMessagesResult? = null
     )
 
     fun establish(): Boolean = establishWithDiagnostics().ready
@@ -66,31 +67,57 @@ class LibrusMessagesSessionBootstrap(
      */
     fun recoverAfterApiUnauthorized(
         reauthenticate: () -> Boolean,
-        validateInbox: () -> Boolean
+        validateInbox: () -> LibrusMessagesResult
     ): Result {
         val tokenRecovery = establishWithAutoLoginToken()
-        if (tokenRecovery.ready && runCatching(validateInbox).getOrDefault(false)) {
-            return tokenRecovery.copy(diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success; inbox_retry=success")
+        if (tokenRecovery.ready) {
+            val firstResult = runCatching(validateInbox).getOrNull()
+            if (firstResult.isLiveMessagesApiSuccess()) {
+                return tokenRecovery.copy(
+                    ready = true,
+                    diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=success; inbox_retry=success",
+                    apiResult = firstResult
+                )
+            }
+            // Only a repeated authentication failure justifies a password re-login.
+            // Transport, server, or malformed-response failures are not session expiry.
+            if (firstResult != LibrusMessagesResult.Unauthorized) {
+                return tokenRecovery.copy(
+                    ready = false,
+                    diagnostic = "${tokenRecovery.diagnostic}; inbox_retry=not_authenticated_or_unavailable",
+                    apiResult = firstResult
+                )
+            }
         }
 
         val authenticated = runCatching(reauthenticate).getOrDefault(false)
         if (!authenticated) {
             return tokenRecovery.copy(
                 ready = false,
-                diagnostic = "${tokenRecovery.diagnostic}; auto_login_token=${if (tokenRecovery.ready) "handoff_only" else "failed"}; inbox_retry=failed; reauthentication=failed"
+                diagnostic = "${tokenRecovery.diagnostic}; full_reauthentication=failed"
             )
         }
 
-        // Full Synergia re-login is attempt 1. Repeat the same refresh +
-        // AutoLoginToken + messages-domain hand-off before validating the API.
+        // Full Synergia re-login is attempt 1. Repeat refresh + AutoLoginToken +
+        // messages-domain hand-off, then validate the real messages API once more.
         val retry = establishWithAutoLoginToken()
-        val inboxReady = retry.ready && runCatching(validateInbox).getOrDefault(false)
+        if (!retry.ready) {
+            return retry.copy(
+                ready = false,
+                diagnostic = "${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=handoff_failed"
+            )
+        }
+        val secondResult = runCatching(validateInbox).getOrNull()
+        val inboxReady = secondResult.isLiveMessagesApiSuccess()
         return retry.copy(
             ready = inboxReady,
-            diagnostic = "${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=${if (inboxReady) "success" else "failed"}"
+            diagnostic = "${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=${if (inboxReady) "success" else "failed"}",
+            apiResult = secondResult
         )
     }
 
+    private fun LibrusMessagesResult?.isLiveMessagesApiSuccess(): Boolean =
+        this is LibrusMessagesResult.Success && !fromCache && diagnostic == null
 
 
     /**
