@@ -151,7 +151,7 @@ class LibrusMessagesSessionBootstrapTest {
         val result = bootstrap.establishWithDiagnostics()
 
         assertTrue(result.ready)
-        assertTrue(jar.cookieNamesForHost("synergia.librus.pl").contains("cookiesession1"))
+        assertTrue(jar.cookieNamesForHost("https://synergia.librus.pl/".toHttpUrl()).contains("cookiesession1"))
         assertTrue(jar.cookieNamesForRequest(messagesUrl).isEmpty())
         assertFalse(result.diagnostic.contains("messages_proactive_copied"))
     }
