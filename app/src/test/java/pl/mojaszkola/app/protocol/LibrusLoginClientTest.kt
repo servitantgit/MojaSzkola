@@ -68,6 +68,42 @@ class LibrusLoginClientTest {
     }
 
     @Test
+    fun doesNotFollowCredentialPostLocationBeforeTwoFactorAndPerformLogin() {
+        val jar = LibrusCookieJar()
+        val executor = RecordingExecutor { request ->
+            when {
+                request.url.encodedPath == "/loguj/portalRodzina" ->
+                    LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+                request.method == "POST" -> {
+                    jar.saveFromResponse(apiUrl, sessionCookies())
+                    LibrusAuthenticationHttpResponse(
+                        302,
+                        "",
+                        "text/html",
+                        "https://synergia.librus.pl/gateway/",
+                        apiUrl
+                    )
+                }
+                request.url.encodedPath == "/OAuth/Authorization/2FA" ->
+                    LibrusAuthenticationHttpResponse(200, "2fa", "text/html", null, request.url)
+                request.url.encodedPath == "/OAuth/Authorization/PerformLogin" ->
+                    LibrusAuthenticationHttpResponse(200, "perform", "text/html", null, request.url)
+                request.url.encodedPath == "/OAuth/Authorization/Grant" ->
+                    LibrusAuthenticationHttpResponse(200, "grant", "text/html", null, request.url)
+                else -> throw AssertionError("Unexpected request: ${request.method} ${request.url}")
+            }
+        }
+
+        client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
+
+        assertEquals(5, executor.requests.size)
+        assertFalse(executor.requests.any { it.url.encodedPath == "/gateway/" })
+        assertEquals("/OAuth/Authorization/2FA", executor.requests[2].url.encodedPath)
+        assertEquals("/OAuth/Authorization/PerformLogin", executor.requests[3].url.encodedPath)
+        assertEquals("/OAuth/Authorization/Grant", executor.requests[4].url.encodedPath)
+    }
+
+    @Test
     fun rejectsLoginWhenRequiredGatewaySessionCookiesAreMissing() {
         val jar = LibrusCookieJar()
         val executor = RecordingExecutor { request ->
