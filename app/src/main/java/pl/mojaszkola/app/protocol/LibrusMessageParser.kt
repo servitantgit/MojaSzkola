@@ -211,13 +211,13 @@ object LibrusMessageParser {
         val withoutScripts = Regex("<(script|style)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
             .replace(html, " ")
         val withBreaks = Regex("<br\\s*/?>|</(p|div|li|tr|h[1-6])>", RegexOption.IGNORE_CASE)
-            .replace(withoutScripts, "\\n")
+            .replace(withoutScripts, "\n")
         val plain = Regex("<[^>]+>").replace(withBreaks, " ")
         return decodeEntities(plain)
             .replace('\r', '\n')
             .replace(Regex("[\\t ]+"), " ")
-            .replace(Regex(" *\\n *"), "\\n")
-            .replace(Regex("\\n{3,}"), "\\n\\n")
+            .replace(Regex(" *\\n *"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
     }
 
