@@ -59,7 +59,7 @@ References:
 - https://github.com/FlakM/librus-rs
 - https://github.com/Mati365/librus-api/issues/32
 
-The earlier MojaSzkola mailbox implementation was removed on 2026-12-06 after repeated real-account failures. Its replacement currently implements only the initial native Kotlin session/bootstrap layer and raw inbox JSON request: selected API-root discovery, TokenInfo/UserInfo activation, refreshToken, AutoLoginToken hand-off, cookie transfer after hand-off, inbox retry, and one saved-credential reauthentication stage. Inbox parsing/cache, sent, details, recipients, compose/reply, and UI remain to be implemented. Do not treat the historical implementation description below as current app behavior.
+The earlier MojaSzkola mailbox implementation was removed on 2026-12-06 after repeated real-account failures. Its replacement now implements a native Kotlin read-only backend: selected API-root discovery, TokenInfo/UserInfo activation, refreshToken, AutoLoginToken hand-off, cookie transfer after hand-off, inbox JSON parsing, sent-folder JSON routes, message detail JSON and legacy HTML parsing, and one saved-credential reauthentication stage. Persistent cache, legacy folder-list fallback, recipients, compose/reply, and UI remain to be implemented. Do not treat the historical implementation description below as current app behavior.
 
 The full working reference is `https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts`; HTML parsing and form behavior are in `src/librus/scrape.ts`. These are unofficial behavioral references, not official API documentation. The Kotlin implementation is an independent port of the observed flow, not a literal code copy.
 

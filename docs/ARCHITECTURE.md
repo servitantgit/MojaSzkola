@@ -64,7 +64,7 @@ Implemented first backend stage:
 - If the retry still fails, the account's saved credentials may be used for one full reauthentication and a final inbox retry.
 - The client is account-scoped in `AppContainer`; login/logout/removal invalidates its selected API root and readiness state.
 
-Not yet implemented: inbox JSON normalization and cache, sent folder, announcements, message detail, recipient discovery, compose/reply, and the Messages UI. `loadLibrusMessagesInbox` currently returns a parsed raw JSON payload for the next implementation stage. Do not claim mailbox feature parity or release readiness based on this partial backend. The observed Librus endpoints remain unofficial and may change. Tokens, cookie values, credentials, identifiers, response bodies, and message content must never enter logs or diagnostics.
+Still not implemented: legacy inbox/sent list HTML fallback, persistent mailbox cache, recipient discovery, compose/reply, and the Messages UI. `loadLibrusMessagesInbox`, `loadLibrusSentMessages`, and `loadLibrusMessageDetail` expose the current read-only backend. Do not claim mailbox feature parity or release readiness based on this partial backend. The observed Librus endpoints remain unofficial and may change. Tokens, cookie values, credentials, identifiers, response bodies, and message content must never enter logs or diagnostics.
 
 ## User-created additional weekly activities
 
@@ -286,13 +286,13 @@ The Android implementation must keep one selected Synergia API root for a mailbo
 
 Cookie transfer is a hand-off operation, not ordinary bootstrap behavior: do not proactively clone Synergia cookies to the messages host. After a successful AutoLoginToken visit to `wiadomosci.librus.pl/loguj/{token}`, copy the Synergia cookies to the messages host, visit `/nowy/inbox`, and re-activate the messages session. Validate recovery with the actual messages SPA inbox/outbox endpoint, never with `/api/me` alone.
 
-The implemented first-stage network sequence is:
+The implemented read-only network sequence is:
 1. Select the first successful `/Me` root: Gateway → API v2 → API v3.
 2. Initial Wiadomości preparation: `/refreshToken` → TokenInfo → UserInfo → `/wiadomosci2` → `/wiadomosci3`.
-3. Inbox: `/api/inbox/messages?page=1&limit=80&sort=date:DESC`, with the same-origin `/nowy/inbox` Referer.
-4. On inbox 401/403/HTML: `/refreshToken` → AutoLoginToken on the selected root → `/loguj/{token}` → copy all Synergia cookies to the messages host → `/nowy/inbox` → repeat preparation → retry inbox. If retry fails, perform one saved-credential re-login and retry.
-5. Later stages must add the documented sent/detail/recipient/compose behavior above, with tests before any UI or release claim.
+3. Inbox: `/api/inbox/messages?page=1&limit=80&sort=date:DESC`; sent: `/api/outbox/messages` followed by `/api/sent/messages` when the first response is empty. Requests use the same-origin `/nowy/inbox` Referer.
+4. On messages API 401/403/HTML: `/refreshToken` → AutoLoginToken on the selected root → `/loguj/{token}` → copy all Synergia cookies to the messages host → `/nowy/inbox` → repeat preparation → retry. If retry fails, perform one saved-credential re-login and retry.
+5. Detail: `/api/inbox/messages/{id}` or `/api/outbox/messages/{id}` → legacy Synergia HTML detail → selected-root `/Messages/{id}` JSON fallback.
 
-Valid JSON is parsed independently of Content-Type; HTML is detected from both response headers and body. The current backend is not yet a full mailbox implementation.
+Valid JSON is parsed independently of Content-Type; HTML is detected from both response headers and body. Legacy folder-list fallback, persistent cache, recipient discovery, compose/reply, and the UI are not yet implemented.
 
 **Publication is blocked** until the inbox, sent, detail, recipients, compose, and reply paths have passed automated tests and real-account verification. Unit tests cannot establish that Librus accepts the hand-off on a live account.
