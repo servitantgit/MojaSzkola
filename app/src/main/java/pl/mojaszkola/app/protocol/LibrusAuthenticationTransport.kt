@@ -109,13 +109,13 @@ class LibrusAuthenticationTransport internal constructor(
                 }
 
                 val body = readBoundedBody(response.body?.source())
+                val responseCookies = Cookie.parseAll(currentRequest.url, response.headers)
                 val httpResponse = LibrusAuthenticationHttpResponse(
                     statusCode = response.code,
                     body = body,
                     contentType = response.header("Content-Type"),
                     location = location,
                     finalUrl = currentRequest.url,
-                    val responseCookies = Cookie.parseAll(currentRequest.url, response.headers)
                     setCookieNames = responseCookies.mapTo(linkedSetOf()) { it.name },
                     setCookieMetadata = responseCookies.map { LibrusCookieMetadata(it.name, it.path, it.secure) }
                 )
