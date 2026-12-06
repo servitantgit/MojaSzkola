@@ -117,7 +117,7 @@ internal fun MailboxContent(
     fun openCompose(reply: LibrusMessageSummary? = null) {
         replyTo = reply
         receiver = reply?.senderId?.takeIf { it.isNotBlank() }?.let {
-            LibrusMessageReceiver(it, reply.sender, "Nauczyciele", "nauczyciel")
+            LibrusMessageReceiver(it, reply.sender, "", "")
         }
         topic = if (reply == null) "" else if (reply.subject.startsWith("Re:", true)) reply.subject else "Re: ${reply.subject}"
         body = ""
