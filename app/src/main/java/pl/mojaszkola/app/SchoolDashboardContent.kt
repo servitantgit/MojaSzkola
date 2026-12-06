@@ -104,6 +104,9 @@ internal fun SchoolDashboardContent(
     activeAccountId: String?,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
+    onLoadMessagesInbox: suspend (String) -> pl.mojaszkola.app.protocol.LibrusMessagesInboxResult,
+    onLoadMessagesSent: suspend (String) -> pl.mojaszkola.app.protocol.LibrusMessagesInboxResult,
+    onLoadMessageDetail: suspend (String, String, Boolean) -> pl.mojaszkola.app.protocol.LibrusMessagesDetailResult,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
     childThemeColorId: String,
@@ -121,6 +124,7 @@ internal fun SchoolDashboardContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
+            5 -> MailboxContent(activeAccountId, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail)
         }
     }
 }
@@ -273,6 +277,7 @@ internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Un
         Triple("Розклад", "🗓️", 1),
         Triple("Оцінки", "⭐", 2),
         Triple("Завдання", "📚", 3),
+        Triple("Пошта", "✉️", 5),
         Triple("Ще", "⚙️", 4)
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
