@@ -178,6 +178,13 @@ class LibrusCookieJar : CookieJar {
                     SessionCookieState(it.value, it.hostOnly, it.expiresAt, it.secure, it.httpOnly)
             }
 
+    private fun cookieMatchesResponseHost(cookie: Cookie, url: HttpUrl): Boolean =
+        if (cookie.hostOnly) {
+            cookie.domain == url.host
+        } else {
+            url.host == cookie.domain || url.host.endsWith(".${cookie.domain}")
+        }
+
     private fun isTrustedLibrusUrl(url: HttpUrl): Boolean =
         url.scheme == "https" &&
             url.port == 443 &&
