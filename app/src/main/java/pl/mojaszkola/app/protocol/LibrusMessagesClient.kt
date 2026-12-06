@@ -57,7 +57,7 @@ sealed interface LibrusMessagesSendResult {
     data object Unavailable : LibrusMessagesSendResult
 }
 
-class LibrusMessagesClient(
+class LibrusMessagesClient internal constructor(
     private val cookieJar: LibrusCookieJar,
     private val transport: LibrusAuthenticationExecutor,
     apiRoots: List<String>,
