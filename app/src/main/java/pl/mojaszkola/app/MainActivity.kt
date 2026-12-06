@@ -65,6 +65,8 @@ import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
+import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
+import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
 import pl.mojaszkola.app.update.AppUpdateCheckResult
@@ -181,6 +183,15 @@ class MainActivity : ComponentActivity() {
                 onLoadTimetableWeek = { accountId, weekStart ->
                     withContext(Dispatchers.IO) { container.refreshTimetableWeek(accountId, weekStart) }
                 },
+                onLoadMessagesInbox = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusMessagesInbox(accountId) }
+                },
+                onLoadMessagesSent = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusSentMessages(accountId) }
+                },
+                onLoadMessageDetail = { accountId, messageId, sent ->
+                    withContext(Dispatchers.IO) { container.loadLibrusMessageDetail(accountId, messageId, sent) }
+                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -230,6 +241,9 @@ private fun MojaSzkolaApp(
     onLoadTimetableWeek: suspend (String, String) -> Boolean,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
+    onLoadMessagesInbox: suspend (String) -> LibrusMessagesInboxResult,
+    onLoadMessagesSent: suspend (String) -> LibrusMessagesInboxResult,
+    onLoadMessageDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
@@ -659,6 +673,9 @@ private fun MojaSzkolaApp(
                         activeAccountId = activeAccountId,
                         onLoadAdditionalLessons = onLoadAdditionalLessons,
                         onSaveAdditionalLessons = onSaveAdditionalLessons,
+                        onLoadMessagesInbox = onLoadMessagesInbox,
+                        onLoadMessagesSent = onLoadMessagesSent,
+                        onLoadMessageDetail = onLoadMessageDetail,
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
