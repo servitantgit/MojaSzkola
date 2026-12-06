@@ -49,6 +49,7 @@ class ProtocolAuthenticationRequestFactory(
             .url(url)
             .header("Accept", "application/json, text/javascript, */*; q=0.01")
             .header("X-Requested-With", "XMLHttpRequest")
+            .header("X-Baner", createBanerHeader())
             .header("Origin", "https://api.librus.pl")
             .header("Referer", url.toString())
             .post(body)
@@ -62,12 +63,24 @@ class ProtocolAuthenticationRequestFactory(
             .get()
             .build()
 
-    fun createGrantRequest(): Request =
+    fun createPerformLoginRequest(): Request =
         Request.Builder()
-            .url(OAUTH_GRANT_URL)
+            .url(OAUTH_PERFORM_LOGIN_URL)
             .header("Referer", OAUTH_TWO_FACTOR_URL)
             .get()
             .build()
+
+    fun createGrantRequest(): Request =
+        Request.Builder()
+            .url(OAUTH_GRANT_URL)
+            .header("Referer", OAUTH_PERFORM_LOGIN_URL)
+            .get()
+            .build()
+
+    private fun createBanerHeader(): String {
+        fun encode(value: String): String = value.map { (it.code + 20).toChar() }.joinToString("")
+        return "${encode(kotlin.random.Random.nextDouble().toString())}_${encode(System.currentTimeMillis().toString())}"
+    }
 
     private companion object {
         const val LOGIN_ENDPOINT_ID = "oauth-login"
@@ -77,6 +90,7 @@ class ProtocolAuthenticationRequestFactory(
         const val CLIENT_ID = "46"
         const val OAUTH_LOGIN_URL = "https://api.librus.pl/OAuth/Authorization?client_id=46"
         const val OAUTH_TWO_FACTOR_URL = "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46"
+        const val OAUTH_PERFORM_LOGIN_URL = "https://api.librus.pl/OAuth/Authorization/PerformLogin?client_id=46"
         const val OAUTH_GRANT_URL = "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
         const val PORTAL_RODZINA_URL = "https://synergia.librus.pl/loguj/portalRodzina"
         const val PORTAL_REFERER = "https://portal.librus.pl/"
