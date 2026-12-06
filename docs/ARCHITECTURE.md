@@ -54,17 +54,20 @@ The initial Room cache stores a module identifier, a non-sensitive logical cache
 
 ## Inbox messages
 
-Status as of 2026-12-06: the previous mailbox implementation and UI were removed after repeated real-account failures. The replacement is being built as a fresh native Kotlin implementation based on the observed request sequence in WolnaSzkola, not by copying its TypeScript source.
+Status as of 2026-12-06: the native Kotlin mailbox client and Compose mailbox UI are implemented as an independent port of the observed WolnaSzkola request flow. This is implementation status only; live Librus authorization and end-to-end mailbox behavior remain unverified after the user's repeated 401 reports.
 
-Implemented first backend stage:
-- `LibrusMessagesClient` selects the first API root whose `/Me` returns JSON, in Gateway → API v2 → API v3 order, and retains that root through the mailbox bootstrap and AutoLoginToken hand-off.
-- Initial preparation follows `refreshToken` → TokenInfo/UserInfo on the selected root → Synergia `/wiadomosci2` and `/wiadomosci3`.
-- The inbox API is the session check. `/api/me`, the presence of cookies, or a successful HTML page are not treated as proof of an authenticated messages session.
-- On inbox 401/403 or HTML, recovery follows `refreshToken` → AutoLoginToken on the selected root → `/loguj/{token}` → copy all unexpired Synergia-host cookies to host-only messages-host cookies → `/nowy/inbox` → repeat messages preparation → retry the actual inbox API.
-- If the retry still fails, the account's saved credentials may be used for one full reauthentication and a final inbox retry.
-- The client is account-scoped in `AppContainer`; login/logout/removal invalidates its selected API root and readiness state.
+Implemented:
+- Account-scoped `LibrusMessagesClient` with API-root selection in Gateway → API v2 → API v3 order.
+- Initial messages preparation through `refreshToken`, TokenInfo/UserInfo, and Synergia `/wiadomosci2` and `/wiadomosci3`.
+- Received-message loading from the Wiadomości SPA API, followed by selected-root Synergia JSON and legacy HTML fallbacks.
+- Sent-message loading from SPA outbox/alternate sent routes, followed by legacy `/wiadomosci/6` HTML.
+- Message details, recipient-group and recipient discovery, compose, and reply using the legacy Synergia form flow with live hidden fields and CSRF values.
+- Recovery after messages API 401/403 or HTML: OAuth refresh, selected-root AutoLoginToken hand-off, `/loguj/{token}`, cookie host-copy, `/nowy/inbox`, messages preparation, and a real inbox retry; one saved-credential reauthentication stage follows if needed.
+- The actual inbox/outbox/detail JSON response, not `/api/me`, cookies, or a successful HTML page, determines whether the messages-domain session works.
+- SPA list requests preserve the browser-observed `sort=date:DESC` parameter and same-origin inbox Referer.
+- Synergia HTML fallback rejects login and access-denied pages rather than interpreting them as an empty folder.
 
-Still not implemented: legacy inbox/sent list HTML fallback, persistent mailbox cache, recipient discovery, compose/reply, and the Messages UI. `loadLibrusMessagesInbox`, `loadLibrusSentMessages`, and `loadLibrusMessageDetail` expose the current read-only backend. Do not claim mailbox feature parity or release readiness based on this partial backend. The observed Librus endpoints remain unofficial and may change. Tokens, cookie values, credentials, identifiers, response bodies, and message content must never enter logs or diagnostics.
+Not implemented: a persistent encrypted mailbox cache. Automated tests are synthetic protocol simulations and do not prove that Librus accepts the live account's SSO hand-off. The user's latest device diagnostics still report unauthorized responses during mailbox recovery. Do not claim the mailbox works or publish a release until inbox, sent, details, recipient lookup, send, and reply have been verified against a real Librus account. Tokens, cookie values, credentials, identifiers, response bodies, and message content must never enter logs or diagnostics.
 
 ## User-created additional weekly activities
 
