@@ -186,6 +186,39 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun sentFolderTriesAlternateEndpointWhenOutboxIsEmpty() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.url.toString()
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "text/plain")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                request.url.encodedPath == "/api/outbox/messages" ->
+                    response(request, 200, """{"data":[]}""", "application/json")
+                request.url.encodedPath == "/api/sent/messages" ->
+                    response(request, 200, """{"data":[{"Id":"sent-1","Subject":"Sent","Sender":"Me"}]}""", "application/json")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadSent()
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        val success = result as LibrusMessagesInboxResult.Success
+        assertEquals(listOf("sent-1"), success.messages.map { it.id })
+        assertEquals(LibrusMessageFolder.SENT, success.messages.single().folder)
+        assertTrue(hits.any { it.contains("/api/outbox/messages?") })
+        assertTrue(hits.any { it.contains("/api/sent/messages?") })
+    }
+
+    @Test
     fun rejectsUntrustedApiRoot() {
         val error = runCatching {
             LibrusMessagesClient(sessionJar(), LibrusAuthenticationExecutor { throw IOException() }, listOf("https://example.com/api"))

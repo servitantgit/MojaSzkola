@@ -38,24 +38,42 @@ class LibrusMessagesClient(
 
     fun selectedApiRootForDiagnostics(): String? = selectedApiRoot?.toString()
 
-    fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
+    fun loadInbox(): LibrusMessagesInboxResult =
+        synchronized(lock) { loadMessagesLocked("api/inbox/messages", LibrusMessageFolder.INBOX) }
+
+    /** The reference tries outbox first, then the alternate sent endpoint when the first is empty. */
+    fun loadSent(): LibrusMessagesInboxResult = synchronized(lock) {
+        val outbox = loadMessagesLocked("api/outbox/messages", LibrusMessageFolder.SENT)
+        if (outbox is LibrusMessagesInboxResult.Success && outbox.messages.isNotEmpty()) {
+            outbox
+        } else {
+            val alternate = loadMessagesLocked("api/sent/messages", LibrusMessageFolder.SENT)
+            if (alternate is LibrusMessagesInboxResult.Success || outbox !is LibrusMessagesInboxResult.Success) {
+                alternate
+            } else {
+                outbox
+            }
+        }
+    }
+
+    private fun loadMessagesLocked(path: String, folder: LibrusMessageFolder): LibrusMessagesInboxResult {
         try {
             ensureWiadomosci(force = false)
-            var response = requestInbox()
+            var response = requestMessages(path)
             if (isSessionLost(response)) {
                 wiadomosciReady = false
                 recoverWiadomosciSession()
                 ensureWiadomosci(force = true)
-                response = requestInbox()
+                response = requestMessages(path)
             }
             if (isSessionLost(response)) {
                 wiadomosciReady = false
-                if (reauthenticate?.invoke() != true) return@synchronized LibrusMessagesInboxResult.Unauthorized
+                if (reauthenticate?.invoke() != true) return LibrusMessagesInboxResult.Unauthorized
                 selectedApiRoot = null
                 ensureWiadomosci(force = true)
-                response = requestInbox()
+                response = requestMessages(path)
             }
-            when {
+            return when {
                 isSessionLost(response) || response.statusCode == 401 || response.statusCode == 403 ->
                     LibrusMessagesInboxResult.Unauthorized
                 response.statusCode !in 200..299 -> LibrusMessagesInboxResult.Unavailable
@@ -64,15 +82,15 @@ class LibrusMessagesClient(
                 else -> {
                     val json = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
                     if (json == null) LibrusMessagesInboxResult.InvalidResponse
-                    else LibrusMessagesInboxResult.Success(LibrusMessageParser.parse(json, LibrusMessageFolder.INBOX), json)
+                    else LibrusMessagesInboxResult.Success(LibrusMessageParser.parse(json, folder), json)
                 }
             }
         } catch (_: IOException) {
-            LibrusMessagesInboxResult.Unavailable
+            return LibrusMessagesInboxResult.Unavailable
         } catch (_: CatalogValidationException) {
-            LibrusMessagesInboxResult.InvalidResponse
+            return LibrusMessagesInboxResult.InvalidResponse
         } catch (_: IllegalArgumentException) {
-            LibrusMessagesInboxResult.InvalidResponse
+            return LibrusMessagesInboxResult.InvalidResponse
         }
     }
 
@@ -187,9 +205,9 @@ class LibrusMessagesClient(
         return response.body ?: "{}"
     }
 
-    private fun requestInbox(): LibrusAuthenticationHttpResponse {
+    private fun requestMessages(path: String): LibrusAuthenticationHttpResponse {
         val url = MESSAGES_URL.newBuilder()
-            .addPathSegments("api/inbox/messages")
+            .addPathSegments(path)
             .addQueryParameter("page", "1")
             .addQueryParameter("limit", "80")
             .addQueryParameter("sort", "date:DESC")

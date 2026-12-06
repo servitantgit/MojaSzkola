@@ -357,6 +357,28 @@ class AppContainer(
         return client.loadInbox()
     }
 
+    /** Loads the sent folder with the same account-scoped Wiadomości session. */
+    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val catalog = when (val result = protocolCatalogRepository.refresh()) {
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusMessagesInboxResult.Unavailable
+        }
+        val roots = listOf("gateway", "api-v2", "api-v3").mapNotNull { catalog.baseUrls[it] }
+        if (roots.isEmpty()) return LibrusMessagesInboxResult.InvalidResponse
+        val client = accountMessagesClients.computeIfAbsent(id) {
+            LibrusMessagesClient(
+                cookieJar = accountRuntime(id).cookieJar,
+                transport = accountTransport(id),
+                apiRoots = roots,
+                reauthenticate = { tryAutomaticLibrusReauthentication(id) }
+            )
+        }
+        return client.loadSent()
+    }
+
     /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
     private fun accountTransport(accountId: LibrusAccountId): LibrusAuthenticationTransport {
         return LibrusAuthenticationTransport(accountRuntime(accountId).cookieJar)
