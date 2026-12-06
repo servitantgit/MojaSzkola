@@ -730,7 +730,10 @@ class AppContainer(
                         validateInbox = { repository.loadInboxPrimary() },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
-                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    if (recovery.ready) {
+                        clearMessagesApiUnavailable(id)
+                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
+                    }
                     else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
@@ -787,7 +790,10 @@ class AppContainer(
                         validateInbox = { repository.loadSentPrimary() },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
-                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    if (recovery.ready) {
+                        clearMessagesApiUnavailable(id)
+                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
+                    }
                     else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
@@ -838,7 +844,10 @@ class AppContainer(
                         validateInbox = { repository.loadInboxPrimary() },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
-                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    if (recovery.ready) {
+                        clearMessagesApiUnavailable(id)
+                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
+                    }
                     else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
@@ -886,7 +895,10 @@ class AppContainer(
                         validateInbox = { repository.loadSentPrimary() },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
-                    if (recovery.ready) clearMessagesApiUnavailable(id)
+                    if (recovery.ready) {
+                        clearMessagesApiUnavailable(id)
+                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
+                    }
                     else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
                     val recoveredRepository = createLibrusMessagesRepository(
                         id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
