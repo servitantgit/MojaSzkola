@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -25,11 +29,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import pl.mojaszkola.app.protocol.LibrusMailboxRingBuffer
 import pl.mojaszkola.app.protocol.LibrusMessageDetail
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
 import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
@@ -74,6 +80,8 @@ internal fun MailboxContent(
     var body by remember(accountId) { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var sendStatus by remember { mutableStateOf<String?>(null) }
+    var diagnosticsText by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     suspend fun loadMessages() {
@@ -95,7 +103,15 @@ internal fun MailboxContent(
                 }
                 LibrusMessagesInboxResult.Unauthorized -> {
                     messages = emptyList()
-                    status = "Librus odrzucił dostęp do wiadomości. Wymagane może być ponowne logowanie."
+                    status = "Librus odrzucił dostęp do skrzynki pocztowej. Dotknij komunikatu, aby zobaczyć szczegóły i skopiować diagnostykę."
+                    val events = LibrusMailboxRingBuffer.dump()
+                    diagnosticsText = buildString {
+                        appendLine("MojaSzkola: diagnostyka dostępu do skrzynki Librus")
+                        appendLine("Liczba zapisanych zdarzeń: ${LibrusMailboxRingBuffer.totalCount()}")
+                        appendLine("Wynik: Librus відхилив доступ до скриньки (Unauthorized)")
+                        appendLine()
+                        if (events.isEmpty()) appendLine("Журнал подій порожній.") else events.forEach(::appendLine)
+                    }
                 }
                 LibrusMessagesInboxResult.Unavailable -> {
                     messages = emptyList()
@@ -162,9 +178,17 @@ internal fun MailboxContent(
             if (loading) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
             }
-            status?.let {
-                Card(Modifier.fillMaxWidth()) {
-                    Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            status?.let { message ->
+                val canOpenDiagnostics = message.startsWith("Librus odrzucił dostęp do skrzynki pocztowej")
+                Card(Modifier.fillMaxWidth().then(
+                    if (canOpenDiagnostics) Modifier.clickable { diagnosticsText = diagnosticsText ?: "Журнал діагностики порожній." }
+                    else Modifier
+                )) {
+                    Text(
+                        message,
+                        Modifier.padding(16.dp),
+                        color = if (canOpenDiagnostics) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             messages.forEach { message ->
@@ -223,6 +247,22 @@ internal fun MailboxContent(
             }
             detailStatus?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
+    }
+
+    diagnosticsText?.let { text ->
+        AlertDialog(
+            onDismissRequest = { diagnosticsText = null },
+            title = { Text("Діагностика доступу до пошти") },
+            text = { Text(text, style = MaterialTheme.typography.bodySmall) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("mojaszkola-mailbox-diagnostics", text))
+                    Toast.makeText(context, "Діагностику скопійовано", Toast.LENGTH_SHORT).show()
+                }) { Text("Скопіювати") }
+            },
+            dismissButton = { TextButton(onClick = { diagnosticsText = null }) { Text("Закрити") } }
+        )
     }
 
     if (composeOpen) {
