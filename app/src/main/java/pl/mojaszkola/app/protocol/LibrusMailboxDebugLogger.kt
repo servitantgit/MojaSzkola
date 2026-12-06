@@ -1,8 +1,13 @@
 package pl.mojaszkola.app.protocol
 
 import android.util.Log
-import pl.mojaszkola.app.BuildConfig
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+/**
+ * Єдиний вмикач діагностики поштового модуля. Вимикається одним рядком:
+ * MAILBOX_DIAGNOSTICS_ENABLED = false.
+ */
+internal const val MAILBOX_DIAGNOSTICS_ENABLED = true
 
 internal data class LibrusHttpExchangeDiagnostic(
     val requestHost: String,
@@ -38,7 +43,7 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
     )
 
     fun logExchange(diagnostic: LibrusHttpExchangeDiagnostic) {
-        if (!BuildConfig.DEBUG) return
+        if (!MAILBOX_DIAGNOSTICS_ENABLED) return
 
         val location = diagnostic.location?.let(::safeLocation) ?: "none"
         val line = "http host=${diagnostic.requestHost} path=${safePath(diagnostic.requestPath)} " +
@@ -54,14 +59,14 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
     }
 
     override fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String) {
-        if (!BuildConfig.DEBUG) return
+        if (!MAILBOX_DIAGNOSTICS_ENABLED) return
         val line = "mailbox path=${safePath(path)} status=$statusCode bodyLengthChars=$bodyLengthChars outcome=$outcome"
         Log.d(TAG, line)
         LibrusMailboxRingBuffer.add(line)
     }
 
     override fun logEvent(event: String, outcome: String) {
-        if (!BuildConfig.DEBUG) return
+        if (!MAILBOX_DIAGNOSTICS_ENABLED) return
         val line = "$event outcome=$outcome"
         Log.d(TAG, line)
         LibrusMailboxRingBuffer.add(line)
@@ -71,7 +76,7 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
         sourceCookieNames: Set<String>,
         copiedCookies: List<LibrusCookieMetadata>
     ) {
-        if (!BuildConfig.DEBUG) return
+        if (!MAILBOX_DIAGNOSTICS_ENABLED) return
         val line = "cookie-handoff sourceCount=${sourceCookieNames.size} " +
             "sourceNames=${sourceCookieNames.sorted().joinToString(",")} " +
             "copiedCount=${copiedCookies.size} copiedCookies=${formatCookies(copiedCookies)}"
@@ -80,7 +85,7 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
     }
 
     override fun logTransportFailure(host: String, path: String, failureType: String) {
-        if (!BuildConfig.DEBUG) return
+        if (!MAILBOX_DIAGNOSTICS_ENABLED) return
         val line = "http host=$host path=${safePath(path)} failureType=$failureType"
         Log.d(TAG, line)
         LibrusMailboxRingBuffer.add(line)

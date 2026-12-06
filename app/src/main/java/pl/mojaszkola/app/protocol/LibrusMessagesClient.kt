@@ -15,7 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import pl.mojaszkola.app.BuildConfig
+import pl.mojaszkola.app.protocol.MAILBOX_DIAGNOSTICS_ENABLED
 
 enum class LibrusMessageFolder { INBOX, SENT }
 
@@ -83,6 +83,8 @@ class LibrusMessagesClient internal constructor(
     fun selectedApiRootForDiagnostics(): String? = selectedApiRoot?.toString()
 
     fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
+        diagnostics.logEvent("loadinbox-start",
+            "client=є apiRoots=${roots.size} account=є")
         var wiadomosciError: Exception? = null
         var spaParsedCount = 0
         var spaSessionLost = false
@@ -103,7 +105,7 @@ class LibrusMessagesClient internal constructor(
             wiadomosciError = error
             spaSessionLost = isUnauthorized(error)
         }
-        if (BuildConfig.DEBUG) {
+        if (MAILBOX_DIAGNOSTICS_ENABLED) {
             diagnostics.logEvent("loadinbox-spa", "exceptionType=$spaExceptionType sessionLost=$spaSessionLost parsedCount=$spaParsedCount")
         }
         try {
@@ -122,7 +124,7 @@ class LibrusMessagesClient internal constructor(
                 val html = response.body.orEmpty()
                 val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
-                if (BuildConfig.DEBUG) {
+                if (MAILBOX_DIAGNOSTICS_ENABLED) {
                     diagnostics.logEvent("loadinbox-html", "path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
                 }
                 htmlMessages += parsed
@@ -400,7 +402,7 @@ class LibrusMessagesClient internal constructor(
 
     private fun wiadomosciJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {
         ensureWiadomosci(force = false)
-        if (BuildConfig.DEBUG) {
+        if (MAILBOX_DIAGNOSTICS_ENABLED) {
             val msgUrl = "$MESSAGES$path".toHttpUrlOrNull()
             if (msgUrl != null) {
                 val cookiesBefore = cookieJar.loadForRequest(msgUrl)
@@ -521,7 +523,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     private fun probeUnreadMessagesCount(label: String) {
-        if (!BuildConfig.DEBUG || diagnostics === NoOpLibrusMailboxDiagnostics) return
+        if (!MAILBOX_DIAGNOSTICS_ENABLED || diagnostics === NoOpLibrusMailboxDiagnostics) return
         runCatching {
             val response = execute("$MESSAGES/api/inbox/unreadMessagesCount", "GET", mapOf("Accept" to "application/json"))
             val body = response.body.orEmpty()
