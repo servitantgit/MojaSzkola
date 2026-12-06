@@ -25,6 +25,7 @@ class ProtocolAuthenticationRequestFactoryTest {
         assertEquals("application/json, text/javascript, */*; q=0.01", request.header("Accept"))
         assertEquals("XMLHttpRequest", request.header("X-Requested-With"))
         assertTrue(request.header("X-Baner").orEmpty().contains("_"))
+        assertEquals(LibrusManualRedirectRequest, request.tag(LibrusManualRedirectRequest::class.java))
         assertEquals("https://api.librus.pl", request.header("Origin"))
         assertEquals(request.url.toString(), request.header("Referer"))
         assertNull(request.header("Authorization"))
