@@ -32,13 +32,35 @@ class LibrusRedirectResolverTest {
     }
 
     @Test
+    fun upgradesHttpToHttpsForTrustedHost() {
+        val target = resolver.resolve(source, "http://synergia.librus.pl/gateway/")
+        assertEquals("https", target.scheme)
+        assertEquals(443, target.port)
+        assertEquals("synergia.librus.pl", target.host)
+        assertEquals("https://synergia.librus.pl/gateway/", target.toString())
+    }
+
+    @Test
+    fun rejectsNonStandardPort() {
+        assertThrows(CatalogValidationException::class.java) {
+            resolver.resolve(source, "https://api.librus.pl:8080/")
+        }
+    }
+
+    @Test
+    fun dropsFragmentInsteadOfRejecting() {
+        val target = resolver.resolve(source, "https://api.librus.pl/OAuth/Authorization#section")
+        assertEquals("https://api.librus.pl/OAuth/Authorization", target.toString())
+    }
+
+    @Test
     fun rejectsUntrustedOrInsecureDestinations() {
         listOf(
             "https://example.com/",
-            "http://api.librus.pl/",
+            "http://example.com/",
             "https://api.librus.pl:444/",
             "https://user@api.librus.pl/",
-            "https://api.librus.pl/path#fragment"
+            "ftp://api.librus.pl/"
         ).forEach { location ->
             assertThrows(CatalogValidationException::class.java) { resolver.resolve(source, location) }
         }

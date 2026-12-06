@@ -85,15 +85,24 @@ object LibrusMessageParser {
         val id = firstString(raw, "messageId", "message_id", "Id", "id").ifBlank { fallbackId.orEmpty() }
         if (id.isBlank() || id == "0") return null
 
-        val senderValue = raw["Sender"] ?: raw["sender"] ?: raw["from"]
-        val senderObject = senderValue as? JsonObject
+        val senderObjectCandidate = raw["Sender"] ?: raw["sender"] ?: raw["from"]
+        val senderObject = senderObjectCandidate as? JsonObject
         val sender = when {
+            folder == LibrusMessageFolder.SENT -> {
+                firstString(raw, "receiverName", "ReceiverName", "recipientName", "RecipientName")
+                    .ifBlank {
+                        listOf(
+                            firstString(raw, "receiverFirstName", "receiverFirstName"),
+                            firstString(raw, "receiverLastName", "receiverLastName")
+                        ).filter(String::isNotBlank).joinToString(" ")
+                    }
+            }
             senderObject != null -> firstString(senderObject, "Name", "name", "Short", "short")
                 .ifBlank {
                     listOf(firstString(senderObject, "FirstName", "firstName"), firstString(senderObject, "LastName", "lastName"))
                         .filter(String::isNotBlank).joinToString(" ")
                 }
-            senderValue is JsonPrimitive -> senderValue.contentOrNull.orEmpty()
+            senderObjectCandidate is JsonPrimitive -> senderObjectCandidate.contentOrNull.orEmpty()
             else -> ""
         }.ifBlank { firstString(raw, "senderName", "SenderName") }.ifBlank { "Szkoła" }
 
@@ -230,7 +239,22 @@ object LibrusMessageParser {
     fun parseInboxHtml(html: String, folder: LibrusMessageFolder): List<LibrusMessageSummary> {
         if (html.isBlank() || html.length > MAX_HTML_CHARS) return emptyList()
         val result = linkedMapOf<String, LibrusMessageSummary>()
-        Regex("""<tr[\s\S]*?</tr>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+        val rowMatches = Regex("""<tr[\s\S]*?</tr>""", RegexOption.IGNORE_CASE).findAll(html).toList()
+        if (rowMatches.isEmpty()) {
+            // Legacy markup: a single message link per row/line without a full <tr> table.
+            Regex("""wiadomosci/1/(\d+)/(\d+)""", RegexOption.IGNORE_CASE).findAll(html).forEach { link ->
+                val folderId = link.groupValues[1]
+                if (folder == LibrusMessageFolder.SENT && folderId != "6") return@forEach
+                if (folder == LibrusMessageFolder.INBOX && folderId == "6") return@forEach
+                val id = "${folderId}-${link.groupValues[2]}"
+                result.putIfAbsent(id, LibrusMessageSummary(
+                    id, "(bez tematu)", "Szkoła", null, "",
+                    folder == LibrusMessageFolder.SENT, false, folder
+                ))
+            }
+            return result.values.toList()
+        }
+        rowMatches.forEach { match ->
             val row = match.value
             val link = Regex("""wiadomosci/1/(\d+)/(\d+)""", RegexOption.IGNORE_CASE).find(row) ?: return@forEach
             val folderId = link.groupValues[1]
@@ -437,10 +461,12 @@ object LibrusMessageParser {
         Regex("brak dostępu|nie masz uprawnie|brak uprawnie", RegexOption.IGNORE_CASE).containsMatchIn(html)
 
     fun isHtml(body: String, contentType: String?): Boolean {
+        val ct = contentType.orEmpty()
+        if (ct.contains("json", true)) return false
         val trimmed = body.trimStart().lowercase()
-        return contentType.orEmpty().contains("text/html", true) ||
+        return ct.contains("text/html", true) ||
             trimmed.startsWith("<!doctype html") || trimmed.startsWith("<html") ||
-            trimmed.startsWith("<form") || trimmed.startsWith("<head")
+            trimmed.startsWith("<form") || trimmed.startsWith("<head") || trimmed.startsWith("<body")
     }
 
     private fun isMessageFieldLabel(value: String): Boolean =

@@ -13,6 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import pl.mojaszkola.app.BuildConfig
 
 enum class LibrusMessageFolder { INBOX, SENT }
 
@@ -81,16 +82,27 @@ class LibrusMessagesClient internal constructor(
 
     fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
         var wiadomosciError: Exception? = null
+        var spaParsedCount = 0
+        var spaSessionLost = false
+        var spaExceptionType: String? = null
         try {
             val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=80")
             val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
                 .map { it.copy(id = "w-" + it.id.removePrefix("w-")) }
+            spaParsedCount = parsed.size
             if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
         } catch (error: IOException) {
+            spaExceptionType = error::class.simpleName ?: "IOException"
             if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
             wiadomosciError = error
+            spaSessionLost = isUnauthorized(error)
         } catch (error: Exception) {
+            spaExceptionType = error::class.simpleName ?: "Exception"
             wiadomosciError = error
+            spaSessionLost = isUnauthorized(error)
+        }
+        if (BuildConfig.DEBUG) {
+            diagnostics.logEvent("loadinbox-spa", "exceptionType=$spaExceptionType sessionLost=$spaSessionLost parsedCount=$spaParsedCount")
         }
         try {
             val payload = apiJson("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80")
@@ -104,10 +116,14 @@ class LibrusMessagesClient internal constructor(
         var htmlError: Exception? = null
         for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
             try {
-                htmlMessages += LibrusMessageParser.parseInboxHtml(
-                    synergiaText(path),
-                    LibrusMessageFolder.INBOX
-                )
+                val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
+                val html = response.body.orEmpty()
+                val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
+                val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
+                if (BuildConfig.DEBUG) {
+                    diagnostics.logEvent("loadinbox-html", "path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
+                }
+                htmlMessages += parsed
             } catch (error: Exception) {
                 htmlError = error
             }
@@ -382,6 +398,13 @@ class LibrusMessagesClient internal constructor(
 
     private fun wiadomosciJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {
         ensureWiadomosci(force = false)
+        if (BuildConfig.DEBUG) {
+            val msgUrl = "$MESSAGES$path".toHttpUrlOrNull()
+            if (msgUrl != null) {
+                val cookiesBefore = cookieJar.loadForRequest(msgUrl)
+                diagnostics.logEvent("wiadomosci-cookies-before", "path=$path count=${cookiesBefore.size} names=${cookiesBefore.map { it.name }.sorted().joinToString(",")}")
+            }
+        }
         val response = execute("$MESSAGES$path", "GET", mapOf(
             "Accept" to "application/json, text/plain, */*",
             "Referer" to "$MESSAGES/nowy/inbox"
@@ -408,11 +431,14 @@ class LibrusMessagesClient internal constructor(
                 // License: https://github.com/adrbogacz/WolnaSzkola/blob/061c5b20e6d3cee22aad85e1d75e900f0e052088/LICENSE
                 refreshOauth()
                 bootstrapWiadomosciToken()
+                probeUnreadMessagesCount("after-loguj-handoff")
                 val sourceCookieNames = cookieJar.cookieNamesForHost(SYNERGIA_URL)
                 val copiedCookies = cookieJar.copyHostWithDiagnostics(SYNERGIA_HOST, MESSAGES_HOST)
+                probeUnreadMessagesCount("after-copy-host")
                 diagnostics.logCookieHandoff(sourceCookieNames, copiedCookies)
                 cookieJar.explicitCookies = true
                 visit("$MESSAGES/nowy/inbox")
+                probeUnreadMessagesCount("after-nowy-inbox")
                 ensureWiadomosci(force = true)
             } else {
                 if (reauthenticate?.invoke() != true) throw IOException("Wiadomosci session unauthorized")
@@ -435,6 +461,7 @@ class LibrusMessagesClient internal constructor(
         visit("$SYNERGIA/wiadomosci2")
         visit("$SYNERGIA/wiadomosci3")
         wiadomosciReady = true
+        probeUnreadMessagesCount("after-ensure-wiadomosci")
     }
 
     private fun recoverSynergiaAccess() {
@@ -475,9 +502,11 @@ class LibrusMessagesClient internal constructor(
                 return@runCatching
             }
             val nested = payload["AutoLoginToken"] as? JsonObject
-            val token = payload["Token"]?.jsonPrimitive?.content
-                ?: nested?.get("Token")?.jsonPrimitive?.content
-                ?: nested?.get("token")?.jsonPrimitive?.content
+            val token = listOf(
+                payload["Token"]?.takeIf { it is JsonPrimitive }?.jsonPrimitive?.content,
+                nested?.get("Token")?.takeIf { it is JsonPrimitive }?.jsonPrimitive?.content,
+                nested?.get("token")?.takeIf { it is JsonPrimitive }?.jsonPrimitive?.content
+            ).firstNotNullOfOrNull { it }
             if (!token.isNullOrBlank()) {
                 diagnostics.logEvent("autologin-token", "outcome=present")
                 visit("$MESSAGES/loguj/${encodePath(token)}")
@@ -486,6 +515,17 @@ class LibrusMessagesClient internal constructor(
             }
         }.onFailure {
             diagnostics.logEvent("autologin-token", "outcome=error")
+        }
+    }
+
+    private fun probeUnreadMessagesCount(label: String) {
+        if (!BuildConfig.DEBUG) return
+        runCatching {
+            val response = execute("$MESSAGES/api/inbox/unreadMessagesCount", "GET", mapOf("Accept" to "application/json"))
+            val body = response.body.orEmpty()
+            diagnostics.logEvent("unread-probe", "label=$label status=${response.statusCode} isHtml=${LibrusMessageParser.isHtml(body, response.contentType)}")
+        }.onFailure {
+            diagnostics.logEvent("unread-probe", "label=$label outcome=error type=${it::class.simpleName ?: "Unknown"}")
         }
     }
 
@@ -538,8 +578,8 @@ class LibrusMessagesClient internal constructor(
     private fun synergiaText(path: String, retry: Boolean = true): String {
         val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
         val html = response.body.orEmpty()
-        val expired = response.statusCode == 401 || response.statusCode == 403 ||
-            LibrusMessageParser.isLoginHtml(html) || LibrusMessageParser.isAccessDeniedHtml(html)
+        // After the retry we reject only login/401/403/non-2xx; access-denied HTML is not fatal here.
+        val expired = response.statusCode == 401 || response.statusCode == 403 || LibrusMessageParser.isLoginHtml(html)
         if (expired && retry) {
             recoverSynergiaAccess()
             return synergiaText(path, retry = false)
@@ -552,8 +592,17 @@ class LibrusMessagesClient internal constructor(
         runCatching { execute(url, "GET", mapOf("Accept" to "text/html,application/xhtml+xml")) }
             .onSuccess { response ->
                 val body = response.body.orEmpty()
+                if (response.statusCode in 300..399) {
+                    val location = response.location ?: "none"
+                    val parsed = location.toHttpUrlOrNull()
+                    val logPath = response.finalUrl.encodedPath.replace(Regex("/loguj/[^/]+"), "/loguj/{token}")
+                    diagnostics.logEvent("visit-redirect", "status=${response.statusCode} locationScheme=${parsed?.scheme ?: "none"} hasFragment=${parsed?.fragment != null} path=$logPath")
+                }
+                if (response.finalUrl.encodedPath.contains("/loguj/")) {
+                    diagnostics.logEvent("loguj-setcookie", "count=${response.setCookieMetadata.size} cookies=${response.setCookieMetadata.joinToString(",") { it.name + "(path=" + it.path + ",secure=" + it.secure + ")" }}")
+                }
                 diagnostics.logMailboxResponse(
-                    path = response.finalUrl.encodedPath,
+                    path = response.finalUrl.encodedPath.replace(Regex("/loguj/[^/]+"), "/loguj/{token}"),
                     statusCode = response.statusCode,
                     bodyLengthChars = body.length,
                     outcome = when {
@@ -564,8 +613,8 @@ class LibrusMessagesClient internal constructor(
                     }
                 )
             }
-            .onFailure {
-                diagnostics.logEvent("visit", "outcome=error")
+            .onFailure { error ->
+                diagnostics.logEvent("visit", "outcome=error type=${error::class.simpleName ?: "Unknown"} message=${error.message?.take(120) ?: "none"}")
             }
     }
 
@@ -613,7 +662,7 @@ class LibrusMessagesClient internal constructor(
     private fun isConnectivity(error: Throwable): Boolean {
         if (error !is IOException || isUnauthorized(error)) return false
         val message = error.message.orEmpty().lowercase()
-        if (Regex("""\\b(?:http|status|request failed):?\\s*\\d{3}\\b""").containsMatchIn(message)) return false
+        if (Regex("""\b(?:http|status|request failed):?\s*\d{3}\b""").containsMatchIn(message)) return false
         return listOf("timeout", "timed out", "connect", "connection", "network", "resolve host", "socket", "offline")
             .any { it in message }
     }

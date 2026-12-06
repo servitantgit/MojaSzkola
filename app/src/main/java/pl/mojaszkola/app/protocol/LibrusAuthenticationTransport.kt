@@ -15,7 +15,8 @@ data class LibrusAuthenticationHttpResponse(
     val contentType: String?,
     val location: String?,
     val finalUrl: HttpUrl,
-    val setCookieNames: Set<String> = emptySet()
+    val setCookieNames: Set<String> = emptySet(),
+    val setCookieMetadata: List<LibrusCookieMetadata> = emptyList()
 )
 
 fun interface LibrusAuthenticationExecutor {
@@ -113,8 +114,9 @@ class LibrusAuthenticationTransport internal constructor(
                     contentType = response.header("Content-Type"),
                     location = location,
                     finalUrl = currentRequest.url,
-                    setCookieNames = Cookie.parseAll(currentRequest.url, response.headers)
-                        .mapTo(linkedSetOf()) { it.name }
+                    val responseCookies = Cookie.parseAll(currentRequest.url, response.headers)
+                    setCookieNames = responseCookies.mapTo(linkedSetOf()) { it.name },
+                    setCookieMetadata = responseCookies.map { LibrusCookieMetadata(it.name, it.path, it.secure) }
                 )
                 onExchange?.invoke(
                     LibrusHttpExchangeDiagnostic(
