@@ -1,0 +1,242 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+
+sealed interface LibrusMessagesInboxResult {
+    data class Success(val payload: kotlinx.serialization.json.JsonElement) : LibrusMessagesInboxResult
+    data object Unauthorized : LibrusMessagesInboxResult
+    data object Unavailable : LibrusMessagesInboxResult
+    data object InvalidResponse : LibrusMessagesInboxResult
+}
+
+/**
+ * Native Kotlin implementation of the observed WolnaSzkola Wiadomości session flow.
+ *
+ * The selected Synergia API root is sticky for this account/client instance. A mailbox
+ * session is considered valid only after the actual inbox JSON endpoint returns JSON.
+ */
+class LibrusMessagesClient(
+    private val cookieJar: LibrusCookieJar,
+    private val transport: LibrusAuthenticationExecutor,
+    apiRoots: List<String>,
+    private val reauthenticate: (() -> Boolean)? = null
+) {
+    private val roots: List<HttpUrl> = apiRoots.map { raw ->
+        val url = raw.toHttpUrlOrNull() ?: throw CatalogValidationException("Invalid Librus API root")
+        validateApiRoot(url)
+        url
+    }
+    private val lock = Any()
+    @Volatile private var selectedApiRoot: HttpUrl? = null
+    @Volatile private var wiadomosciReady = false
+
+    fun selectedApiRootForDiagnostics(): String? = selectedApiRoot?.toString()
+
+    fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
+        try {
+            ensureWiadomosci(force = false)
+            var response = requestInbox()
+            if (isSessionLost(response)) {
+                wiadomosciReady = false
+                recoverWiadomosciSession()
+                ensureWiadomosci(force = true)
+                response = requestInbox()
+            }
+            if (isSessionLost(response)) {
+                wiadomosciReady = false
+                if (reauthenticate?.invoke() != true) return@synchronized LibrusMessagesInboxResult.Unauthorized
+                selectedApiRoot = null
+                ensureWiadomosci(force = true)
+                response = requestInbox()
+            }
+            when {
+                isSessionLost(response) || response.statusCode == 401 || response.statusCode == 403 ->
+                    LibrusMessagesInboxResult.Unauthorized
+                response.statusCode !in 200..299 -> LibrusMessagesInboxResult.Unavailable
+                response.body.isNullOrBlank() -> LibrusMessagesInboxResult.InvalidResponse
+                isHtml(response) -> LibrusMessagesInboxResult.Unauthorized
+                else -> {
+                    val json = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
+                    if (json == null) LibrusMessagesInboxResult.InvalidResponse
+                    else LibrusMessagesInboxResult.Success(json)
+                }
+            }
+        } catch (_: IOException) {
+            LibrusMessagesInboxResult.Unavailable
+        } catch (_: CatalogValidationException) {
+            LibrusMessagesInboxResult.InvalidResponse
+        } catch (_: IllegalStateException) {
+            LibrusMessagesInboxResult.InvalidResponse
+        }
+    }
+
+    private fun ensureWiadomosci(force: Boolean) {
+        if (wiadomosciReady && !force) return
+        val root = selectApiRoot()
+        refreshOauth()
+        activateWiadomosciUser(root)
+        visit(SYNERGIA_URL.newBuilder().addPathSegment("wiadomosci2").build())
+        visit(SYNERGIA_URL.newBuilder().addPathSegment("wiadomosci3").build())
+        wiadomosciReady = true
+    }
+
+    /** First successful /Me wins: Gateway, API v2, then API v3. */
+    private fun selectApiRoot(): HttpUrl {
+        selectedApiRoot?.let { return it }
+        roots.forEach { root ->
+            val response = runCatching { executeGet(root.newBuilder().addPathSegment("Me").build(), JSON_ACCEPT) }
+                .getOrNull() ?: return@forEach
+            if (response.statusCode in 200..299 && !response.body.isNullOrBlank() &&
+                runCatching { Json.parseToJsonElement(response.body!!) }.isSuccess
+            ) {
+                selectedApiRoot = root
+                return root
+            }
+        }
+        throw IOException("No authenticated Librus API root responded to /Me")
+    }
+
+    private fun refreshOauth() {
+        val response = runCatching {
+            executeGet(SYNERGIA_URL.newBuilder().addPathSegment("refreshToken").build(), "application/json, text/html, */*")
+        }.getOrNull() ?: return
+        val bodyToken = response.body?.let { OAUTH_TOKEN_PATTERN.find(it)?.groupValues?.getOrNull(1) }
+        if (!bodyToken.isNullOrBlank() && bodyToken.length <= 4096 && bodyToken.none(Char::isWhitespace)) {
+            cookieJar.saveFromResponse(
+                SYNERGIA_URL,
+                listOf(
+                    okhttp3.Cookie.Builder()
+                        .name("oauth_token")
+                        .value(bodyToken)
+                        .hostOnlyDomain(SYNERGIA_URL.host)
+                        .path("/")
+                        .secure()
+                        .httpOnly()
+                        .build()
+                )
+            )
+        }
+    }
+
+    private fun activateWiadomosciUser(root: HttpUrl) {
+        runCatching {
+            val tokenInfo = apiGet(root, "/Auth/TokenInfo")
+            val identifier = (Json.parseToJsonElement(tokenInfo) as? JsonObject)
+                ?.get("UserIdentifier")?.jsonPrimitive?.content
+            if (!identifier.isNullOrBlank()) {
+                apiGet(root, "/Auth/UserInfo/${encodePathSegment(identifier)}")
+            }
+        }
+    }
+
+    /** Recovery after a real inbox 401/403 or HTML response, in WolnaSzkola order. */
+    private fun recoverWiadomosciSession() {
+        refreshOauth()
+        val root = selectApiRoot()
+        val tokenPayload = apiGet(root, "/Auth/AutoLoginToken")
+        val tokenObject = Json.parseToJsonElement(tokenPayload) as? JsonObject
+            ?: throw IOException("AutoLoginToken response is not a JSON object")
+        val nested = tokenObject["AutoLoginToken"] as? JsonObject
+        val token = tokenObject["Token"]?.jsonPrimitive?.content
+            ?: nested?.get("Token")?.jsonPrimitive?.content
+            ?: nested?.get("token")?.jsonPrimitive?.content
+            ?: throw IOException("AutoLoginToken response does not contain a token")
+
+        val handoffUrl = MESSAGES_URL.newBuilder()
+            .addPathSegment("loguj")
+            .addPathSegment(token)
+            .build()
+        visit(handoffUrl)
+
+        // WolnaSzkola copies every unexpired Synergia cookie only after /loguj/{token}.
+        val sourceNames = cookieJar.cookieNamesForHost(SYNERGIA_URL)
+        cookieJar.copyCookiesToHost(SYNERGIA_URL, MESSAGES_URL, sourceNames)
+        visit(MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build())
+    }
+
+    private fun apiGet(root: HttpUrl, path: String, attempt: Int = 0): String {
+        val segments = path.removePrefix("/").split('/')
+        val urlBuilder = root.newBuilder()
+        segments.forEach(urlBuilder::addPathSegment)
+        val response = executeGet(urlBuilder.build(), JSON_ACCEPT)
+        if (response.statusCode == 401 && attempt < 2) {
+            if (attempt == 1) {
+                if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
+                selectedApiRoot = null
+                wiadomosciReady = false
+                val newRoot = selectApiRoot()
+                return apiGet(newRoot, path, attempt + 1)
+            }
+            return apiGet(root, path, attempt + 1)
+        }
+        if (response.statusCode !in 200..299) throw IOException("Librus API request failed: ${response.statusCode}")
+        return response.body ?: "{}"
+    }
+
+    private fun requestInbox(): LibrusAuthenticationHttpResponse {
+        val url = MESSAGES_URL.newBuilder()
+            .addPathSegments("api/inbox/messages")
+            .addQueryParameter("page", "1")
+            .addQueryParameter("limit", "80")
+            .addQueryParameter("sort", "date:DESC")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Referer", MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build().toString())
+            .build()
+        return transport.execute(request)
+    }
+
+    private fun executeGet(url: HttpUrl, accept: String): LibrusAuthenticationHttpResponse {
+        val request = Request.Builder().url(url).get().header("Accept", accept).build()
+        return transport.execute(request)
+    }
+
+    private fun visit(url: HttpUrl) {
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .header("Accept", "text/html,application/xhtml+xml")
+            .build()
+        runCatching { transport.execute(request) }
+    }
+
+    private fun isSessionLost(response: LibrusAuthenticationHttpResponse): Boolean =
+        response.statusCode == 401 || response.statusCode == 403 ||
+            (response.statusCode in 200..299 && isHtml(response))
+
+    private fun isHtml(response: LibrusAuthenticationHttpResponse): Boolean {
+        val type = response.contentType.orEmpty().lowercase()
+        val body = response.body.orEmpty().trimStart().lowercase()
+        return "text/html" in type || body.startsWith("<!doctype html") ||
+            body.startsWith("<html") || body.startsWith("<form") || body.startsWith("<head")
+    }
+
+    private fun validateApiRoot(url: HttpUrl) {
+        val valid = url.scheme == "https" && url.port == 443 && when {
+            url.host == "synergia.librus.pl" && url.encodedPath.trimEnd('/') == "/gateway/api/2.0" -> true
+            url.host == "api.librus.pl" && url.encodedPath.trimEnd('/') in setOf("/2.0", "/3.0") -> true
+            else -> false
+        }
+        if (!valid || url.query != null || url.fragment != null || url.username.isNotEmpty() || url.password.isNotEmpty()) {
+            throw CatalogValidationException("Untrusted Librus API root")
+        }
+    }
+
+    private fun encodePathSegment(value: String): String = value
+
+    companion object {
+        private const val JSON_ACCEPT = "application/json"
+        private val SYNERGIA_URL = "https://synergia.librus.pl/".toHttpUrlOrNull()!!
+        private val MESSAGES_URL = "https://wiadomosci.librus.pl/".toHttpUrlOrNull()!!
+        private val OAUTH_TOKEN_PATTERN = Regex("""oauth_token["']?\s*[:=]\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
+    }
+}
