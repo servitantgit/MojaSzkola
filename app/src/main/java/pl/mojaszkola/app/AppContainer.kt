@@ -730,7 +730,7 @@ class AppContainer(
                         validateInbox = { recoveredRoot ->
                             createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
                                 .loadInboxPrimary()
-                        }
+                        },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
@@ -793,7 +793,7 @@ class AppContainer(
                         validateInbox = { recoveredRoot ->
                             createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
                                 .loadSentPrimary()
-                        }
+                        },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
@@ -850,7 +850,7 @@ class AppContainer(
                         validateInbox = { recoveredRoot ->
                             createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
                                 .loadInboxPrimary()
-                        }
+                        },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
@@ -904,7 +904,7 @@ class AppContainer(
                         validateInbox = { recoveredRoot ->
                             createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
                                 .loadSentPrimary()
-                        }
+                        },
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
