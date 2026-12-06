@@ -4,7 +4,7 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 
-internal data class LibrusCookieMetadata(
+data class LibrusCookieMetadata(
     val name: String,
     val path: String,
     val secure: Boolean
