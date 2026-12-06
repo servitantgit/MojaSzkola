@@ -41,30 +41,30 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
         if (!BuildConfig.DEBUG) return
 
         val location = diagnostic.location?.let(::safeLocation) ?: "none"
-        Log.d(
-            TAG,
-            "http host=${diagnostic.requestHost} path=${safePath(diagnostic.requestPath)} " +
-                "status=${diagnostic.statusCode} location=$location " +
-                "requestCookieCount=${diagnostic.requestCookies.size} " +
-                "requestCookieNames=${diagnostic.requestCookies.map { it.name }.distinct().sorted().joinToString(",")} " +
-                "requestCookies=${formatCookies(diagnostic.requestCookies)} " +
-                "responseCookieCount=${diagnostic.responseCookieNames.size} " +
-                "responseCookieNames=${diagnostic.responseCookieNames.sorted().joinToString(",")} " +
-                "bodyLengthBytes=${diagnostic.bodyLengthBytes ?: "unknown"}"
-        )
+        val line = "http host=${diagnostic.requestHost} path=${safePath(diagnostic.requestPath)} " +
+            "status=${diagnostic.statusCode} location=$location " +
+            "requestCookieCount=${diagnostic.requestCookies.size} " +
+            "requestCookieNames=${diagnostic.requestCookies.map { it.name }.distinct().sorted().joinToString(",")} " +
+            "requestCookies=${formatCookies(diagnostic.requestCookies)} " +
+            "responseCookieCount=${diagnostic.responseCookieNames.size} " +
+            "responseCookieNames=${diagnostic.responseCookieNames.sorted().joinToString(",")} " +
+            "bodyLengthBytes=${diagnostic.bodyLengthBytes ?: "unknown"}"
+        Log.d(TAG, line)
+        LibrusMailboxRingBuffer.add(line)
     }
 
     override fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String) {
         if (!BuildConfig.DEBUG) return
-        Log.d(
-            TAG,
-            "mailbox path=${safePath(path)} status=$statusCode bodyLengthChars=$bodyLengthChars outcome=$outcome"
-        )
+        val line = "mailbox path=${safePath(path)} status=$statusCode bodyLengthChars=$bodyLengthChars outcome=$outcome"
+        Log.d(TAG, line)
+        LibrusMailboxRingBuffer.add(line)
     }
 
     override fun logEvent(event: String, outcome: String) {
         if (!BuildConfig.DEBUG) return
-        Log.d(TAG, "$event outcome=$outcome")
+        val line = "$event outcome=$outcome"
+        Log.d(TAG, line)
+        LibrusMailboxRingBuffer.add(line)
     }
 
     override fun logCookieHandoff(
@@ -72,17 +72,18 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
         copiedCookies: List<LibrusCookieMetadata>
     ) {
         if (!BuildConfig.DEBUG) return
-        Log.d(
-            TAG,
-            "cookie-handoff sourceCount=${sourceCookieNames.size} " +
-                "sourceNames=${sourceCookieNames.sorted().joinToString(",")} " +
-                "copiedCount=${copiedCookies.size} copiedCookies=${formatCookies(copiedCookies)}"
-        )
+        val line = "cookie-handoff sourceCount=${sourceCookieNames.size} " +
+            "sourceNames=${sourceCookieNames.sorted().joinToString(",")} " +
+            "copiedCount=${copiedCookies.size} copiedCookies=${formatCookies(copiedCookies)}"
+        Log.d(TAG, line)
+        LibrusMailboxRingBuffer.add(line)
     }
 
     override fun logTransportFailure(host: String, path: String, failureType: String) {
         if (!BuildConfig.DEBUG) return
-        Log.d(TAG, "http host=$host path=${safePath(path)} failureType=$failureType")
+        val line = "http host=$host path=${safePath(path)} failureType=$failureType"
+        Log.d(TAG, line)
+        LibrusMailboxRingBuffer.add(line)
     }
 
     private fun safeLocation(location: String): String {

@@ -241,14 +241,32 @@ object LibrusMessageParser {
         val result = linkedMapOf<String, LibrusMessageSummary>()
         val rowMatches = Regex("""<tr[\s\S]*?</tr>""", RegexOption.IGNORE_CASE).findAll(html).toList()
         if (rowMatches.isEmpty()) {
-            // Legacy markup: a single message link per row/line without a full <tr> table.
-            Regex("""wiadomosci/1/(\d+)/(\d+)""", RegexOption.IGNORE_CASE).findAll(html).forEach { link ->
+            // Legacy markup: a <tr> row where the link is only in the subject cell
+            // and the sender is in the cell before it (per WolnaSzkola scrape.ts).
+            Regex("""<tr[^>]*>[\s\S]*?</tr>""", RegexOption.IGNORE_CASE).findAll(html).forEach { rowMatch ->
+                val row = rowMatch.value
+                val link = Regex("""wiadomosci/1/(\d+)/(\d+)""", RegexOption.IGNORE_CASE).find(row) ?: return@forEach
                 val folderId = link.groupValues[1]
                 if (folder == LibrusMessageFolder.SENT && folderId != "6") return@forEach
                 if (folder == LibrusMessageFolder.INBOX && folderId == "6") return@forEach
                 val id = "${folderId}-${link.groupValues[2]}"
+
+                val cells = Regex("""<td[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE)
+                    .findAll(row).map { it.groupValues[1] }.toList()
+                val linkCellIndex = cells.indexOfFirst { Regex("""wiadomosci/1/""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+                if (linkCellIndex < 0) return@forEach
+
+                val subject = Regex("""wiadomosci/1/\d+/\d+[^>]*>([\s\S]*?)</a>""", RegexOption.IGNORE_CASE)
+                    .find(cells[linkCellIndex])?.groupValues?.getOrNull(1)
+                    ?.let { htmlToText(it).ifBlank { "(bez tematu)" } } ?: "(bez tematu)"
+                val sender = if (linkCellIndex > 0) {
+                    htmlToText(cells[linkCellIndex - 1]).takeIf { it.isNotBlank() } ?: "Школа"
+                } else {
+                    "Школа"
+                }
+
                 result.putIfAbsent(id, LibrusMessageSummary(
-                    id, "(bez tematu)", "Szkoła", null, "",
+                    id, subject, sender, null, "",
                     folder == LibrusMessageFolder.SENT, false, folder
                 ))
             }

@@ -503,9 +503,9 @@ class LibrusMessagesClient internal constructor(
             }
             val nested = payload["AutoLoginToken"] as? JsonObject
             val token = listOf(
-                payload["Token"]?.takeIf { it is JsonPrimitive }?.jsonPrimitive?.content,
-                nested?.get("Token")?.takeIf { it is JsonPrimitive }?.jsonPrimitive?.content,
-                nested?.get("token")?.takeIf { it is JsonPrimitive }?.jsonPrimitive?.content
+                (payload["Token"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content,
+                (nested?.get("Token") as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content,
+                (nested?.get("token") as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
             ).firstNotNullOfOrNull { it }
             if (!token.isNullOrBlank()) {
                 diagnostics.logEvent("autologin-token", "outcome=present")
@@ -519,7 +519,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     private fun probeUnreadMessagesCount(label: String) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || diagnostics === NoOpLibrusMailboxDiagnostics) return
         runCatching {
             val response = execute("$MESSAGES/api/inbox/unreadMessagesCount", "GET", mapOf("Accept" to "application/json"))
             val body = response.body.orEmpty()

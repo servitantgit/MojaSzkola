@@ -102,4 +102,61 @@ class LibrusMessageParserTest {
         assertEquals(recipients.single().name, jsonRecipients.single().name)
     }
 
+    @Test
+    fun sentFolderReadsReceiverNameFromPayload() {
+        val payload = Json.parseToJsonElement(
+            """{"data":[{"messageId":"s-777","Subject":"Odpowiedź","receiverName":"Maria Wiśniewska","SendDate":"2026-12-05","ReadDate":"2026-12-05"}]}"""
+        )
+        val messages = LibrusMessageParser.parse(payload, LibrusMessageFolder.SENT)
+        assertEquals(1, messages.size)
+        assertEquals("Maria Wiśniewska", messages.single().sender)
+    }
+
+    @Test
+    fun sentFolderReadsReceiverNameFromFirstAndLastName() {
+        val payload = Json.parseToJsonElement(
+            """{"data":[{"messageId":"s-778","Subject":"Zaproszenie","receiverFirstName":"Jan","receiverLastName":"Kowalski","SendDate":"2026-12-04","ReadDate":null}]}"""
+        )
+        val messages = LibrusMessageParser.parse(payload, LibrusMessageFolder.SENT)
+        assertEquals(1, messages.size)
+        assertEquals("Jan Kowalski", messages.single().sender)
+    }
+
+    @Test
+    fun parseInboxHtmlLegacySingleLinkPerLine() {
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/42">Wizyta studyjna</a></td><td>2026-12-05 10:30</td></tr></table>"""
+        val inbox = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
+        assertEquals(1, inbox.size)
+        assertEquals("5-42", inbox.single().id)
+        assertEquals("Jan Kowalski", inbox.single().sender)
+        assertEquals("Wizyta studyjna", inbox.single().subject)
+
+        val sent = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.SENT)
+        assertTrue(sent.isEmpty()) // folderId=5 is inbox, not sent
+
+        val htmlSent = """<table><tr><td>Maria Wiśniewska</td><td><a href="/wiadomosci/1/6/99">Raport z wycieczki</a></td><td>2026-12-04</td></tr></table>"""
+        val sentParsed = LibrusMessageParser.parseInboxHtml(htmlSent, LibrusMessageFolder.SENT)
+        assertEquals(1, sentParsed.size)
+        assertEquals("6-99", sentParsed.single().id)
+        assertEquals("Maria Wiśniewska", sentParsed.single().sender)
+        assertEquals("Raport z wycieczki", sentParsed.single().subject)
+    }
+
+    @Test
+    fun isHtmlReturnsFalseForJsonContentType() {
+        assertFalse(LibrusMessageParser.isHtml("""{"data":[]}""", "application/json"))
+        assertFalse(LibrusMessageParser.isHtml("""{"data":[]}""", "text/plain; charset=utf-8"))
+    }
+
+    @Test
+    fun isHtmlReturnsTrueForBodyTag() {
+        assertTrue(LibrusMessageParser.isHtml("<body><p>Hello</p></body>", "text/html"))
+        assertTrue(LibrusMessageParser.isHtml("<html><body>Hi</body></html>", null))
+    }
+
+    @Test
+    fun isHtmlReturnsTrueForFormTag() {
+        assertTrue(LibrusMessageParser.isHtml("<form><input name=\"login\"></form>", null))
+    }
+
 }

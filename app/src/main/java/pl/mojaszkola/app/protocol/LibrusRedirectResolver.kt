@@ -13,7 +13,8 @@ class LibrusRedirectResolver {
     fun resolve(
         sourceUrl: HttpUrl,
         location: String?,
-        followedRedirects: Int = 0
+        followedRedirects: Int = 0,
+        isRedirect: Boolean = false
     ): HttpUrl {
         if (followedRedirects !in 0 until MAX_REDIRECTS) {
             throw CatalogValidationException("Maximum redirect count exceeded")
@@ -28,11 +29,18 @@ class LibrusRedirectResolver {
         val target = sourceUrl.resolve(locationWithoutFragment)
             ?: throw CatalogValidationException("Redirect location is invalid")
 
-        // Upgrade http -> https for trusted librus.pl hosts; keep default port only.
-        val upgraded = if (target.scheme == "http" && isTrustedHost(target.host)) {
-            target.newBuilder().scheme("https").port(443).fragment(null).build()
-        } else {
-            target.newBuilder().fragment(null).build()
+        // Initial (non-redirect) plaintext http:// requests are rejected outright.
+        // http -> https upgrade is applied only to redirect Location targets.
+        val upgraded = when {
+            isRedirect && target.scheme == "http" && isTrustedHost(target.host) -> {
+                target.newBuilder().scheme("https").port(443).fragment(null).build()
+            }
+            target.scheme == "http" -> {
+                throw CatalogValidationException("Plaintext Librus requests are not allowed")
+            }
+            else -> {
+                target.newBuilder().fragment(null).build()
+            }
         }
 
         validateTrustedUrl(upgraded)

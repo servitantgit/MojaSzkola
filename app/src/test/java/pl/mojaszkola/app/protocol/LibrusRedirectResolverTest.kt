@@ -33,11 +33,25 @@ class LibrusRedirectResolverTest {
 
     @Test
     fun upgradesHttpToHttpsForTrustedHost() {
-        val target = resolver.resolve(source, "http://synergia.librus.pl/gateway/")
+        val target = resolver.resolve(source, "http://synergia.librus.pl/gateway/", isRedirect = true)
         assertEquals("https", target.scheme)
         assertEquals(443, target.port)
         assertEquals("synergia.librus.pl", target.host)
         assertEquals("https://synergia.librus.pl/gateway/", target.toString())
+    }
+
+    @Test
+    fun rejectsPlaintextHttpForInitialRequest() {
+        assertThrows(CatalogValidationException::class.java) {
+            resolver.resolve(source, "http://synergia.librus.pl/gateway/") // isRedirect defaults to false
+        }
+    }
+
+    @Test
+    fun acceptsHttpsForInitialRequest() {
+        val target = resolver.resolve(source, "https://synergia.librus.pl/gateway/")
+        assertEquals("https", target.scheme)
+        assertEquals(443, target.port)
     }
 
     @Test

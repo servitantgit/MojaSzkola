@@ -100,7 +100,8 @@ class LibrusAuthenticationTransport internal constructor(
                     val target = redirectResolver.resolve(
                         currentRequest.url,
                         location,
-                        followedRedirects
+                        followedRedirects,
+                        isRedirect = true
                     )
                     currentRequest = createRedirectRequest(currentRequest, target)
                     followedRedirects++

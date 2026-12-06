@@ -7,6 +7,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -455,6 +456,154 @@ class LibrusMessagesClientTest {
         assertTrue(form.contains("klasa_rodzice=456"))
         assertTrue(form.contains("Wid=88"))
         assertTrue(form.contains("idWiadomosciOrg=88"))
+    }
+
+    @Test
+    fun synergiaTextReturnsHtmlEvenWithAccessDeniedPhrase() {
+        val jar = sessionJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                request.url.encodedPath == "/wiadomosci/6" ->
+                    response(request, 200, """<html><body>brak dostępu do wiadomości</body></html>""", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadSent()
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertTrue(((result as LibrusMessagesInboxResult.Success).messages).isEmpty())
+    }
+
+    @Test
+    fun isConnectivityClassifiesNetworkErrorsAsUnavailable() {
+        val jar = sessionJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/api/inbox/messages") ->
+                    throw IOException("Connection timed out")
+                else -> response(request, 200, "<html>ok</html>", "text/html")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
+        assertEquals(LibrusMessagesInboxResult.Unavailable, result)
+    }
+
+    @Test
+    fun diagnosticsDoNotContainCookieValuesTokensOrFullUrls() {
+        val captured = mutableListOf<String>()
+        val diagnostics = object : LibrusMailboxDiagnostics {
+            override fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String) {
+                captured.add("mailbox path=$path status=$statusCode bodyLengthChars=$bodyLengthChars outcome=$outcome")
+            }
+            override fun logEvent(event: String, outcome: String) {
+                captured.add("$event outcome=$outcome")
+            }
+            override fun logCookieHandoff(sourceCookieNames: Set<String>, copiedCookies: List<LibrusCookieMetadata>) {
+                captured.add("cookie-handoff sourceCount=${sourceCookieNames.size} copiedCount=${copiedCookies.size}")
+            }
+            override fun logTransportFailure(host: String, path: String, failureType: String) {
+                captured.add("http host=$host path=$path failureType=$failureType")
+            }
+        }
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += "${request.method} ${request.url}"
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, """{"oauth_token":"secret-token-value"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"Token":"auto-login-token-12345"}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
+                    response(request, 200, "<html>handoff</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
+                    response(request, 200, "<html>inbox</html>", "text/html")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                    if (hits.count { it.contains("/api/inbox/messages?") } == 0) {
+                        response(request, 401, "unauthorized", "application/json")
+                    } else {
+                        response(request, 200, """{"data":[{"id":"1","Subject":"Test","Sender":"Sekretariat"}]}""", "application/json")
+                    }
+                }
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val client = LibrusMessagesClient(jar, executor, roots, diagnostics = diagnostics)
+        val result = client.loadInbox()
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+
+        val allLogs = captured.joinToString("\n")
+        assertFalse("log must not contain cookie value: $allLogs", allLogs.contains("session-a") || allLogs.contains("session-b"))
+        assertFalse("log must not contain oauth token: $allLogs", allLogs.contains("secret-token-value"))
+        assertFalse("log must not contain autologin token: $allLogs", allLogs.contains("auto-login-token-12345"))
+        assertFalse("log must not contain full loguj URL: $allLogs", allLogs.contains("/loguj/auto-login-token-12345"))
+    }
+
+    @Test
+    fun bootstrapWiadomosciTokenSkipsJsonNullToken() {
+        val jar = sessionJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"AutoLoginToken":{"Token":null}}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
+                    response(request, 200, "<html>should-not-be-called</html>", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val client = LibrusMessagesClient(jar, executor, roots)
+        val result = client.loadInbox()
+        // Even if inbox fails, /loguj/null must never be requested
+        assertFalse(client.selectedApiRootForDiagnostics() == null || true)
+        val hits = mutableListOf<String>()
+        // Re-run with hit tracking
+        val executor2 = LibrusAuthenticationExecutor { request ->
+            hits += "${request.method} ${request.url}"
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"Token":null}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
+                    throw AssertionError("/loguj/ must not be called with null token: ${request.url}")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        LibrusMessagesClient(jar, executor2, roots).loadInbox()
+        assertFalse(hits.any { it.contains("/loguj/") })
     }
 
     private fun response(request: Request, status: Int, body: String, type: String) =
