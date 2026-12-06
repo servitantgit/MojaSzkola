@@ -112,6 +112,29 @@ class LibrusAuthenticationTransportTest {
     }
 
     @Test
+    fun returnsCredentialPostRedirectWithoutFollowingItWhenTaggedManual() {
+        server.enqueue(
+            MockResponse.Builder()
+                .code(302)
+                .addHeader("Location", "https://synergia.librus.pl/gateway/")
+                .build()
+        )
+        val request = Request.Builder()
+            .url("https://api.librus.pl/OAuth/Authorization?client_id=46")
+            .header("X-Baner", "synthetic-baner")
+            .tag(LibrusManualRedirectRequest::class.java, LibrusManualRedirectRequest)
+            .post(FormBody.Builder().add("action", "login").build())
+            .build()
+
+        val response = transport.execute(request)
+
+        assertEquals(302, response.statusCode)
+        assertEquals("https://synergia.librus.pl/gateway/", response.location)
+        assertEquals(1, server.requestCount)
+        assertEquals("POST", server.takeRequest().method)
+    }
+
+    @Test
     fun configurableNullUserAgentUsesOkHttpDefault() {
         server.enqueue(MockResponse(code = 200, body = "ok"))
         val noExplicitUserAgent = LibrusAuthenticationTransport(
