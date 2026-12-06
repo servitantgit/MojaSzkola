@@ -63,10 +63,7 @@ import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
-import pl.mojaszkola.app.protocol.LibrusMessagesResult
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
-import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
-import pl.mojaszkola.app.protocol.LibrusMessageRecipient
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
@@ -184,27 +181,6 @@ class MainActivity : ComponentActivity() {
                 onLoadTimetableWeek = { accountId, weekStart ->
                     withContext(Dispatchers.IO) { container.refreshTimetableWeek(accountId, weekStart) }
                 },
-                onLoadMessages = { accountId ->
-                    withContext(Dispatchers.IO) { container.loadLibrusMessages(accountId) }
-                },
-                onLoadSentMessages = { accountId ->
-                    withContext(Dispatchers.IO) { container.loadLibrusSentMessages(accountId) }
-                },
-                onOpenMessage = { accountId, messageId ->
-                    withContext(Dispatchers.IO) { container.openLibrusMessage(accountId, messageId) }
-                },
-                onOpenSentMessage = { accountId, messageId ->
-                    withContext(Dispatchers.IO) { container.openLibrusSentMessage(accountId, messageId) }
-                },
-                onReplyMessage = { accountId, messageId, body ->
-                    withContext(Dispatchers.IO) { container.replyLibrusMessage(accountId, messageId, body) }
-                },
-                onLoadMessageRecipients = { accountId ->
-                    withContext(Dispatchers.IO) { container.loadLibrusMessageRecipients(accountId) }
-                },
-                onSendMessage = { accountId, recipient, subject, body ->
-                    withContext(Dispatchers.IO) { container.sendLibrusMessage(accountId, recipient, subject, body) }
-                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -252,13 +228,6 @@ private fun MojaSzkolaApp(
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
     onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
     onLoadTimetableWeek: suspend (String, String) -> Boolean,
-    onLoadMessages: suspend (String) -> LibrusMessagesResult,
-    onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
-    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onReplyMessage: suspend (String, String, String) -> Boolean,
-    onLoadMessageRecipients: suspend (String) -> List<LibrusMessageRecipient>,
-    onSendMessage: suspend (String, LibrusMessageRecipient, String, String) -> Boolean,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
@@ -385,7 +354,7 @@ private fun MojaSzkolaApp(
     }
 
     LaunchedEffect(dashboardTab) {
-        if (dashboardTab == 5) appUpdateDownloadState = onAppUpdateDownloadState()
+        if (dashboardTab == 4) appUpdateDownloadState = onAppUpdateDownloadState()
     }
 
     LaunchedEffect((appUpdateDownloadState as? AppUpdateDownloadState.Downloading)?.id) {
@@ -610,7 +579,7 @@ private fun MojaSzkolaApp(
                     Spacer(Modifier.height(12.dp))
                     Text("Завантаження локальних даних…")
                 } else if (authenticated) {
-                    if (dashboardTab == 5) {
+                    if (dashboardTab == 4) {
                         accounts.forEachIndexed { index, account ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -684,13 +653,6 @@ private fun MojaSzkolaApp(
                         refreshingAll = refreshingAll,
                         onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
-                        onLoadMessages = onLoadMessages,
-                        onLoadSentMessages = onLoadSentMessages,
-                        onOpenMessage = onOpenMessage,
-                        onOpenSentMessage = onOpenSentMessage,
-                        onReplyMessage = onReplyMessage,
-                        onLoadMessageRecipients = onLoadMessageRecipients,
-                        onSendMessage = onSendMessage,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
@@ -739,7 +701,7 @@ private fun MojaSzkolaApp(
                             }
                         }
                     )
-                    if (dashboardTab == 5) {
+                    if (dashboardTab == 4) {
                         AppUpdateContent(
                             currentVersion = BuildConfig.VERSION_NAME,
                             checking = appUpdateChecking,
@@ -756,7 +718,7 @@ private fun MojaSzkolaApp(
                             }
                         )
                     }
-                    if (dashboardTab == 5) {
+                    if (dashboardTab == 4) {
                     Button(onClick = {
                         scope.launch {
                             onLogout()

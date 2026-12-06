@@ -63,11 +63,6 @@ import java.util.UUID
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
-import pl.mojaszkola.app.protocol.LibrusMessagesResult
-import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
-import pl.mojaszkola.app.protocol.LibrusMessageSummary
-import pl.mojaszkola.app.protocol.LibrusMessageDetail
-import pl.mojaszkola.app.protocol.LibrusMessageRecipient
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 
 import pl.mojaszkola.app.AdditionalLesson
@@ -104,13 +99,6 @@ internal fun SchoolDashboardContent(
     onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    onLoadMessages: suspend (String) -> LibrusMessagesResult,
-    onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
-    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onReplyMessage: suspend (String, String, String) -> Boolean,
-    onLoadMessageRecipients: suspend (String) -> List<LibrusMessageRecipient>,
-    onSendMessage: suspend (String, LibrusMessageRecipient, String, String) -> Boolean,
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
@@ -129,8 +117,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> MessagesContent(activeAccountId, onLoadMessages, onLoadSentMessages, onOpenMessage, onOpenSentMessage, onReplyMessage, onLoadMessageRecipients, onSendMessage)
-            5 -> AccountSettingsContent(
+            4 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
@@ -280,313 +267,13 @@ private fun AccountSettingsContent(
 
 
 @Composable
-private fun MessagesContent(
-    accountId: String?,
-    onLoadMessages: suspend (String) -> LibrusMessagesResult,
-    onLoadSentMessages: suspend (String) -> LibrusMessagesResult,
-    onOpenMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onOpenSentMessage: suspend (String, String) -> LibrusMessageDetailResult,
-    onReplyMessage: suspend (String, String, String) -> Boolean,
-    onLoadMessageRecipients: suspend (String) -> List<LibrusMessageRecipient>,
-    onSendMessage: suspend (String, LibrusMessageRecipient, String, String) -> Boolean
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var selectedFolder by remember(accountId) { mutableStateOf("inbox") }
-    var messages by remember(accountId) { mutableStateOf<List<LibrusMessageSummary>>(emptyList()) }
-    var unreadCount by remember(accountId) { mutableStateOf<Int?>(null) }
-    var selectedMessage by remember(accountId) { mutableStateOf<LibrusMessageDetail?>(null) }
-    var loading by remember(accountId) { mutableStateOf(false) }
-    var detailLoading by remember(accountId) { mutableStateOf(false) }
-    var status by remember(accountId) { mutableStateOf<String?>(null) }
-    var cacheNotice by remember(accountId) { mutableStateOf(false) }
-    var technicalDiagnostic by remember(accountId) { mutableStateOf<String?>(null) }
-    var replyText by remember(accountId) { mutableStateOf("") }
-    var replyMode by remember(accountId) { mutableStateOf(false) }
-    var replySending by remember(accountId) { mutableStateOf(false) }
-    var replyStatus by remember(accountId) { mutableStateOf<String?>(null) }
-    var composing by remember(accountId) { mutableStateOf(false) }
-    var recipients by remember(accountId) { mutableStateOf<List<LibrusMessageRecipient>>(emptyList()) }
-    var selectedRecipient by remember(accountId) { mutableStateOf<LibrusMessageRecipient?>(null) }
-    var recipientMenuExpanded by remember(accountId) { mutableStateOf(false) }
-    var recipientsLoading by remember(accountId) { mutableStateOf(false) }
-    var newSubject by remember(accountId) { mutableStateOf("") }
-    var newBody by remember(accountId) { mutableStateOf("") }
-    var newMessageSending by remember(accountId) { mutableStateOf(false) }
-    var composeStatus by remember(accountId) { mutableStateOf<String?>(null) }
-
-    fun refreshInbox() {
-        val id = accountId ?: return
-        if (loading) return
-        scope.launch {
-            loading = true
-            status = null
-            technicalDiagnostic = null
-            try {
-                when (val result = if (selectedFolder == "sent") onLoadSentMessages(id) else onLoadMessages(id)) {
-                    is LibrusMessagesResult.Success -> {
-                        messages = result.messages
-                        unreadCount = result.unreadCount
-                        cacheNotice = result.fromCache
-                        technicalDiagnostic = result.diagnostic
-                        if (result.messages.isEmpty()) status = if (selectedFolder == "sent") "Надісланих повідомлень немає." else context.getString(R.string.messages_empty)
-                    }
-                    is LibrusMessagesResult.Failure -> {
-                        status = context.getString(R.string.messages_unavailable)
-                        technicalDiagnostic = result.diagnostic
-                    }
-                    LibrusMessagesResult.Unauthorized -> status = context.getString(R.string.messages_auth_required)
-                    LibrusMessagesResult.Unavailable -> status = context.getString(R.string.messages_unavailable)
-                    LibrusMessagesResult.Unknown -> status = context.getString(R.string.messages_unknown)
-                }
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    LaunchedEffect(accountId, selectedFolder) { refreshInbox() }
-
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (composing) {
-            TextButton(onClick = { composing = false; newSubject = ""; newBody = ""; composeStatus = null }) {
-                Text("‹  Назад до скриньки")
-            }
-            SectionHeading("Нове повідомлення")
-            OutlinedButton(
-                onClick = { recipientMenuExpanded = true },
-                enabled = !recipientsLoading && recipients.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(selectedRecipient?.let { "${it.name} · ${it.group}" } ?: if (recipientsLoading) "Завантаження адресатів…" else "Оберіть адресата")
-            }
-            DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
-                recipients.forEach { recipient ->
-                    DropdownMenuItem(
-                        text = { Text("${recipient.name} · ${recipient.group}") },
-                        onClick = { selectedRecipient = recipient; recipientMenuExpanded = false }
-                    )
-                }
-            }
-            OutlinedTextField(
-                value = newSubject,
-                onValueChange = { newSubject = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Тема") },
-                singleLine = true
-            )
-            OutlinedTextField(
-                value = newBody,
-                onValueChange = { newBody = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Текст повідомлення") },
-                minLines = 5
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    enabled = !newMessageSending && selectedRecipient != null && newSubject.isNotBlank() && newBody.isNotBlank(),
-                    onClick = {
-                        val id = accountId ?: return@Button
-                        val recipient = selectedRecipient ?: return@Button
-                        scope.launch {
-                            newMessageSending = true
-                            composeStatus = null
-                            try {
-                                val sent = onSendMessage(id, recipient, newSubject, newBody)
-                                composeStatus = if (sent) "Повідомлення надіслано." else "Не вдалося підтвердити надсилання."
-                                if (sent) {
-                                    composing = false
-                                    val alreadyOnSentFolder = selectedFolder == "sent"
-                                    selectedFolder = "sent"
-                                    newSubject = ""
-                                    newBody = ""
-                                    if (alreadyOnSentFolder) refreshInbox()
-                                }
-                            } finally { newMessageSending = false }
-                        }
-                    }
-                ) { Text(if (newMessageSending) "Надсилання…" else "Надіслати") }
-                TextButton(onClick = { composing = false; newSubject = ""; newBody = ""; composeStatus = null }) {
-                    Text("Скасувати")
-                }
-            }
-            composeStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        } else if (selectedMessage == null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SectionHeading(stringResource(R.string.messages_title))
-                    unreadCount?.let {
-                        Text(stringResource(R.string.messages_unread_count, it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                OutlinedButton(
-                    onClick = {
-                        val id = accountId ?: return@OutlinedButton
-                        composing = true
-                        composeStatus = null
-                        recipientsLoading = true
-                        scope.launch {
-                            try {
-                                recipients = onLoadMessageRecipients(id)
-                                if (recipients.isNotEmpty()) selectedRecipient = recipients.first()
-                                else composeStatus = "Не вдалося завантажити список адресатів."
-                            } finally { recipientsLoading = false }
-                        }
-                    },
-                    enabled = !loading && accountId != null
-                ) { Text("Нове") }
-                OutlinedButton(onClick = ::refreshInbox, enabled = !loading && accountId != null) {
-                    Text(if (loading) stringResource(R.string.loading) else stringResource(R.string.messages_refresh))
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = selectedFolder == "inbox",
-                    onClick = { if (selectedFolder != "inbox") { selectedFolder = "inbox"; messages = emptyList(); status = null } },
-                    label = { Text("Вхідні") }
-                )
-                FilterChip(
-                    selected = selectedFolder == "sent",
-                    onClick = { if (selectedFolder != "sent") { selectedFolder = "sent"; messages = emptyList(); status = null } },
-                    label = { Text("Надіслані") }
-                )
-            }
-            if (cacheNotice) {
-                Text(stringResource(R.string.messages_cache),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            status?.let { EmptyState(it) }
-            technicalDiagnostic?.let {
-                Text(stringResource(R.string.messages_diagnostic, it), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            messages.forEach { message ->
-                Card(
-                    Modifier.fillMaxWidth().clickable(enabled = !detailLoading) {
-                        val id = accountId ?: return@clickable
-                        scope.launch {
-                            detailLoading = true
-                            status = null
-                            try {
-                                when (val result = if (selectedFolder == "sent") onOpenSentMessage(id, message.id) else onOpenMessage(id, message.id)) {
-                                    is LibrusMessageDetailResult.Success -> {
-                                        selectedMessage = result.message
-                                        if (message.isUnread) unreadCount = unreadCount?.let { (it - 1).coerceAtLeast(0) }
-                                        messages = messages.map {
-                                            if (it.id == message.id) it.copy(readAt = result.message.readAt ?: it.sentAt) else it
-                                        }
-                                    }
-                                    LibrusMessageDetailResult.Unauthorized -> status = context.getString(R.string.messages_auth_required)
-                                    LibrusMessageDetailResult.Unavailable -> status = context.getString(R.string.messages_open_failed)
-                                    LibrusMessageDetailResult.Unknown -> status = context.getString(R.string.messages_unknown)
-                                }
-                            } finally {
-                                detailLoading = false
-                            }
-                        }
-                    }
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(message.sender.ifBlank { if (selectedFolder == "sent") "Одержувач" else context.getString(R.string.messages_unknown_sender) },
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (message.isUnread) FontWeight.Bold else FontWeight.Medium)
-                            if (message.isUnread) {
-                                Text(stringResource(R.string.messages_unread_label),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        Text(message.subject.ifBlank { context.getString(R.string.messages_no_subject) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold)
-                        if (message.preview.isNotBlank()) {
-                            Text(message.preview, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(message.sentAt, style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (message.hasAttachments) Text("📎", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-            if (loading && messages.isEmpty()) Text(stringResource(R.string.messages_loading))
-        } else {
-            val message = selectedMessage!!
-            TextButton(onClick = { selectedMessage = null }) {
-                Text("‹  " + stringResource(R.string.messages_back))
-            }
-            SectionHeading(message.subject.ifBlank { stringResource(R.string.messages_no_subject) })
-            Text(if (selectedFolder == "sent") "Кому: ${message.sender}" else stringResource(R.string.messages_from, message.sender),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.messages_date, message.sentAt),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HorizontalDivider()
-            Text(message.body.ifBlank { context.getString(R.string.messages_empty_body) },
-                style = MaterialTheme.typography.bodyMedium)
-            if (message.hasAttachments) {
-                Text(stringResource(R.string.messages_attachments_notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (selectedFolder == "inbox") {
-                if (!replyMode) {
-                    OutlinedButton(onClick = { replyMode = true; replyStatus = null }) {
-                        Text("Відповісти")
-                    }
-                } else {
-                    OutlinedTextField(
-                        value = replyText,
-                        onValueChange = { replyText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Текст відповіді") },
-                        minLines = 3
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = !replySending && replyText.isNotBlank() && accountId != null,
-                            onClick = {
-                                val id = accountId ?: return@Button
-                                scope.launch {
-                                    replySending = true
-                                    replyStatus = null
-                                    try {
-                                        val sent = onReplyMessage(id, message.id, replyText)
-                                        replyStatus = if (sent) "Відповідь надіслано." else "Не вдалося надіслати відповідь."
-                                        if (sent) { replyText = ""; replyMode = false }
-                                    } finally { replySending = false }
-                                }
-                            }
-                        ) { Text(if (replySending) "Надсилання…" else "Надіслати") }
-                        TextButton(onClick = { replyMode = false; replyText = ""; replyStatus = null }) {
-                            Text("Скасувати")
-                        }
-                    }
-                }
-                replyStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-        }
-        if (detailLoading) Text(stringResource(R.string.messages_loading))
-    }
-}
-
-@Composable
 internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     val tabs = listOf(
         Triple("Головна", "🏠", 0),
         Triple("Розклад", "🗓️", 1),
         Triple("Оцінки", "⭐", 2),
         Triple("Завдання", "📚", 3),
-        Triple(stringResource(R.string.messages_tab), "✉️", 4),
-        Triple("Ще", "⚙️", 5)
+        Triple("Ще", "⚙️", 4)
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         tabs.forEach { (label, icon, index) ->

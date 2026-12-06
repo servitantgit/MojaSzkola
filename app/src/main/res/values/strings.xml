@@ -265,24 +265,4 @@
     <string name="theme_color_indigo">Indygo</string>
     <string name="theme_color_slate">Łupkowy</string>
 
-    <string name="messages_tab">Wiadomości</string>
-    <string name="messages_loading">Pobieranie wiadomości…</string>
-    <string name="messages_title">Skrzynka odbiorcza</string>
-    <string name="messages_unread_count">Nieprzeczytane: %1$d</string>
-    <string name="messages_refresh">Odśwież</string>
-    <string name="messages_empty">Brak wiadomości w skrzynce odbiorczej.</string>
-    <string name="messages_unavailable">Nie udało się pobrać wiadomości. Poprzednie dane pozostają zapisane.</string>
-    <string name="messages_auth_required">Librus odmówił dostępu do skrzynki. Zaloguj się ponownie.</string>
-    <string name="messages_unknown">Nie można odczytać odpowiedzi Librus dotyczącej wiadomości.</string>
-    <string name="messages_cache">Wyświetlane są wiadomości zapisane lokalnie.</string>
-    <string name="messages_back">Powrót do skrzynki</string>
-    <string name="messages_from">Od: %1$s</string>
-    <string name="messages_date">Data: %1$s</string>
-    <string name="messages_attachments_notice">Wiadomość zawiera załączniki. Ich podgląd nie jest jeszcze obsługiwany.</string>
-    <string name="messages_open_failed">Nie udało się otworzyć wiadomości.</string>
-    <string name="messages_unread_label">Nieprzeczytana</string>
-    <string name="messages_unknown_sender">Nieznany nadawca</string>
-    <string name="messages_no_subject">Bez tematu</string>
-    <string name="messages_empty_body">Wiadomość nie zawiera tekstu.</string>
-    <string name="messages_diagnostic">Diagnostyka techniczna: %1$s</string>
 </resources>

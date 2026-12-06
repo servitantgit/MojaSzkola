@@ -15,7 +15,6 @@ import pl.mojaszkola.app.data.MojaSzkolaCacheDatabase
 import pl.mojaszkola.app.data.RoomModuleCacheStorage
 import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
-import pl.mojaszkola.app.protocol.LibrusMailboxTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusClassCache
@@ -26,17 +25,10 @@ import pl.mojaszkola.app.protocol.LibrusGradesCacheSnapshot
 import pl.mojaszkola.app.protocol.LibrusHomeworkCache
 import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusHomeworkResult
-import pl.mojaszkola.app.protocol.LibrusMessagesRepository
 import pl.mojaszkola.app.protocol.LibrusSchoolNoticesRepository
 import pl.mojaszkola.app.protocol.LibrusSchoolNoticesCache
 import pl.mojaszkola.app.protocol.LibrusSchoolNoticesResult
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
-import pl.mojaszkola.app.protocol.LibrusMessagesCache
-import pl.mojaszkola.app.protocol.LibrusMessagesResult
-import pl.mojaszkola.app.protocol.LibrusMessageDetailResult
-import pl.mojaszkola.app.protocol.LibrusMessageDetail
-import pl.mojaszkola.app.protocol.LibrusMessageSummary
-import pl.mojaszkola.app.protocol.LibrusMessagesSessionBootstrap
 import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusTimetableRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableCache
@@ -75,7 +67,6 @@ data class LibrusSyncSummary(
 }
 
 private enum class AccountSyncOutcome { Updated, NeedsLogin, Unavailable }
-private enum class MessagesSessionPreparation { Ready, Unauthorized, Unavailable }
 
 data class CachedLibrusDashboard(
     val profile: LibrusProfile?,
@@ -330,7 +321,7 @@ class AppContainer(
     /** Clears the authenticated session and all user-specific offline snapshots. Call on Dispatchers.IO. */
     fun logoutLibrus() {
         librusAuthenticationCoordinator.logout()
-        listOf("timetable", "homework", "grades", "profile", "class", "messages", "announcements").forEach(moduleCache::clearModule)
+        listOf("timetable", "homework", "grades", "profile", "class", "announcements").forEach(moduleCache::clearModule)
     }
 
 
@@ -345,10 +336,6 @@ class AppContainer(
     private fun accountTransport(accountId: LibrusAccountId): LibrusAuthenticationTransport {
         return LibrusAuthenticationTransport(accountRuntime(accountId).cookieJar)
     }
-
-    /** Dedicated mailbox executor; write permissions never reach other repositories. */
-    private fun accountMailboxTransport(accountId: LibrusAccountId): LibrusMailboxTransport =
-        LibrusMailboxTransport(accountRuntime(accountId).cookieJar)
 
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
     private fun accountCoordinator(accountId: LibrusAccountId): LibrusAuthenticationCoordinator =
@@ -404,7 +391,6 @@ class AppContainer(
                 accountRuntime(accountId).clear()
                 throw error
             }
-            messagesApiRoots.remove(accountId)
             librusAccountRegistry.add(login)
             // Save only after OAuth succeeded; credentials never leave app-private storage.
             librusCredentialStore.save(accountId, login, password)
@@ -453,7 +439,6 @@ class AppContainer(
                 "Unknown Librus account"
             }
             accountCoordinator(id).logout()
-            messagesApiRoots.remove(id)
             librusAccountRegistry.markRequiresLogin(accountId)
         } finally {
             lock.unlock()
@@ -470,7 +455,7 @@ class AppContainer(
             logoutLibrusAccount(accountId)
             librusCredentialStore.clear(id)
             val scoped = accountScopedModuleCache(id)
-            listOf("timetable", "homework", "grades", "profile", "class", "messages", "announcements", "additional_lessons").forEach(scoped::clearModule)
+            listOf("timetable", "homework", "grades", "profile", "class", "announcements", "additional_lessons").forEach(scoped::clearModule)
             accountRuntimes.remove(id)
             accountCoordinators.remove(id)
             librusAccountRegistry.remove(accountId)
@@ -583,413 +568,6 @@ class AppContainer(
         return LibrusSchoolNoticesRepository(pair.second, accountTransport(id), noticesCache).load()
     }
 
-    private fun messagesCache(accountId: LibrusAccountId): LibrusMessagesCache {
-        val cache = accountScopedModuleCache(accountId)
-        return object : LibrusMessagesCache {
-            override fun readInbox(): List<LibrusMessageSummary>? = cache.read("messages", "inbox")?.let {
-                runCatching { Json.decodeFromString<List<LibrusMessageSummary>>(it) }
-                    .getOrElse { cache.delete("messages", "inbox"); null }
-            }
-            override fun writeInbox(messages: List<LibrusMessageSummary>) {
-                cache.save("messages", "inbox", Json.encodeToString(messages))
-            }
-            override fun readSent(): List<LibrusMessageSummary>? = cache.read("messages", "sent")?.let {
-                runCatching { Json.decodeFromString<List<LibrusMessageSummary>>(it) }
-                    .getOrElse { cache.delete("messages", "sent"); null }
-            }
-            override fun writeSent(messages: List<LibrusMessageSummary>) {
-                cache.save("messages", "sent", Json.encodeToString(messages))
-            }
-            override fun readMessage(id: String): LibrusMessageDetail? {
-                val key = "message_" + id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(96)
-                return cache.read("messages", key)?.let {
-                    runCatching { Json.decodeFromString<LibrusMessageDetail>(it) }
-                        .getOrElse { cache.delete("messages", key); null }
-                }
-            }
-            override fun writeMessage(message: LibrusMessageDetail) {
-                val key = "message_" + message.id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(96)
-                cache.save("messages", key, Json.encodeToString(message))
-            }
-        }
-    }
-
-    private fun prepareMessagesSession(accountId: String, id: LibrusAccountId): MessagesSessionPreparation {
-        if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
-            if (!tryAutomaticLibrusReauthentication(id)) return MessagesSessionPreparation.Unauthorized
-        }
-        return when (accountCoordinator(id).restoreSession()) {
-            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> MessagesSessionPreparation.Ready
-            pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired ->
-                if (tryAutomaticLibrusReauthentication(id)) MessagesSessionPreparation.Ready
-                else MessagesSessionPreparation.Unauthorized
-            else -> MessagesSessionPreparation.Unavailable
-        }
-    }
-
-    /**
-     * In-memory only. Mirrors the reference client's 30 minute window after the Wiadomości SPA API
-     * stayed unauthorized even after both recovery stages: skip bootstrap, SPA calls and password
-     * re-login, and use the Synergia fallbacks directly.
-     */
-    private data class MessagesApiUnavailable(val untilMillis: Long, val root: String?)
-
-    private val messagesApiUnavailable = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, MessagesApiUnavailable>()
-    // Matches WolnaSzkola's session-scoped apiRoot: choose once, retain until a fresh login.
-    private val messagesApiRoots = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, String>()
-
-    private fun messagesApiMarker(id: LibrusAccountId): MessagesApiUnavailable? {
-        val marker = messagesApiUnavailable[id] ?: return null
-        if (System.currentTimeMillis() >= marker.untilMillis) {
-            messagesApiUnavailable.remove(id)
-            return null
-        }
-        return marker
-    }
-
-    private fun markMessagesApiUnavailable(id: LibrusAccountId, root: String?) {
-        messagesApiUnavailable[id] = MessagesApiUnavailable(
-            System.currentTimeMillis() + MESSAGES_API_UNAVAILABLE_MS, root
-        )
-    }
-
-    private fun clearMessagesApiUnavailable(id: LibrusAccountId) {
-        messagesApiUnavailable.remove(id)
-    }
-
-    /** Establishes Librus' separate messages-domain session on demand. */
-    private fun bootstrapMessagesSession(id: LibrusAccountId): LibrusMessagesSessionBootstrap.Result {
-        val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
-            ?: return LibrusMessagesSessionBootstrap.Result(false, "inbox_catalog=unavailable")
-        val result = LibrusMessagesSessionBootstrap(
-            accountTransport(id),
-            accountRuntime(id).cookieJar,
-            requestFactory
-        ).establishWithDiagnostics(messagesApiRoots[id])
-        if (result.ready) result.selectedApiRoot?.let { messagesApiRoots[id] = it }
-        return result
-    }
-
-    private fun createLibrusMessagesRepository(
-        id: LibrusAccountId,
-        requestFactory: ProtocolRequestFactory,
-        initialApiRoot: String?
-    ): LibrusMessagesRepository {
-        var selectedApiRoot = initialApiRoot ?: "gateway"
-        return LibrusMessagesRepository(
-            requestFactory,
-            accountMailboxTransport(id),
-            messagesCache(id),
-            recoverSynergiaAccess = {
-                val authenticated = tryAutomaticLibrusReauthentication(id)
-                if (authenticated) {
-                    val refreshed = bootstrapMessagesSession(id)
-                    if (refreshed.ready) selectedApiRoot = refreshed.selectedApiRoot ?: selectedApiRoot
-                }
-                authenticated
-            },
-            apiRootProvider = { selectedApiRoot }
-        )
-    }
-
-    fun loadLibrusMessages(accountId: String): LibrusMessagesResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return LibrusMessagesResult.Unavailable
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
-                MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Failure("session_preparation=unavailable")
-            }
-            messagesApiMarker(id)?.let { marker ->
-                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                    ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
-                return createLibrusMessagesRepository(id, rf, marker.root).loadInboxFallback()
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                ?: return LibrusMessagesResult.Failure("inbox_catalog=unavailable")
-            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            when (val primary = repository.loadInboxPrimary()) {
-                is LibrusMessagesResult.Success -> {
-                    if (primary.messages.isNotEmpty()) primary
-                    else {
-                        val fallback = repository.loadInboxFallback()
-                        if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback else primary
-                    }
-                }
-                LibrusMessagesResult.Unauthorized -> {
-                    val recovery = LibrusMessagesSessionBootstrap(
-                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
-                    ).recoverAfterApiUnauthorized(
-                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { recoveredRoot ->
-                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
-                                .loadInboxPrimary()
-                        },
-                        selectedApiRoot = bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        clearMessagesApiUnavailable(id)
-                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
-                    }
-                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
-                    val recoveredRepository = createLibrusMessagesRepository(
-                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        val recoveredPrimary = recovery.apiResult
-                        if (recoveredPrimary is LibrusMessagesResult.Success && recoveredPrimary.messages.isNotEmpty()) {
-                            recoveredPrimary
-                        } else {
-                            val fallback = recoveredRepository.loadInboxFallback()
-                            if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback
-                            else recoveredPrimary ?: fallback
-                        }
-                    } else recoveredRepository.loadInboxFallback()
-                }
-                else -> repository.loadInboxFallback()
-            }
-        } finally { lock.unlock() }
-    }
-
-    fun loadLibrusSentMessages(accountId: String): LibrusMessagesResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return LibrusMessagesResult.Unavailable
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                MessagesSessionPreparation.Unauthorized -> return LibrusMessagesResult.Unauthorized
-                MessagesSessionPreparation.Unavailable -> return LibrusMessagesResult.Failure("session_preparation=unavailable")
-            }
-            messagesApiMarker(id)?.let { marker ->
-                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                    ?: return LibrusMessagesResult.Failure("sent_catalog=unavailable")
-                return createLibrusMessagesRepository(id, rf, marker.root).loadSentFallback()
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return LibrusMessagesResult.Failure(bootstrap.diagnostic)
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                ?: return LibrusMessagesResult.Failure("sent_catalog=unavailable")
-            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            when (val primary = repository.loadSentPrimary()) {
-                is LibrusMessagesResult.Success -> {
-                    if (primary.messages.isNotEmpty()) primary
-                    else {
-                        val fallback = repository.loadSentFallback()
-                        if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback else primary
-                    }
-                }
-                LibrusMessagesResult.Unauthorized -> {
-                    val recovery = LibrusMessagesSessionBootstrap(
-                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
-                    ).recoverAfterApiUnauthorized(
-                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { recoveredRoot ->
-                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
-                                .loadSentPrimary()
-                        },
-                        selectedApiRoot = bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        clearMessagesApiUnavailable(id)
-                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
-                    }
-                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
-                    val recoveredRepository = createLibrusMessagesRepository(
-                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        val recoveredPrimary = recovery.apiResult
-                        if (recoveredPrimary is LibrusMessagesResult.Success && recoveredPrimary.messages.isNotEmpty()) {
-                            recoveredPrimary
-                        } else {
-                            val fallback = recoveredRepository.loadSentFallback()
-                            if (fallback is LibrusMessagesResult.Success && fallback.messages.isNotEmpty()) fallback
-                            else recoveredPrimary ?: fallback
-                        }
-                    } else recoveredRepository.loadSentFallback()
-                }
-                else -> repository.loadSentFallback()
-            }
-        } finally { lock.unlock() }
-    }
-
-    fun openLibrusMessage(accountId: String, messageId: String): LibrusMessageDetailResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return LibrusMessageDetailResult.Unavailable
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
-                MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
-            }
-            messagesApiMarker(id)?.let { marker ->
-                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                    ?: return LibrusMessageDetailResult.Unavailable
-                return createLibrusMessagesRepository(id, rf, marker.root).openMessageFallback(messageId, sent = false)
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return LibrusMessageDetailResult.Unavailable
-            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            when (val primary = repository.openMessagePrimary(messageId, sent = false)) {
-                is LibrusMessageDetailResult.Success -> primary
-                LibrusMessageDetailResult.Unknown -> primary
-                LibrusMessageDetailResult.Unauthorized -> {
-                    val recovery = LibrusMessagesSessionBootstrap(
-                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
-                    ).recoverAfterApiUnauthorized(
-                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { recoveredRoot ->
-                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
-                                .loadInboxPrimary()
-                        },
-                        selectedApiRoot = bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        clearMessagesApiUnavailable(id)
-                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
-                    }
-                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
-                    val recoveredRepository = createLibrusMessagesRepository(
-                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        when (val retried = recoveredRepository.openMessagePrimary(messageId, sent = false)) {
-                            is LibrusMessageDetailResult.Success -> retried
-                            LibrusMessageDetailResult.Unknown -> retried
-                            else -> recoveredRepository.openMessageFallback(messageId, sent = false)
-                        }
-                    } else recoveredRepository.openMessageFallback(messageId, sent = false)
-                }
-                else -> repository.openMessageFallback(messageId, sent = false)
-            }
-        } finally { lock.unlock() }
-    }
-    fun openLibrusSentMessage(accountId: String, messageId: String): LibrusMessageDetailResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return LibrusMessageDetailResult.Unavailable
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                MessagesSessionPreparation.Unauthorized -> return LibrusMessageDetailResult.Unauthorized
-                MessagesSessionPreparation.Unavailable -> return LibrusMessageDetailResult.Unavailable
-            }
-            messagesApiMarker(id)?.let { marker ->
-                val rf = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                    ?: return LibrusMessageDetailResult.Unavailable
-                return createLibrusMessagesRepository(id, rf, marker.root).openMessageFallback(messageId, sent = true)
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return LibrusMessageDetailResult.Unavailable
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull()
-                ?: return LibrusMessageDetailResult.Unavailable
-            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            when (val primary = repository.openMessagePrimary(messageId, sent = true)) {
-                is LibrusMessageDetailResult.Success -> primary
-                LibrusMessageDetailResult.Unknown -> primary
-                LibrusMessageDetailResult.Unauthorized -> {
-                    val recovery = LibrusMessagesSessionBootstrap(
-                        accountTransport(id), accountRuntime(id).cookieJar, requestFactory
-                    ).recoverAfterApiUnauthorized(
-                        reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { recoveredRoot ->
-                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
-                                .loadSentPrimary()
-                        },
-                        selectedApiRoot = bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        clearMessagesApiUnavailable(id)
-                        recovery.selectedApiRoot?.let { messagesApiRoots[id] = it }
-                    }
-                    else markMessagesApiUnavailable(id, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot)
-                    val recoveredRepository = createLibrusMessagesRepository(
-                        id, requestFactory, recovery.selectedApiRoot ?: bootstrap.selectedApiRoot
-                    )
-                    if (recovery.ready) {
-                        when (val retried = recoveredRepository.openMessagePrimary(messageId, sent = true)) {
-                            is LibrusMessageDetailResult.Success -> retried
-                            LibrusMessageDetailResult.Unknown -> retried
-                            else -> recoveredRepository.openMessageFallback(messageId, sent = true)
-                        }
-                    } else recoveredRepository.openMessageFallback(messageId, sent = true)
-                }
-                else -> repository.openMessageFallback(messageId, sent = true)
-            }
-        } finally { lock.unlock() }
-    }
-
-    fun loadLibrusMessageRecipients(accountId: String): List<pl.mojaszkola.app.protocol.LibrusMessageRecipient> {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return emptyList()
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                else -> return emptyList()
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return emptyList()
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return emptyList()
-            createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot).loadRecipients()
-        } finally {
-            lock.unlock()
-        }
-    }
-
-    fun sendLibrusMessage(
-        accountId: String,
-        recipient: pl.mojaszkola.app.protocol.LibrusMessageRecipient,
-        subject: String,
-        body: String
-    ): Boolean {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return false
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                else -> return false
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return false
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
-            createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-                .sendNewMessage(recipient, subject, body)
-        } finally {
-            lock.unlock()
-        }
-    }
-
-    /** Sends a reply using the account-scoped Synergia HTML compose flow. */
-    fun replyLibrusMessage(accountId: String, messageId: String, body: String): Boolean {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return false
-        return try {
-            when (prepareMessagesSession(accountId, id)) {
-                MessagesSessionPreparation.Ready -> Unit
-                else -> return false
-            }
-            val bootstrap = bootstrapMessagesSession(id)
-            if (!bootstrap.ready) return false
-            val requestFactory = runCatching { accountCatalogFactory()?.second }.getOrNull() ?: return false
-            val repository = createLibrusMessagesRepository(id, requestFactory, bootstrap.selectedApiRoot)
-            repository.replyToMessage(messageId, body)
-        } finally {
-            lock.unlock()
-        }
-    }
-
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
         val id = LibrusAccountId.fromValue(accountId)
         val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusTimetableResult.Unknown }
@@ -1057,7 +635,6 @@ class AppContainer(
         }
         return try {
             accountCoordinator(accountId).login(credentials.login, credentials.password)
-            messagesApiRoots.remove(accountId)
             librusAccountRegistry.add(credentials.login)
             true
         } catch (_: pl.mojaszkola.app.protocol.LibrusLoginRejectedException) {
@@ -1340,4 +917,3 @@ class AppContainer(
     }
 }
 
-private const val MESSAGES_API_UNAVAILABLE_MS = 30L * 60L * 1000L

@@ -265,24 +265,4 @@
     <string name="theme_color_indigo">Індиго</string>
     <string name="theme_color_slate">Сланцевий</string>
 
-    <string name="messages_tab">Повідомлення</string>
-    <string name="messages_loading">Завантаження повідомлень…</string>
-    <string name="messages_title">Вхідні повідомлення</string>
-    <string name="messages_unread_count">Непрочитані: %1$d</string>
-    <string name="messages_refresh">Оновити</string>
-    <string name="messages_empty">У скриньці немає повідомлень.</string>
-    <string name="messages_unavailable">Не вдалося отримати повідомлення. Попередні дані збережено.</string>
-    <string name="messages_auth_required">Librus відмовив у доступі до скриньки. Увійдіть повторно.</string>
-    <string name="messages_unknown">Не вдалося розібрати відповідь Librus щодо повідомлень.</string>
-    <string name="messages_cache">Показано повідомлення, збережені локально.</string>
-    <string name="messages_back">Назад до скриньки</string>
-    <string name="messages_from">Від: %1$s</string>
-    <string name="messages_date">Дата: %1$s</string>
-    <string name="messages_attachments_notice">Повідомлення містить вкладення. Їх перегляд поки не підтримується.</string>
-    <string name="messages_open_failed">Не вдалося відкрити повідомлення.</string>
-    <string name="messages_unread_label">Непрочитане</string>
-    <string name="messages_unknown_sender">Невідомий відправник</string>
-    <string name="messages_no_subject">Без теми</string>
-    <string name="messages_empty_body">Повідомлення не містить тексту.</string>
-    <string name="messages_diagnostic">Технічна діагностика: %1$s</string>
 </resources>

@@ -8,9 +8,7 @@
     "api-v2": "https://api.librus.pl/2.0",
     "api-v3": "https://api.librus.pl/3.0",
     "synergia": "https://synergia.librus.pl",
-    "gateway": "https://synergia.librus.pl/gateway/api/2.0",
-    "messages": "https://wiadomosci.librus.pl/api",
-    "messages-app": "https://wiadomosci.librus.pl"
+    "gateway": "https://synergia.librus.pl/gateway/api/2.0"
   },
   "security": {
     "httpsOnly": true
@@ -45,90 +43,9 @@
       "url": "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
     },
     {
-      "id": "messages-refresh-token",
-      "method": "GET",
-      "url": "https://synergia.librus.pl/refreshToken"
-    },
-    {
       "id": "token-info",
       "method": "GET",
       "url": "https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"
-    },
-    {
-      "id": "messages-user-info",
-      "method": "GET",
-      "baseUrlId": "gateway",
-      "path": "/Auth/UserInfo/{id}"
-    },
-    {
-      "id": "messages-token-info-api-v2",
-      "method": "GET",
-      "baseUrlId": "api-v2",
-      "path": "/Auth/TokenInfo/"
-    },
-    {
-      "id": "messages-user-info-api-v2",
-      "method": "GET",
-      "baseUrlId": "api-v2",
-      "path": "/Auth/UserInfo/{id}"
-    },
-    {
-      "id": "messages-token-info-api-v3",
-      "method": "GET",
-      "baseUrlId": "api-v3",
-      "path": "/Auth/TokenInfo/"
-    },
-    {
-      "id": "messages-user-info-api-v3",
-      "method": "GET",
-      "baseUrlId": "api-v3",
-      "path": "/Auth/UserInfo/{id}"
-    },
-    {
-      "id": "messages-bootstrap-wiadomosci2",
-      "method": "GET",
-      "url": "https://synergia.librus.pl/wiadomosci2"
-    },
-    {
-      "id": "messages-bootstrap-wiadomosci3",
-      "method": "GET",
-      "url": "https://synergia.librus.pl/wiadomosci3"
-    },
-    {
-      "id": "messages-auto-login-token",
-      "method": "GET",
-      "baseUrlId": "gateway",
-      "path": "/Auth/AutoLoginToken"
-    },
-    {
-      "id": "messages-auto-login-token-api-v2",
-      "method": "GET",
-      "baseUrlId": "api-v2",
-      "path": "/Auth/AutoLoginToken"
-    },
-    {
-      "id": "messages-auto-login-token-api-v3",
-      "method": "GET",
-      "baseUrlId": "api-v3",
-      "path": "/Auth/AutoLoginToken"
-    },
-    {
-      "id": "messages-login-token",
-      "method": "GET",
-      "baseUrlId": "messages-app",
-      "path": "/loguj/{token}"
-    },
-    {
-      "id": "messages-inbox-page",
-      "method": "GET",
-      "baseUrlId": "messages-app",
-      "path": "/nowy/inbox"
-    },
-    {
-      "id": "messages-session-me",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/me"
     },
     {
       "id": "subjects",
@@ -307,74 +224,6 @@
       "path": "/BehaviourGrades/Points/Comments"
     },
     {
-      "id": "messages-inbox",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/inbox/messages",
-      "query": {
-        "page": "page",
-        "limit": "limit",
-        "sort": "sort"
-      }
-    },
-    {
-      "id": "messages-unread-count",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/inbox/unreadMessagesCount"
-    },
-    {
-      "id": "messages-outbox",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/outbox/messages",
-      "query": {
-        "page": "page",
-        "limit": "limit",
-        "sort": "sort"
-      }
-    },
-    {
-      "id": "messages-sent-alternate",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/sent/messages",
-      "query": { "page": "page", "limit": "limit", "sort": "sort" }
-    },
-    {
-      "id": "messages-synergia-inbox",
-      "method": "GET",
-      "baseUrlId": "gateway",
-      "path": "/Messages",
-      "query": { "alternativeBody": "alternativeBody", "changeNewLine": "changeNewLine", "getAllTypes": "getAllTypes", "page": "page", "limit": "limit" }
-    },
-    {
-      "id": "messages-synergia-inbox-api-v2",
-      "method": "GET",
-      "baseUrlId": "api-v2",
-      "path": "/Messages",
-      "query": { "alternativeBody": "alternativeBody", "changeNewLine": "changeNewLine", "getAllTypes": "getAllTypes", "page": "page", "limit": "limit" }
-    },
-    {
-      "id": "messages-synergia-inbox-api-v3",
-      "method": "GET",
-      "baseUrlId": "api-v3",
-      "path": "/Messages",
-      "query": { "alternativeBody": "alternativeBody", "changeNewLine": "changeNewLine", "getAllTypes": "getAllTypes", "page": "page", "limit": "limit" }
-    },
-    {
-      "id": "messages-synergia-detail-api-v2",
-      "method": "GET",
-      "baseUrlId": "api-v2",
-      "path": "/Messages/{id}"
-    },
-    {
-      "id": "messages-synergia-detail-api-v3",
-      "method": "GET",
-      "baseUrlId": "api-v3",
-      "path": "/Messages/{id}"
-    },
-    {
       "id": "class-api-v2",
       "method": "GET",
       "baseUrlId": "api-v2",
@@ -385,42 +234,6 @@
       "method": "GET",
       "baseUrlId": "api-v3",
       "path": "/Classes"
-    },
-    {
-      "id": "messages-synergia-detail",
-      "method": "GET",
-      "baseUrlId": "gateway",
-      "path": "/Messages/{id}"
-    },
-    {
-      "id": "messages-outbox-detail",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/outbox/messages/{id}"
-    },
-    {
-      "id": "messages-detail",
-      "method": "GET",
-      "baseUrlId": "messages",
-      "path": "/inbox/messages/{id}"
-    },
-    {
-      "id": "messages-api-root-gateway-me",
-      "method": "GET",
-      "baseUrlId": "gateway",
-      "path": "/Me"
-    },
-    {
-      "id": "messages-api-root-v2-me",
-      "method": "GET",
-      "baseUrlId": "api-v2",
-      "path": "/Me"
-    },
-    {
-      "id": "messages-api-root-v3-me",
-      "method": "GET",
-      "baseUrlId": "api-v3",
-      "path": "/Me"
     }
   ],
   "compatibility": {
