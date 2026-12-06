@@ -49,16 +49,19 @@ class LibrusMailboxTransport internal constructor(
         while (true) {
             client.newCall(current).execute().use { response ->
                 val location = response.header("Location")
-                if (response.code in METHOD_PRESERVING_REDIRECT_CODES && !location.isNullOrBlank()) {
-                    throw IOException("Mailbox redirect requires preserving the original method")
-                }
                 if (response.code in REDIRECT_CODES && !location.isNullOrBlank()) {
                     val target = redirectResolver.resolve(current.url, location, redirects)
-                    val redirected = Request.Builder()
+                    // Match WolnaSzkola's sessionFetchFollow: every 3xx hop becomes GET,
+                    // while the request headers survive except for the form Content-Type.
+                    // In particular Referer, X-Requested-With and requestkey must survive
+                    // redirects from Synergia's compose/recipient forms.
+                    val redirectedHeaders = current.headers.newBuilder()
+                        .removeAll("Content-Type")
+                        .build()
+                    val redirected = current.newBuilder()
                         .url(target)
+                        .headers(redirectedHeaders)
                         .get()
-                        .header("User-Agent", MAILBOX_USER_AGENT)
-                        .header("Accept", "text/html,application/xhtml+xml,application/json")
                         .build()
                     validateRequest(redirected)
                     current = redirected
@@ -110,8 +113,8 @@ class LibrusMailboxTransport internal constructor(
                 if (request.body != null || !isAllowedReadPath(host, url.encodedPath)) {
                     throw CatalogValidationException("Mailbox GET path is not allowed")
                 }
-                if (request.header("Content-Type") != null || request.header("requestkey") != null) {
-                    throw CatalogValidationException("Mailbox GET contains write-only headers")
+                if (request.header("Content-Type") != null) {
+                    throw CatalogValidationException("Mailbox GET contains a write-only content type")
                 }
             }
             "POST" -> validateComposePost(request, host, url.encodedPath)
@@ -188,8 +191,7 @@ class LibrusMailboxTransport internal constructor(
         private const val COMPOSE_SUBMIT_PATH = "/wiadomosci/5"
         private const val RECIPIENTS_SUBMIT_PATH = "/getRecipients"
         private val COMPOSE_REFERER = Regex("^/wiadomosci/(?:2/[56]|3/[56]/\\d+|2/5/\\d+)$")
-        private val REDIRECT_CODES = 300..303
-        private val METHOD_PRESERVING_REDIRECT_CODES = 307..308
+        private val REDIRECT_CODES = 300..399
         private const val MAILBOX_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
