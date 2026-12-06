@@ -190,7 +190,7 @@ object LibrusMessageParser {
         if (compact.length >= 16 && compact.matches(Regex("^[A-Za-z0-9+/]+=*$"))) {
             runCatching {
                 val decoded = String(Base64.getDecoder().decode(compact), StandardCharsets.UTF_8)
-                val inner = Regex("<Content>([\s\S]*?)</Content>", RegexOption.IGNORE_CASE)
+                val inner = Regex("<Content>([\\s\\S]*?)</Content>", RegexOption.IGNORE_CASE)
                     .find(decoded)?.groupValues?.getOrNull(1) ?: decoded
                 if (inner.contains('<') || inner.contains(' ') || POLISH_CHARACTERS.containsMatchIn(inner)) {
                     return htmlToText(inner)
@@ -202,15 +202,15 @@ object LibrusMessageParser {
 
     private fun extractLabeledCell(html: String, label: String): String? {
         val safeLabel = Regex.escape(label)
-        return Regex("$safeLabel[\s\S]{0,240}?<t[dh][^>]*>([\s\S]*?)</t[dh]>", RegexOption.IGNORE_CASE)
+        return Regex("$safeLabel[\\s\\S]{0,240}?<t[dh][^>]*>([\\s\\S]*?)</t[dh]>", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1)
     }
 
     private fun htmlToText(html: String): String {
         if (html.isBlank()) return ""
-        val withoutScripts = Regex("<(script|style)[^>]*>[\s\S]*?</\\1>", RegexOption.IGNORE_CASE)
+        val withoutScripts = Regex("<(script|style)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
             .replace(html, " ")
-        val withBreaks = Regex("<br\s*/?>|</(p|div|li|tr|h[1-6])>", RegexOption.IGNORE_CASE)
+        val withBreaks = Regex("<br\\s*/?>|</(p|div|li|tr|h[1-6])>", RegexOption.IGNORE_CASE)
             .replace(withoutScripts, "\\n")
         val plain = Regex("<[^>]+>").replace(withBreaks, " ")
         return decodeEntities(plain)
