@@ -173,6 +173,7 @@ object LibrusMessageParser {
     private fun hasValue(value: JsonElement?): Boolean {
         if (value == null || value === JsonNull) return false
         val primitive = value as? JsonPrimitive ?: return true
+        primitive.booleanOrNull?.let { return it }
         return !primitive.contentOrNull.isNullOrBlank()
     }
 
