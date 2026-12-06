@@ -9,12 +9,26 @@ internal data class LibrusHttpExchangeDiagnostic(
     val requestPath: String,
     val statusCode: Int,
     val location: String?,
-    val requestCookieNames: Set<String>,
+    val requestCookies: List<LibrusCookieMetadata>,
     val responseCookieNames: Set<String>,
     val bodyLengthBytes: Long?
 )
 
-internal object LibrusMailboxDebugLogger {
+internal interface LibrusMailboxDiagnostics {
+    fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String)
+    fun logEvent(event: String, outcome: String)
+    fun logCookieHandoff(sourceCookieNames: Set<String>, copiedCookies: List<LibrusCookieMetadata>)
+    fun logTransportFailure(host: String, path: String, failureType: String)
+}
+
+internal object NoOpLibrusMailboxDiagnostics : LibrusMailboxDiagnostics {
+    override fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String) = Unit
+    override fun logEvent(event: String, outcome: String) = Unit
+    override fun logCookieHandoff(sourceCookieNames: Set<String>, copiedCookies: List<LibrusCookieMetadata>) = Unit
+    override fun logTransportFailure(host: String, path: String, failureType: String) = Unit
+}
+
+internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
     private const val TAG = "LibrusMailbox"
     private val safePathSegments = setOf(
         "2.0", "3.0", "api", "Auth", "AutoLoginToken", "Authorization", "Classes",
@@ -31,15 +45,16 @@ internal object LibrusMailboxDebugLogger {
             TAG,
             "http host=${diagnostic.requestHost} path=${safePath(diagnostic.requestPath)} " +
                 "status=${diagnostic.statusCode} location=$location " +
-                "requestCookieCount=${diagnostic.requestCookieNames.size} " +
-                "requestCookieNames=${diagnostic.requestCookieNames.sorted().joinToString(",")} " +
+                "requestCookieCount=${diagnostic.requestCookies.size} " +
+                "requestCookieNames=${diagnostic.requestCookies.map { it.name }.distinct().sorted().joinToString(",")} " +
+                "requestCookies=${formatCookies(diagnostic.requestCookies)} " +
                 "responseCookieCount=${diagnostic.responseCookieNames.size} " +
                 "responseCookieNames=${diagnostic.responseCookieNames.sorted().joinToString(",")} " +
                 "bodyLengthBytes=${diagnostic.bodyLengthBytes ?: "unknown"}"
         )
     }
 
-    fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String) {
+    override fun logMailboxResponse(path: String, statusCode: Int, bodyLengthChars: Int, outcome: String) {
         if (!BuildConfig.DEBUG) return
         Log.d(
             TAG,
@@ -47,12 +62,25 @@ internal object LibrusMailboxDebugLogger {
         )
     }
 
-    fun logEvent(event: String, outcome: String) {
+    override fun logEvent(event: String, outcome: String) {
         if (!BuildConfig.DEBUG) return
         Log.d(TAG, "$event outcome=$outcome")
     }
 
-    fun logTransportFailure(host: String, path: String, failureType: String) {
+    override fun logCookieHandoff(
+        sourceCookieNames: Set<String>,
+        copiedCookies: List<LibrusCookieMetadata>
+    ) {
+        if (!BuildConfig.DEBUG) return
+        Log.d(
+            TAG,
+            "cookie-handoff sourceCount=${sourceCookieNames.size} " +
+                "sourceNames=${sourceCookieNames.sorted().joinToString(",")} " +
+                "copiedCount=${copiedCookies.size} copiedCookies=${formatCookies(copiedCookies)}"
+        )
+    }
+
+    override fun logTransportFailure(host: String, path: String, failureType: String) {
         if (!BuildConfig.DEBUG) return
         Log.d(TAG, "http host=$host path=${safePath(path)} failureType=$failureType")
     }
@@ -77,5 +105,22 @@ internal object LibrusMailboxDebugLogger {
             }
         }
         return if (safeSegments.isEmpty()) "/" else "/${safeSegments.joinToString("/")}"
+    }
+
+    private fun formatCookies(cookies: List<LibrusCookieMetadata>): String =
+        cookies.sortedWith(compareBy({ it.name }, { it.path }, { it.secure }))
+            .joinToString(",") {
+                "${it.name}(path=${safeCookiePath(it.path)},secure=${it.secure})"
+            }
+            .ifEmpty { "none" }
+
+    private fun safeCookiePath(path: String): String {
+        if (path == "/") return path
+        val segments = path.split('/').filter(String::isNotEmpty)
+        return if (segments.isNotEmpty() && segments.all { it in safePathSegments }) {
+            path
+        } else {
+            "/{redacted}"
+        }
     }
 }

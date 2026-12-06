@@ -28,26 +28,30 @@ fun interface LibrusAuthenticationExecutor {
  *
  * Redirects are handled one hop at a time. Every destination is validated
  * before a request is made, and every redirect is converted to a GET without
- * forwarding credentials or arbitrary headers. A fixed browser User-Agent is
- * retained, and OkHttp obtains cookies from the supplied host/path-aware jar.
+ * forwarding credentials or arbitrary headers. The default User-Agent is the
+ * existing fixed browser value; pass null to use OkHttp's own default.
+ * OkHttp obtains cookies from the supplied host/path-aware jar.
  */
 class LibrusAuthenticationTransport internal constructor(
     cookieJar: CookieJar,
     private val redirectResolver: LibrusRedirectResolver,
     baseClient: OkHttpClient,
     private val onResponse: (() -> Unit)? = null,
-    private val onExchange: ((LibrusHttpExchangeDiagnostic) -> Unit)? = null
+    private val onExchange: ((LibrusHttpExchangeDiagnostic) -> Unit)? = null,
+    private val userAgent: String? = DEFAULT_USER_AGENT
 ) : LibrusAuthenticationExecutor {
     constructor(
         cookieJar: LibrusCookieJar,
         redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver(),
-        onResponse: (() -> Unit)? = null
-    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse, null)
+        onResponse: (() -> Unit)? = null,
+        userAgent: String? = DEFAULT_USER_AGENT
+    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse, null, userAgent)
 
     internal constructor(
         cookieJar: LibrusCookieJar,
-        onExchange: (LibrusHttpExchangeDiagnostic) -> Unit
-    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), null, onExchange)
+        onExchange: (LibrusHttpExchangeDiagnostic) -> Unit,
+        userAgent: String? = DEFAULT_USER_AGENT
+    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), null, onExchange, userAgent)
 
     private val client = baseClient.newBuilder()
         .followRedirects(false)
@@ -58,20 +62,21 @@ class LibrusAuthenticationTransport internal constructor(
 
     @Throws(IOException::class)
     override fun execute(request: Request): LibrusAuthenticationHttpResponse {
-        val requestWithUserAgent = request.newBuilder()
-            .header("User-Agent", LIBRUS_USER_AGENT)
-            .build()
+        val requestBuilder = request.newBuilder()
+        if (userAgent == null) requestBuilder.removeHeader("User-Agent")
+        else requestBuilder.header("User-Agent", userAgent)
+        val requestWithUserAgent = requestBuilder.build()
         validateInitialRequest(requestWithUserAgent)
         var currentRequest = requestWithUserAgent
         var followedRedirects = 0
 
         while (true) {
-            val requestCookieNames = client.cookieJar.loadForRequest(currentRequest.url)
-                .mapTo(sortedSetOf()) { it.name }
+            val eligibleRequestCookies = client.cookieJar.loadForRequest(currentRequest.url)
             client.newCall(currentRequest).execute().use { response ->
                 onResponse?.invoke()
                 val location = response.header("Location")
                 val isRedirect = response.code in REDIRECT_STATUS_RANGE && !location.isNullOrBlank()
+                val requestCookies = cookiesAttachedToRequest(response.request, eligibleRequestCookies)
 
                 if (isRedirect) {
                     onExchange?.invoke(
@@ -80,7 +85,7 @@ class LibrusAuthenticationTransport internal constructor(
                             requestPath = currentRequest.url.encodedPath,
                             statusCode = response.code,
                             location = currentRequest.url.resolve(location)?.toString() ?: location,
-                            requestCookieNames = requestCookieNames,
+                            requestCookies = requestCookies,
                             responseCookieNames = Cookie.parseAll(currentRequest.url, response.headers)
                                 .mapTo(sortedSetOf()) { it.name },
                             bodyLengthBytes = response.body?.contentLength()?.takeIf { it >= 0L }
@@ -112,7 +117,7 @@ class LibrusAuthenticationTransport internal constructor(
                         requestPath = currentRequest.url.encodedPath,
                         statusCode = response.code,
                         location = location,
-                        requestCookieNames = requestCookieNames,
+                        requestCookies = requestCookies,
                         responseCookieNames = httpResponse.setCookieNames,
                         bodyLengthBytes = body?.toByteArray(Charsets.UTF_8)?.size?.toLong()
                     )
@@ -176,6 +181,20 @@ class LibrusAuthenticationTransport internal constructor(
         return buffer.readByteArray().toString(Charsets.UTF_8)
     }
 
+    private fun cookiesAttachedToRequest(request: Request, eligibleCookies: List<Cookie>): List<LibrusCookieMetadata> {
+        val attachedPairs = request.header("Cookie").orEmpty()
+            .split(';')
+            .mapNotNull { pair ->
+                val separator = pair.indexOf('=')
+                if (separator <= 0) null
+                else pair.substring(0, separator).trim() to pair.substring(separator + 1).trim()
+            }
+            .toSet()
+        return eligibleCookies
+            .filter { (it.name to it.value) in attachedPairs }
+            .map { LibrusCookieMetadata(it.name, it.path, it.secure) }
+    }
+
     companion object {
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         private val REDIRECT_STATUS_RANGE = 300..399
@@ -184,7 +203,7 @@ class LibrusAuthenticationTransport internal constructor(
         private const val LOGIN_PATH = "/OAuth/Authorization"
         private const val CLIENT_ID_PARAMETER = "client_id"
         private const val CLIENT_ID = "46"
-        private const val LIBRUS_USER_AGENT =
+        internal const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
 }

@@ -4,6 +4,12 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 
+internal data class LibrusCookieMetadata(
+    val name: String,
+    val path: String,
+    val secure: Boolean
+)
+
 /**
  * In-memory cookie storage for the Librus authentication/session flow.
  *
@@ -92,7 +98,10 @@ class LibrusCookieJar : CookieJar {
 
 
     /** Copies every unexpired cookie matching the source host, following WolnaSzkola CookieJar.copyHost semantics. */
-    fun copyHost(fromHost: String, toHost: String): Set<String> {
+    fun copyHost(fromHost: String, toHost: String): Set<String> =
+        copyHostWithDiagnostics(fromHost, toHost).mapTo(sortedSetOf()) { it.name }
+
+    internal fun copyHostWithDiagnostics(fromHost: String, toHost: String): List<LibrusCookieMetadata> {
         require(isTrustedHost(fromHost) && isTrustedHost(toHost)) { "Untrusted Librus cookie host" }
         val copied = synchronized(this) {
             val now = System.currentTimeMillis()
@@ -101,20 +110,24 @@ class LibrusCookieJar : CookieJar {
                 if (cookie.hostOnly) cookie.domain == fromHost
                 else fromHost == cookie.domain || fromHost.endsWith(".${cookie.domain}")
             }
-            source.map { cookie ->
+            val clones = source.map { cookie ->
                 val builder = Cookie.Builder().name(cookie.name).value(cookie.value)
                     .hostOnlyDomain(toHost).path("/")
                 if (cookie.secure) builder.secure()
                 if (cookie.httpOnly) builder.httpOnly()
                 if (cookie.persistent) builder.expiresAt(cookie.expiresAt)
                 builder.build()
-            }.also { clones ->
-                clones.forEach { clone ->
-                    cookies.removeAll { it.name == clone.name && it.domain == clone.domain && it.path == clone.path }
-                    cookies.add(clone)
-                    messagesCookieIdentities.add(CookieIdentity(clone.name, clone.domain, clone.path))
-                }
-            }.mapTo(sortedSetOf()) { it.name }
+            }
+            clones.forEach { clone ->
+                cookies.removeAll { it.name == clone.name && it.domain == clone.domain && it.path == clone.path }
+                cookies.add(clone)
+                messagesCookieIdentities.add(CookieIdentity(clone.name, clone.domain, clone.path))
+            }
+            val copiedIdentities = clones.mapTo(mutableSetOf()) {
+                CookieIdentity(it.name, it.domain, it.path)
+            }
+            cookies.filter { CookieIdentity(it.name, it.domain, it.path) in copiedIdentities }
+                .map { LibrusCookieMetadata(it.name, it.path, it.secure) }
         }
         explicitCookies = true
         if (copied.isNotEmpty()) sessionCookieChangeListener?.invoke()

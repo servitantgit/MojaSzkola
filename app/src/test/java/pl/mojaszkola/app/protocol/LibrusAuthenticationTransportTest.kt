@@ -32,6 +32,7 @@ class LibrusAuthenticationTransportTest {
         val heldCertificate = HeldCertificate.Builder()
             .addSubjectAlternativeName("api.librus.pl")
             .addSubjectAlternativeName("synergia.librus.pl")
+            .addSubjectAlternativeName("wiadomosci.librus.pl")
             .build()
         val serverCertificates = HandshakeCertificates.Builder()
             .heldCertificate(heldCertificate)
@@ -97,12 +98,94 @@ class LibrusAuthenticationTransportTest {
         val gatewayRequest = server.takeRequest()
         assertEquals("POST", loginRequest.method)
         assertEquals("/OAuth/Authorization?client_id=46", loginRequest.target)
+        assertEquals(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            loginRequest.headers["User-Agent"]
+        )
         assertEquals("GET", gatewayRequest.method)
         assertEquals("/gateway/check", gatewayRequest.target)
         assertEquals("DZIENNIKSID=synthetic-session", gatewayRequest.headers["Cookie"])
         assertEquals(200, response.statusCode)
         assertEquals("authenticated", response.body)
         assertEquals("https://synergia.librus.pl/gateway/check", response.finalUrl.toString())
+    }
+
+    @Test
+    fun configurableNullUserAgentUsesOkHttpDefault() {
+        server.enqueue(MockResponse(code = 200, body = "ok"))
+        val noExplicitUserAgent = LibrusAuthenticationTransport(
+            cookieJar = cookieJar,
+            redirectResolver = LibrusRedirectResolver(),
+            baseClient = baseClient,
+            userAgent = null
+        )
+        val request = Request.Builder()
+            .url("https://api.librus.pl/2.0/Auth/TokenInfo")
+            .build()
+
+        noExplicitUserAgent.execute(request)
+
+        assertEquals("okhttp/5.5.1", server.takeRequest().headers["User-Agent"])
+    }
+
+    @Test
+    fun configurableUserAgentOverridesTheDefault() {
+        server.enqueue(MockResponse(code = 200, body = "ok"))
+        val configured = LibrusAuthenticationTransport(
+            cookieJar = cookieJar,
+            redirectResolver = LibrusRedirectResolver(),
+            baseClient = baseClient,
+            userAgent = "MojaSzkola-test-agent"
+        )
+        val request = Request.Builder()
+            .url("https://api.librus.pl/2.0/Auth/TokenInfo")
+            .build()
+
+        configured.execute(request)
+
+        assertEquals("MojaSzkola-test-agent", server.takeRequest().headers["User-Agent"])
+    }
+
+    @Test
+    fun copiedCookiesAreAttachedToInboxRequestAndReportedWithoutValues() {
+        val sourceUrl = "https://synergia.librus.pl/refreshToken".toHttpUrl()
+        cookieJar.saveFromResponse(
+            sourceUrl,
+            listOf(
+                Cookie.Builder().name("path-session").value("synthetic-path-value")
+                    .hostOnlyDomain(sourceUrl.host).path("/gateway").secure().build(),
+                Cookie.Builder().name("root-session").value("synthetic-root-value")
+                    .hostOnlyDomain(sourceUrl.host).path("/").build()
+            )
+        )
+        cookieJar.delegate.copyHost(sourceUrl.host, "wiadomosci.librus.pl")
+        var exchange: LibrusHttpExchangeDiagnostic? = null
+        val diagnosticTransport = LibrusAuthenticationTransport(
+            cookieJar = cookieJar,
+            redirectResolver = LibrusRedirectResolver(),
+            baseClient = baseClient,
+            onExchange = { exchange = it }
+        )
+        server.enqueue(MockResponse(code = 200, body = """{"data":[]}"""))
+        val request = Request.Builder()
+            .url("https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80")
+            .build()
+
+        diagnosticTransport.execute(request)
+
+        val recordedRequest = server.takeRequest()
+        val cookieNames = recordedRequest.headers["Cookie"].orEmpty()
+            .split(';')
+            .mapNotNull { it.substringBefore('=').trim().takeIf(String::isNotEmpty) }
+            .toSet()
+        val diagnostic = checkNotNull(exchange)
+        assertEquals(setOf("path-session", "root-session"), cookieNames)
+        assertEquals(
+            setOf("path-session", "root-session"),
+            diagnostic.requestCookies.mapTo(mutableSetOf()) { it.name }
+        )
+        assertTrue(diagnostic.requestCookies.all { it.path == "/" })
+        assertEquals(setOf(true, false), diagnostic.requestCookies.map { it.secure }.toSet())
     }
 
     @Test

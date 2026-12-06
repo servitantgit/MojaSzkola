@@ -83,6 +83,41 @@ class LibrusCookieJarTest {
     }
 
     @Test
+    fun copiedCookieMetadataMatchesOkHttpRulesForInboxAndNowyInbox() {
+        val source = "https://synergia.librus.pl/refreshToken".toHttpUrl()
+        val expiresAt = System.currentTimeMillis() + 60_000
+        jar.saveFromResponse(source, listOf(
+            Cookie.Builder().name("path-cookie").value("synthetic-path")
+                .hostOnlyDomain(source.host).path("/gateway").secure().sameSite("Lax").build(),
+            Cookie.Builder().name("persistent-cookie").value("synthetic-expiry")
+                .hostOnlyDomain(source.host).path("/api").secure().httpOnly()
+                .expiresAt(expiresAt).build(),
+            Cookie.Builder().name("non-secure-cookie").value("synthetic-plain")
+                .hostOnlyDomain(source.host).path("/").build(),
+            Cookie.Builder().name("expired-cookie").value("synthetic-expired")
+                .hostOnlyDomain(source.host).path("/").expiresAt(System.currentTimeMillis() - 1_000).build()
+        ))
+
+        val copied = jar.copyHostWithDiagnostics(source.host, "wiadomosci.librus.pl").associateBy { it.name }
+        val apiUrl = "https://wiadomosci.librus.pl/api/inbox/messages?page=1".toHttpUrl()
+        val inboxUrl = "https://wiadomosci.librus.pl/nowy/inbox".toHttpUrl()
+        val apiCookies = jar.loadForRequest(apiUrl)
+        val inboxCookies = jar.loadForRequest(inboxUrl)
+        val persistentCopy = jar.snapshotCookies().single { it.name == "persistent-cookie" && it.domain == "wiadomosci.librus.pl" }
+        val sameSiteCopy = jar.snapshotCookies().single { it.name == "path-cookie" && it.domain == "wiadomosci.librus.pl" }
+
+        assertEquals(setOf("path-cookie", "persistent-cookie", "non-secure-cookie"), copied.keys)
+        assertEquals("/", copied.getValue("path-cookie").path)
+        assertTrue(copied.getValue("path-cookie").secure)
+        assertFalse(copied.getValue("non-secure-cookie").secure)
+        assertEquals(expiresAt, persistentCopy.expiresAt)
+        assertTrue(persistentCopy.persistent)
+        assertEquals(null, sameSiteCopy.sameSite)
+        assertEquals(copied.keys, apiCookies.mapTo(mutableSetOf()) { it.name })
+        assertEquals(copied.keys, inboxCookies.mapTo(mutableSetOf()) { it.name })
+    }
+
+    @Test
     fun requiresBothSessionCookiesToMatchTheSynergiaHost() {
         jar.saveFromResponse(apiUrl, listOf(
             cookie("DZIENNIKSID", "session-a", "librus.pl"),

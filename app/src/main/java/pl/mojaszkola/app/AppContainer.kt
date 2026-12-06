@@ -52,6 +52,7 @@ import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
 import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
 import pl.mojaszkola.app.protocol.LibrusMailboxDebugLogger
+import pl.mojaszkola.app.protocol.NoOpLibrusMailboxDiagnostics
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -88,7 +89,8 @@ data class CachedLibrusDashboard(
 
 /** Application-scoped dependencies. Network operations run on a background dispatcher. */
 class AppContainer(
-    applicationContext: Context
+    applicationContext: Context,
+    private val mailboxUserAgent: String? = LibrusAuthenticationTransport.DEFAULT_USER_AGENT
 ) {
     val cacheDatabase: MojaSzkolaCacheDatabase by lazy {
         Room.databaseBuilder(applicationContext, MojaSzkolaCacheDatabase::class.java, "mojaszkola-cache.db").build()
@@ -358,7 +360,12 @@ class AppContainer(
                 cookieJar = accountRuntime(id).cookieJar,
                 transport = accountTransport(id, mailboxDiagnostics = true),
                 apiRoots = roots,
-                reauthenticate = { tryAutomaticLibrusReauthentication(id) }
+                reauthenticate = { tryAutomaticLibrusReauthentication(id) },
+                diagnostics = if (pl.mojaszkola.app.BuildConfig.DEBUG) {
+                    LibrusMailboxDebugLogger
+                } else {
+                    NoOpLibrusMailboxDiagnostics
+                }
             )
         }
     }
@@ -391,7 +398,7 @@ class AppContainer(
     ): LibrusAuthenticationTransport {
         val cookieJar = accountRuntime(accountId).cookieJar
         return if (mailboxDiagnostics && pl.mojaszkola.app.BuildConfig.DEBUG) {
-            LibrusAuthenticationTransport(cookieJar, LibrusMailboxDebugLogger::logExchange)
+            LibrusAuthenticationTransport(cookieJar, LibrusMailboxDebugLogger::logExchange, mailboxUserAgent)
         } else {
             LibrusAuthenticationTransport(cookieJar)
         }
