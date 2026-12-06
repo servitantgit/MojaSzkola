@@ -1,7 +1,6 @@
 package pl.mojaszkola.app.protocol
 
-import java.util.concurrent.ArrayDeque
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
