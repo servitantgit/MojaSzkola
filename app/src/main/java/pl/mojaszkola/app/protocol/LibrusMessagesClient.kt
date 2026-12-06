@@ -9,7 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 
 sealed interface LibrusMessagesInboxResult {
-    data class Success(val payload: kotlinx.serialization.json.JsonElement) : LibrusMessagesInboxResult
+    data class Success(val messages: List<LibrusMessageSummary>, val payload: kotlinx.serialization.json.JsonElement) : LibrusMessagesInboxResult
     data object Unauthorized : LibrusMessagesInboxResult
     data object Unavailable : LibrusMessagesInboxResult
     data object InvalidResponse : LibrusMessagesInboxResult
@@ -64,7 +64,7 @@ class LibrusMessagesClient(
                 else -> {
                     val json = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
                     if (json == null) LibrusMessagesInboxResult.InvalidResponse
-                    else LibrusMessagesInboxResult.Success(json)
+                    else LibrusMessagesInboxResult.Success(LibrusMessageParser.parse(json, LibrusMessageFolder.INBOX), json)
                 }
             }
         } catch (_: IOException) {
