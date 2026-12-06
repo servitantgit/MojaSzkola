@@ -727,7 +727,10 @@ class AppContainer(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { repository.loadInboxPrimary() },
+                        validateInbox = { recoveredRoot ->
+                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
+                                .loadInboxPrimary()
+                        }
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
@@ -787,7 +790,10 @@ class AppContainer(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { repository.loadSentPrimary() },
+                        validateInbox = { recoveredRoot ->
+                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
+                                .loadSentPrimary()
+                        }
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
@@ -841,7 +847,10 @@ class AppContainer(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { repository.loadInboxPrimary() },
+                        validateInbox = { recoveredRoot ->
+                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
+                                .loadInboxPrimary()
+                        }
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
@@ -892,7 +901,10 @@ class AppContainer(
                         accountTransport(id), accountRuntime(id).cookieJar, requestFactory
                     ).recoverAfterApiUnauthorized(
                         reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                        validateInbox = { repository.loadSentPrimary() },
+                        validateInbox = { recoveredRoot ->
+                            createLibrusMessagesRepository(id, requestFactory, recoveredRoot ?: bootstrap.selectedApiRoot)
+                                .loadSentPrimary()
+                        }
                         selectedApiRoot = bootstrap.selectedApiRoot
                     )
                     if (recovery.ready) {
