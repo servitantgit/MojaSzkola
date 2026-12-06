@@ -134,6 +134,8 @@ Verified reference behavior:
 7. Recipient discovery and send/reply use the Synergia compose form, hidden inputs, CSRF request key, `/getRecipients`, and `/wiadomosci/5`. The reference retries the legacy scalar `DoKogo` form when the array form is ambiguous.
 
 MojaSzkola parity note:
-- The old implementation and its recovery code were deleted in commit `618a7c7`. The replacement currently lives in `app/src/main/java/pl/mojaszkola/app/protocol/LibrusMessagesClient.kt` and `LibrusMessageParser.kt`; focused tests are in `LibrusMessagesClientTest.kt` and `LibrusMessageParserTest.kt`.
-- The replacement currently covers read-only inbox/sent/detail backend behavior. It does not yet provide persistent message cache, recipient discovery, compose/reply, or a screen.
-- A green unit test does not prove a real Librus account's Wiadomości session works. Do not publish a release based only on unit tests.
+- The previous home-grown mailbox client/parser/UI and its allowlisted cookie-copy path were replaced on `main` in commit `21f67420168576fd023748846185f56085da0ae0`. The replacement is a Kotlin port of the working session and mailbox flow in WolnaSzkola, not a byte-for-byte code copy.
+- Reference snapshot: `adrbogacz/WolnaSzkola` commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`, especially `src/librus/client.ts`, `src/librus/http.ts`, and `src/librus/scrape.ts`.
+- The port includes TokenInfo-based API-root selection (not a /Me bootstrap gate), OAuth refresh, TokenInfo/UserInfo activation, /wiadomosci2 and /wiadomosci3 preparation, AutoLoginToken handoff, complete Synergia-to-Wiadomości cookie host-copy, inbox/outbox/detail API and HTML fallbacks, recipient discovery, CSRF/hidden-field compose, send/reply, and UI.
+- Mailbox POST transport is explicitly restricted to the known OAuth login, /getRecipients, and /wiadomosci/5 form endpoints. Cookie transfer uses the full unexpired cookie set for the source host, matching the reference CookieJar.copyHost behavior.
+- Automated tests are only protocol simulations. They cannot prove that a live Librus account accepts the session handoff. Do not publish a release until the build/tests pass and the user verifies the real mailbox on-device.

@@ -441,10 +441,8 @@ class LibrusMessagesClient(
         if (url.host != root.host || url.scheme != "https") throw IOException("Untrusted Librus API path")
         val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
         if (response.statusCode == 401 && attempt < 2) {
-            if (attempt == 1) {
-                if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
-                selectedApiRoot = null
-            }
+            if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
+            selectedApiRoot = null
             return apiJson(path, attempt + 1)
         }
         if (response.statusCode !in 200..299) throw IOException("Librus API request failed: §{response.statusCode}")

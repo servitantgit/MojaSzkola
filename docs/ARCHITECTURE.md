@@ -282,17 +282,15 @@ The Tasks destination includes a third filter for school notices alongside homew
 
 Protocol behavior is tracked against the working reference project: https://github.com/adrbogacz/WolnaSzkola. Source points: `src/librus/client.ts` (API root selection, inbox/sent/detail, recovery, compose/reply), `src/librus/http.ts` (session cookies and redirects), `src/librus/normalize.ts` (message normalization), and `src/librus/scrape.ts` (legacy HTML parsing).
 
-The Android implementation must keep one selected Synergia API root for a mailbox session. The root is chosen by the first successful `/Me` probe in Gateway → API v2 → API v3 order, before OAuth refresh when possible. The selected root is then reused for TokenInfo, UserInfo, AutoLoginToken, Synergia `/Messages`, message details, and `/Classes`.
+The Android mailbox client selects its API root by probing `/Auth/TokenInfo` across Gateway → API v2 → API v3. `/Me` is not a mailbox bootstrap gate. The selected root is reused for TokenInfo, UserInfo, AutoLoginToken, and the JSON fallback endpoints.
 
 Cookie transfer is a hand-off operation, not ordinary bootstrap behavior: do not proactively clone Synergia cookies to the messages host. After a successful AutoLoginToken visit to `wiadomosci.librus.pl/loguj/{token}`, copy the Synergia cookies to the messages host, visit `/nowy/inbox`, and re-activate the messages session. Validate recovery with the actual messages SPA inbox/outbox endpoint, never with `/api/me` alone.
 
-The implemented read-only network sequence is:
-1. Select the first successful `/Me` root: Gateway → API v2 → API v3.
-2. Initial Wiadomości preparation: `/refreshToken` → TokenInfo → UserInfo → `/wiadomosci2` → `/wiadomosci3`.
-3. Inbox: `/api/inbox/messages?page=1&limit=80&sort=date:DESC`; sent: `/api/outbox/messages` followed by `/api/sent/messages` when the first response is empty. Requests use the same-origin `/nowy/inbox` Referer.
-4. On messages API 401/403/HTML: `/refreshToken` → AutoLoginToken on the selected root → `/loguj/{token}` → copy all Synergia cookies to the messages host → `/nowy/inbox` → repeat preparation → retry. If retry fails, perform one saved-credential re-login and retry.
-5. Detail: `/api/inbox/messages/{id}` or `/api/outbox/messages/{id}` → legacy Synergia HTML detail → selected-root `/Messages/{id}` JSON fallback.
+The Kotlin mailbox port follows the working WolnaSzkola sequence (reference commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`):
+1. Select the API root by probing `/Auth/TokenInfo`; `/Me` is not used as a mailbox bootstrap gate.
+2. Prepare Wiadomości: `/refreshToken` → `/Auth/TokenInfo` → `/Auth/UserInfo/{identifier}` → Synergia `/wiadomosci2` → `/wiadomosci3`.
+3. Inbox: `/api/inbox/messages?page=1&limit=80`; sent: `/api/outbox/messages?page=1&limit=80`, then `/api/sent/messages?page=1&limit=80`; details use inbox/outbox detail endpoints, then legacy Synergia HTML and `/Messages/{id}` fallback.
+4. On messages API 401/403/HTML: refresh OAuth → `/Auth/AutoLoginToken` → `/loguj/{token}` → copy the complete unexpired Synergia cookie set to the messages host → visit `/nowy/inbox` → repeat Wiadomości preparation → retry. If retry fails, perform one saved-credential re-login and retry.
+5. Recipient discovery uses the compose page and `POST /getRecipients`; compose/reply uses the Librus-generated hidden fields, CSRF request key, `GET /wiadomosci/3/5/{id}` for replies, and `POST /wiadomosci/5`. Only a positive Librus success notice confirms sending.
 
-Valid JSON is parsed independently of Content-Type; HTML is detected from both response headers and body. Legacy folder-list fallback, persistent cache, recipient discovery, compose/reply, and the UI are not yet implemented.
-
-**Publication is blocked** until the inbox, sent, detail, recipients, compose, and reply paths have passed automated tests and real-account verification. Unit tests cannot establish that Librus accepts the hand-off on a live account.
+The current Android implementation includes inbox, sent, details, recipient groups/recipients, compose/reply, and UI. Mailbox caching is not implemented. Automated tests are protocol simulations and do not establish live-account authorization. **Publication remains blocked** until the user verifies inbox, sent, detail, and send/reply on a real Librus account.

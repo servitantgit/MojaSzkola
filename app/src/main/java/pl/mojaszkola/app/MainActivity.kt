@@ -692,6 +692,9 @@ private fun MojaSzkolaApp(
                         onLoadMessagesInbox = onLoadMessagesInbox,
                         onLoadMessagesSent = onLoadMessagesSent,
                         onLoadMessageDetail = onLoadMessageDetail,
+                        onLoadMessageReceiverGroups = onLoadMessageReceiverGroups,
+                        onLoadMessageReceivers = onLoadMessageReceivers,
+                        onSendMessage = onSendMessage,
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null

@@ -121,37 +121,6 @@ class LibrusCookieJar : CookieJar {
         return copied
     }
 
-    /**
-     * Copies only explicitly allowlisted session cookies between two trusted Librus hosts.
-     * The destination cookies are host-only. Messages-host copies use `/` so they reach all messages API paths; other destinations retain source paths.
-     */
-    fun copyCookiesToHost(fromUrl: HttpUrl, toUrl: HttpUrl, allowedNames: Set<String>): Set<String> {
-        if (!isTrustedLibrusUrl(fromUrl) || !isTrustedLibrusUrl(toUrl)) return emptySet()
-        val copied = synchronized(this) {
-            val source = snapshotCookies().filter { it.name in allowedNames && cookieMatchesResponseHost(it, fromUrl) }
-            val clones = source.map { cookie ->
-                val builder = Cookie.Builder()
-                    .name(cookie.name)
-                    .value(cookie.value)
-                    .hostOnlyDomain(toUrl.host)
-                    .path(if (toUrl.host == MESSAGES_HOST) "/" else cookie.path)
-                if (cookie.secure) builder.secure()
-                if (cookie.httpOnly) builder.httpOnly()
-                if (cookie.persistent) builder.expiresAt(cookie.expiresAt)
-                builder.build()
-            }
-            clones.forEach { cookie ->
-                val identity = CookieIdentity(cookie.name, cookie.domain, cookie.path)
-                cookies.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
-                cookies.add(cookie)
-                messagesCookieIdentities.add(identity)
-            }
-            clones.mapTo(sortedSetOf()) { it.name }
-        }
-        if (copied.isNotEmpty()) sessionCookieChangeListener?.invoke()
-        return copied
-    }
-
     /** Checks whether a named cookie is currently valid for the supplied trusted URL. */
     @Synchronized
     fun hasCookie(url: HttpUrl, name: String): Boolean =
@@ -208,13 +177,6 @@ class LibrusCookieJar : CookieJar {
                 CookieIdentity(it.name, it.domain, it.path) to
                     SessionCookieState(it.value, it.hostOnly, it.expiresAt, it.secure, it.httpOnly)
             }
-
-    private fun cookieMatchesResponseHost(cookie: Cookie, url: HttpUrl): Boolean =
-        if (cookie.hostOnly) {
-            cookie.domain == url.host
-        } else {
-            url.host == cookie.domain || url.host.endsWith(".${cookie.domain}")
-        }
 
     private fun isTrustedLibrusUrl(url: HttpUrl): Boolean =
         url.scheme == "https" &&

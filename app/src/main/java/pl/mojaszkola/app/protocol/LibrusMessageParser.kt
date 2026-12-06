@@ -372,10 +372,6 @@ object LibrusMessageParser {
             trimmed.startsWith("<form") || trimmed.startsWith("<head")
     }
 
-    private fun extractLabeledCell(html: String, label: String): String? =
-        Regex(Regex.escape(label) + """[\s\S]{0,240}?<t[dh][^>]*>([\s\S]*?)</t[dh]>""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.get(1)
-
     private fun isMessageFieldLabel(value: String): Boolean =
         value.equals("Nadawca", true) || value.equals("Temat", true) || value.equals("Data", true)
 

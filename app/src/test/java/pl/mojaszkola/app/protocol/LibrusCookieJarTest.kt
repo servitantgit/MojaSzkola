@@ -71,7 +71,7 @@ class LibrusCookieJarTest {
         ))
 
         val names = jar.cookieNamesForHost(source)
-        val copied = jar.copyCookiesToHost(source, destination, names)
+        val copied = jar.copyHost(source.host, destination.host)
         val messagesCookies = jar.snapshotCookies().filter { it.domain == "wiadomosci.librus.pl" }
         val apiRequestUrl = "https://wiadomosci.librus.pl/api/inbox/messages?page=1".toHttpUrl()
 

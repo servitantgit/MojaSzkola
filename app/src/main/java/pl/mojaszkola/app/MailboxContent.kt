@@ -119,7 +119,7 @@ internal fun MailboxContent(
         receiver = reply?.senderId?.takeIf { it.isNotBlank() }?.let {
             LibrusMessageReceiver(it, reply.sender, "Nauczyciele", "nauczyciel")
         }
-        topic = if (reply == null) "" else if (reply.subject.startsWith("Re:", true)) reply.subject else "Re: \${reply.subject}"
+        topic = if (reply == null) "" else if (reply.subject.startsWith("Re:", true)) reply.subject else "Re: ${reply.subject}"
         body = ""
         sendStatus = null
         composeOpen = true
@@ -213,7 +213,7 @@ internal fun MailboxContent(
                 if (detailLoading) CircularProgressIndicator()
             }
             Text(current.subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Od: \${current.sender}", style = MaterialTheme.typography.bodyMedium)
+            Text("Od: ${current.sender}", style = MaterialTheme.typography.bodyMedium)
             Text(formatMailboxDate(current.sentAt), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Card(Modifier.fillMaxWidth()) {
@@ -260,7 +260,7 @@ internal fun MailboxContent(
                             }
                         }
                     } else {
-                        Text("Do: \${receiver?.name ?: replyTo?.sender ?: "nadawca wiadomości"}")
+                        Text("Do: ${receiver?.name ?: replyTo?.sender ?: "nadawca wiadomości"}")
                     }
                     OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("Temat") }, singleLine = true)
                     OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Treść") }, minLines = 4)
