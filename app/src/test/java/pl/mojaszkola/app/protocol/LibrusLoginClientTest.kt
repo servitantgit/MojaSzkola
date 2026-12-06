@@ -6,6 +6,7 @@ import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibrusLoginClientTest {
@@ -42,6 +43,8 @@ class LibrusLoginClientTest {
                     assertEquals("GET", request.method)
                     LibrusAuthenticationHttpResponse(200, "2fa complete", "text/html", null, request.url)
                 }
+                request.url.encodedPath == "/OAuth/Authorization/PerformLogin" ->
+                    LibrusAuthenticationHttpResponse(200, "perform", "text/html", null, request.url)
                 request.url.encodedPath == "/OAuth/Authorization/Grant" ->
                     LibrusAuthenticationHttpResponse(200, "grant", "text/html", null, request.url)
                 else -> throw AssertionError("Unexpected request: ${request.method} ${request.url}")
@@ -51,11 +54,13 @@ class LibrusLoginClientTest {
         val result = client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
 
         assertEquals(sessionValidationUrl, result.gatewayUrl)
-        assertEquals(5, executor.requests.size)
+        assertEquals(6, executor.requests.size)
         assertEquals("/loguj/portalRodzina", executor.requests.first().url.encodedPath)
         assertEquals("POST", executor.requests[1].method)
+        assertTrue(executor.requests[1].header("X-Baner").orEmpty().contains("_"))
         assertEquals("/OAuth/Authorization/2FA", executor.requests[3].url.encodedPath)
-        assertEquals("/OAuth/Authorization/Grant", executor.requests[4].url.encodedPath)
+        assertEquals("/OAuth/Authorization/PerformLogin", executor.requests[4].url.encodedPath)
+        assertEquals("/OAuth/Authorization/Grant", executor.requests[5].url.encodedPath)
         assertFalse(executor.requests.last().headers.names().any {
             it.equals("Authorization", ignoreCase = true) ||
                 it.equals("Cookie", ignoreCase = true)
@@ -86,7 +91,7 @@ class LibrusLoginClientTest {
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
             client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
-        assertEquals(5, executor.requests.size)
+        assertEquals(6, executor.requests.size)
     }
 
     @Test
@@ -181,6 +186,29 @@ class LibrusLoginClientTest {
             client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
         assertEquals(3, executor.requests.size)
+    }
+
+    @Test
+    fun rejectsUnsuccessfulPerformLoginBeforeGrant() {
+        val jar = LibrusCookieJar()
+        val executor = RecordingExecutor { request ->
+            when {
+                request.url.encodedPath == "/loguj/portalRodzina" ->
+                    LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+                request.method == "POST" -> {
+                    jar.saveFromResponse(apiUrl, sessionCookies())
+                    LibrusAuthenticationHttpResponse(200, """{"status":"ok"}""", "application/json", null, apiUrl)
+                }
+                request.url.encodedPath == "/OAuth/Authorization/PerformLogin" ->
+                    LibrusAuthenticationHttpResponse(401, "unauthorized", "text/plain", null, request.url)
+                else -> LibrusAuthenticationHttpResponse(200, "ok", "text/html", null, request.url)
+            }
+        }
+
+        assertThrows(LibrusSessionNotEstablishedException::class.java) {
+            client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
+        }
+        assertFalse(executor.requests.any { it.url.encodedPath == "/OAuth/Authorization/Grant" })
     }
 
     private fun client(
