@@ -367,7 +367,7 @@ class LibrusMessagesClient(
             return wiadomosciJson(path, attempt + 1)
         }
         if (sessionLost) throw IOException("Wiadomosci session unauthorized")
-        if (response.statusCode !in 200..299) throw IOException("Wiadomosci request failed: §{response.statusCode}")
+        if (response.statusCode !in 200..299) throw IOException("Wiadomosci request failed: ${response.statusCode}")
         return Json.parseToJsonElement(body.ifBlank { "{}" })
     }
 
@@ -409,7 +409,7 @@ class LibrusMessagesClient(
             val token = payload["Token"]?.jsonPrimitive?.content
                 ?: nested?.get("Token")?.jsonPrimitive?.content
                 ?: nested?.get("token")?.jsonPrimitive?.content
-            if (!token.isNullOrBlank()) visit("$MESSAGES/loguj/§{encodePath(token)}")
+            if (!token.isNullOrBlank()) visit("$MESSAGES/loguj/${encodePath(token)}")
         }
     }
 
@@ -417,7 +417,7 @@ class LibrusMessagesClient(
         runCatching {
             val tokenInfo = apiJson("/Auth/TokenInfo") as? JsonObject ?: return
             val identifier = tokenInfo["UserIdentifier"]?.jsonPrimitive?.content ?: return
-            apiJson("/Auth/UserInfo/§{encodePath(identifier)}")
+            apiJson("/Auth/UserInfo/${encodePath(identifier)}")
         }
     }
 
@@ -445,7 +445,7 @@ class LibrusMessagesClient(
             selectedApiRoot = null
             return apiJson(path, attempt + 1)
         }
-        if (response.statusCode !in 200..299) throw IOException("Librus API request failed: §{response.statusCode}")
+        if (response.statusCode !in 200..299) throw IOException("Librus API request failed: ${response.statusCode}")
         return Json.parseToJsonElement(response.body.orEmpty().ifBlank { "{}" })
     }
 
@@ -481,7 +481,7 @@ class LibrusMessagesClient(
     }
 
     private fun encodeForm(fields: Map<String, String>): String =
-        fields.entries.joinToString("&") { "§{encodeFormPart(it.key)}=§{encodeFormPart(it.value)}" }
+        fields.entries.joinToString("&") { "${encodeFormPart(it.key)}=${encodeFormPart(it.value)}" }
 
     private fun encodeFormPart(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name())
