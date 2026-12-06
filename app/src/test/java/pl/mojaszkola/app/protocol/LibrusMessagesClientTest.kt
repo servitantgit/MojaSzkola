@@ -219,6 +219,66 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun opensInboxDetailFromMessagesJsonApi() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.url.toString()
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "text/plain")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                request.url.encodedPath == "/api/inbox/messages/77" ->
+                    response(request, 200, """{"data":{"messageId":"77","Subject":"Temat","Sender":{"Name":"Anna"},"Body":"Treść wiadomości","ReadDate":null}}""", "application/json")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadMessageDetail("w-77", LibrusMessageFolder.INBOX)
+        assertTrue(result is LibrusMessagesDetailResult.Success)
+        val detail = (result as LibrusMessagesDetailResult.Success).detail
+        assertEquals("Temat", detail.summary.subject)
+        assertEquals("Anna", detail.summary.sender)
+        assertEquals("Treść wiadomości", detail.body)
+        assertTrue(hits.any { it.contains("/api/inbox/messages/77") })
+    }
+
+    @Test
+    fun fallsBackToLegacyHtmlWhenMessagesDetailApiIsUnavailable() {
+        val jar = sessionJar()
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "text/plain")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages/88" ->
+                    response(request, 404, "not found", "application/json")
+                request.url.encodedPath == "/wiadomosci/1/5/88" ->
+                    response(request, 200, """<table><tr><td>Nadawca</td><td>Anna</td></tr><tr><td>Temat</td><td>Legacy</td></tr></table><div class="container-message-content">HTML treść</div>""", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadMessageDetail("88", LibrusMessageFolder.INBOX)
+        assertTrue(result is LibrusMessagesDetailResult.Success)
+        val detail = (result as LibrusMessagesDetailResult.Success).detail
+        assertEquals("Legacy", detail.summary.subject)
+        assertEquals("HTML treść", detail.body)
+    }
+
+    @Test
     fun rejectsUntrustedApiRoot() {
         val error = runCatching {
             LibrusMessagesClient(sessionJar(), LibrusAuthenticationExecutor { throw IOException() }, listOf("https://example.com/api"))

@@ -15,6 +15,13 @@ sealed interface LibrusMessagesInboxResult {
     data object InvalidResponse : LibrusMessagesInboxResult
 }
 
+sealed interface LibrusMessagesDetailResult {
+    data class Success(val detail: LibrusMessageDetail) : LibrusMessagesDetailResult
+    data object Unauthorized : LibrusMessagesDetailResult
+    data object Unavailable : LibrusMessagesDetailResult
+    data object InvalidResponse : LibrusMessagesDetailResult
+}
+
 /**
  * Native Kotlin implementation of the observed WolnaSzkola Wiadomości session flow.
  *
@@ -58,21 +65,7 @@ class LibrusMessagesClient(
 
     private fun loadMessagesLocked(path: String, folder: LibrusMessageFolder): LibrusMessagesInboxResult {
         try {
-            ensureWiadomosci(force = false)
-            var response = requestMessages(path)
-            if (isSessionLost(response)) {
-                wiadomosciReady = false
-                recoverWiadomosciSession()
-                ensureWiadomosci(force = true)
-                response = requestMessages(path)
-            }
-            if (isSessionLost(response)) {
-                wiadomosciReady = false
-                if (reauthenticate?.invoke() != true) return LibrusMessagesInboxResult.Unauthorized
-                selectedApiRoot = null
-                ensureWiadomosci(force = true)
-                response = requestMessages(path)
-            }
+            val response = executeMessagesWithRecovery { requestMessages(path) }
             return when {
                 isSessionLost(response) || response.statusCode == 401 || response.statusCode == 403 ->
                     LibrusMessagesInboxResult.Unauthorized
@@ -92,6 +85,91 @@ class LibrusMessagesClient(
         } catch (_: IllegalArgumentException) {
             return LibrusMessagesInboxResult.InvalidResponse
         }
+    }
+
+    /** Opens a message; the inbox detail GET is the observed mark-as-read operation. */
+    fun loadMessageDetail(id: String, folder: LibrusMessageFolder): LibrusMessagesDetailResult = synchronized(lock) {
+        if (folder == LibrusMessageFolder.ANNOUNCEMENT) return@synchronized LibrusMessagesDetailResult.InvalidResponse
+        val numericId = id.removePrefix("w-").substringAfterLast('-')
+        if (numericId.isBlank() || numericId.length > 32 || !numericId.all(Char::isDigit)) {
+            return@synchronized LibrusMessagesDetailResult.InvalidResponse
+        }
+        try {
+            val folderPath = if (folder == LibrusMessageFolder.SENT) "api/outbox/messages" else "api/inbox/messages"
+            val response = executeMessagesWithRecovery { requestMessageDetail(folderPath, numericId) }
+            if (response.statusCode in 200..299 && !isHtml(response) && !response.body.isNullOrBlank()) {
+                val payload = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
+                val detail = payload?.let { LibrusMessageParser.parseDetail(it, id, folder) }
+                if (detail != null && (detail.body.isNotBlank() || detail.summary.subject != "(bez tematu)")) {
+                    return@synchronized LibrusMessagesDetailResult.Success(detail)
+                }
+            }
+
+            val legacyFolder = if (folder == LibrusMessageFolder.SENT) "6" else "5"
+            val legacyUrl = SYNERGIA_URL.newBuilder()
+                .addPathSegments("wiadomosci/1")
+                .addPathSegment(legacyFolder)
+                .addPathSegment(numericId)
+                .build()
+            val htmlResponse = runCatching { executeGet(legacyUrl, "text/html,application/xhtml+xml") }.getOrNull()
+            val html = htmlResponse?.body
+            if (htmlResponse != null && htmlResponse.statusCode in 200..299 && !html.isNullOrBlank()) {
+                val detail = LibrusMessageParser.parseHtmlDetail(html, id, folder)
+                if (detail != null) return@synchronized LibrusMessagesDetailResult.Success(detail)
+            }
+
+            val fallbackPayload = runCatching {
+                apiGet(selectApiRoot(), "/Messages", extraPathSegments = listOf(numericId))
+            }.getOrNull()
+            val fallbackDetail = fallbackPayload?.let {
+                runCatching { LibrusMessageParser.parseDetail(Json.parseToJsonElement(it), id, folder) }.getOrNull()
+            }
+            if (fallbackDetail != null && (fallbackDetail.body.isNotBlank() || fallbackDetail.summary.subject != "(bez tematu)")) {
+                LibrusMessagesDetailResult.Success(fallbackDetail)
+            } else if (response.statusCode == 401 || response.statusCode == 403 || isHtml(response)) {
+                LibrusMessagesDetailResult.Unauthorized
+            } else {
+                LibrusMessagesDetailResult.InvalidResponse
+            }
+        } catch (_: IOException) {
+            LibrusMessagesDetailResult.Unavailable
+        } catch (_: IllegalArgumentException) {
+            LibrusMessagesDetailResult.InvalidResponse
+        }
+    }
+
+    private fun executeMessagesWithRecovery(request: () -> LibrusAuthenticationHttpResponse): LibrusAuthenticationHttpResponse {
+        ensureWiadomosci(force = false)
+        var response = request()
+        if (isSessionLost(response)) {
+            wiadomosciReady = false
+            recoverWiadomosciSession()
+            ensureWiadomosci(force = true)
+            response = request()
+        }
+        if (isSessionLost(response)) {
+            wiadomosciReady = false
+            if (reauthenticate?.invoke() == true) {
+                selectedApiRoot = null
+                ensureWiadomosci(force = true)
+                response = request()
+            }
+        }
+        return response
+    }
+
+    private fun requestMessageDetail(path: String, id: String): LibrusAuthenticationHttpResponse {
+        val url = MESSAGES_URL.newBuilder()
+            .addPathSegments(path)
+            .addPathSegment(id)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Referer", MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build().toString())
+            .build()
+        return transport.execute(request)
     }
 
     private fun ensureWiadomosci(force: Boolean) {
