@@ -76,7 +76,12 @@ class LibrusAuthenticationTransport internal constructor(
                 onResponse?.invoke()
                 val location = response.header("Location")
                 val isRedirect = response.code in REDIRECT_STATUS_RANGE && !location.isNullOrBlank()
-                val requestCookies = cookiesAttachedToRequest(response.request, eligibleRequestCookies)
+                // OkHttp's response.request may be the pre-Bridge request and omit the
+                // Cookie header added by CookieJar. The jar's URL-matched list is the
+                // authoritative set supplied to this exchange; never log cookie values.
+                val requestCookies = eligibleRequestCookies.map {
+                    LibrusCookieMetadata(it.name, it.path, it.secure)
+                }
 
                 if (isRedirect) {
                     onExchange?.invoke(
@@ -181,19 +186,6 @@ class LibrusAuthenticationTransport internal constructor(
         return buffer.readByteArray().toString(Charsets.UTF_8)
     }
 
-    private fun cookiesAttachedToRequest(request: Request, eligibleCookies: List<Cookie>): List<LibrusCookieMetadata> {
-        val attachedPairs = request.header("Cookie").orEmpty()
-            .split(';')
-            .mapNotNull { pair ->
-                val separator = pair.indexOf('=')
-                if (separator <= 0) null
-                else pair.substring(0, separator).trim() to pair.substring(separator + 1).trim()
-            }
-            .toSet()
-        return eligibleCookies
-            .filter { (it.name to it.value) in attachedPairs }
-            .map { LibrusCookieMetadata(it.name, it.path, it.secure) }
-    }
 
     companion object {
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
