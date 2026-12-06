@@ -51,6 +51,7 @@ class ProtocolAuthenticationRequestFactory(
             .header("X-Requested-With", "XMLHttpRequest")
             .header("X-Baner", createBanerHeader())
             .header("Origin", "https://api.librus.pl")
+            .tag(LibrusManualRedirectRequest::class.java, LibrusManualRedirectRequest)
             .header("Referer", url.toString())
             .post(body)
             .build()
