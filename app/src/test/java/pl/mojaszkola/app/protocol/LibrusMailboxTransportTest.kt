@@ -91,14 +91,27 @@ class LibrusMailboxTransportTest {
     }
 
     @Test
-    fun refusesMethodPreservingRedirectAfterComposePost() {
+    fun follows307AsGetAndPreservesReferenceSessionHeaders() {
         server.enqueue(MockResponse.Builder().code(307).addHeader("Location", "/wiadomosci/5").build())
+        server.enqueue(MockResponse(code = 200, body = "sent"))
 
-        assertThrows(IOException::class.java) { transport.execute(composeRequest()) }
+        val request = composeRequest().newBuilder()
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("requestkey", "synthetic-csrf")
+            .build()
+        val response = transport.execute(request)
 
-        val request = server.takeRequest()
-        assertEquals("POST", request.method)
-        assertEquals(1, server.requestCount)
+        val post = server.takeRequest()
+        val redirect = server.takeRequest()
+        assertEquals("POST", post.method)
+        assertEquals("GET", redirect.method)
+        assertEquals("/wiadomosci/5", redirect.target)
+        assertEquals("https://synergia.librus.pl/wiadomosci/2/5", redirect.getHeader("Referer"))
+        assertEquals("XMLHttpRequest", redirect.getHeader("X-Requested-With"))
+        assertEquals("synthetic-csrf", redirect.getHeader("requestkey"))
+        assertEquals(null, redirect.getHeader("Content-Type"))
+        assertEquals("sent", response.body)
+        assertEquals(2, server.requestCount)
     }
 
     @Test
