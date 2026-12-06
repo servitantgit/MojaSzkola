@@ -214,7 +214,7 @@ object LibrusMessageParser {
             .replace(withoutScripts, "\\n")
         val plain = Regex("<[^>]+>").replace(withBreaks, " ")
         return decodeEntities(plain)
-            .replace('\\r', '\\n')
+            .replace('\r', '\n')
             .replace(Regex("[\\t ]+"), " ")
             .replace(Regex(" *\\n *"), "\\n")
             .replace(Regex("\\n{3,}"), "\\n\\n")
