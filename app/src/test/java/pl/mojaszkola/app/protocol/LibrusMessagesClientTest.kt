@@ -57,7 +57,7 @@ class LibrusMessagesClientTest {
                 "GET https://api.librus.pl/2.0/Auth/UserInfo/student-1",
                 "GET https://synergia.librus.pl/wiadomosci2",
                 "GET https://synergia.librus.pl/wiadomosci3",
-                "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80"
+                "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80&sort=date:DESC"
             ),
             hits
         )
@@ -459,7 +459,7 @@ class LibrusMessagesClientTest {
     }
 
     @Test
-    fun synergiaTextReturnsHtmlEvenWithAccessDeniedPhrase() {
+    fun synergiaTextRejectsAccessDeniedHtmlInsteadOfReturningEmptyFolder() {
         val jar = sessionJar()
         val executor = LibrusAuthenticationExecutor { request ->
             when {
@@ -479,8 +479,7 @@ class LibrusMessagesClientTest {
             }
         }
         val result = LibrusMessagesClient(jar, executor, roots).loadSent()
-        assertTrue(result is LibrusMessagesInboxResult.Success)
-        assertTrue(((result as LibrusMessagesInboxResult.Success).messages).isEmpty())
+        assertEquals(LibrusMessagesInboxResult.Unauthorized, result)
     }
 
     @Test
