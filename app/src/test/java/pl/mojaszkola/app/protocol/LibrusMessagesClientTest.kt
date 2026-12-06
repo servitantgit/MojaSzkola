@@ -173,10 +173,15 @@ class LibrusMessagesClientTest {
                 else -> response(request, 200, "<html>ok</html>", "text/html")
             }
         }
-        val client = LibrusMessagesClient(jar, executor, roots) {
-            relogins++
-            true
-        }
+        val client = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            reauthenticate = {
+                relogins++
+                true
+            }
+        )
 
         val result = client.loadInbox()
 
