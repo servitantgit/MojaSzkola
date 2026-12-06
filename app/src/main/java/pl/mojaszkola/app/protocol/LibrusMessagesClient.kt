@@ -478,7 +478,7 @@ class LibrusMessagesClient internal constructor(
     private fun selectApiRoot(): HttpUrl {
         selectedApiRoot?.let { return it }
         for (root in roots) {
-            val probeUrl = root.newBuilder().addPathSegment("Auth").addPathSegment("TokenInfo").build()
+            val probeUrl = root.newBuilder().addPathSegment("Me").build()
             val response = runCatching { execute(probeUrl.toString(), "GET", mapOf("Accept" to "application/json")) }.getOrNull() ?: continue
             if (response.statusCode in 200..299 && !response.body.isNullOrBlank() &&
                 runCatching { Json.parseToJsonElement(response.body!!) }.isSuccess) {
@@ -486,7 +486,7 @@ class LibrusMessagesClient internal constructor(
                 return root
             }
         }
-        throw IOException("No Librus API root responded to /Auth/TokenInfo")
+        throw IOException("No Librus API root responded to /Me")
     }
 
     private fun apiJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {

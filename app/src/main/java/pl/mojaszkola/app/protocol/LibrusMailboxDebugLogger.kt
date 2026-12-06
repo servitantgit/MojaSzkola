@@ -32,7 +32,7 @@ internal object LibrusMailboxDebugLogger : LibrusMailboxDiagnostics {
     private const val TAG = "LibrusMailbox"
     private val safePathSegments = setOf(
         "2.0", "3.0", "api", "Auth", "AutoLoginToken", "Authorization", "Classes",
-        "gateway", "inbox", "login", "logowanie", "loguj", "Messages", "messages", "nowy", "OAuth",
+        "gateway", "inbox", "login", "logowanie", "loguj", "Me", "Messages", "messages", "nowy", "OAuth",
         "outbox", "portalRodzina", "refreshToken", "sent", "synergia",
         "TokenInfo", "UserInfo", "wiadomosci", "wiadomosci2", "wiadomosci3"
     )

@@ -24,7 +24,9 @@ class LibrusMessagesClientTest {
         val executor = LibrusAuthenticationExecutor { request ->
             hits += "${request.method} ${request.url}"
             when {
-                request.url.encodedPath.endsWith("/Me") && request.url.host == "synergia.librus.pl" ->
+                request.url.encodedPath == "/gateway/api/2.0/Me" ->
+                    response(request, 401, "unauthorized", "application/json")
+                request.url.encodedPath == "/2.0/Me" ->
                     response(request, 200, """{"Me":{"Account":{}}}""", "application/json")
                 request.url.encodedPath.endsWith("/refreshToken") ->
                     response(request, 200, "{}", "application/json")
@@ -44,13 +46,14 @@ class LibrusMessagesClientTest {
         val result = client.loadInbox()
 
         assertTrue("result=$result; hits=$hits", result is LibrusMessagesInboxResult.Success)
-        assertEquals(roots[0], client.selectedApiRootForDiagnostics())
+        assertEquals(roots[1], client.selectedApiRootForDiagnostics())
         assertEquals(
             listOf(
-                "GET https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo",
+                "GET https://synergia.librus.pl/gateway/api/2.0/Me",
+                "GET https://api.librus.pl/2.0/Me",
                 "GET https://synergia.librus.pl/refreshToken",
-                "GET https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo",
-                "GET https://synergia.librus.pl/gateway/api/2.0/Auth/UserInfo/student-1",
+                "GET https://api.librus.pl/2.0/Auth/TokenInfo",
+                "GET https://api.librus.pl/2.0/Auth/UserInfo/student-1",
                 "GET https://synergia.librus.pl/wiadomosci2",
                 "GET https://synergia.librus.pl/wiadomosci3",
                 "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80"

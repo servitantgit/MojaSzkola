@@ -282,12 +282,12 @@ The Tasks destination includes a third filter for school notices alongside homew
 
 Protocol behavior is tracked against the working reference project: https://github.com/adrbogacz/WolnaSzkola. Source points: `src/librus/client.ts` (API root selection, inbox/sent/detail, recovery, compose/reply), `src/librus/http.ts` (session cookies and redirects), `src/librus/normalize.ts` (message normalization), and `src/librus/scrape.ts` (legacy HTML parsing).
 
-The Android mailbox client selects its API root by probing `/Auth/TokenInfo` across Gateway → API v2 → API v3. `/Me` is not a mailbox bootstrap gate. The selected root is reused for TokenInfo, UserInfo, AutoLoginToken, and the JSON fallback endpoints.
+The WolnaSzkola reference selects its API root from the first successful `/Me` response in Gateway → API v2 → API v3 order during login. The Android mailbox client performs the same ordered `/Me` probes before mailbox bootstrap because its existing login/session model does not retain that root. `/Me` selects the Synergia API root; it does not validate the separate messages-domain session. The selected root is reused for TokenInfo, UserInfo, AutoLoginToken, and the JSON fallback endpoints.
 
 Cookie transfer is a hand-off operation, not ordinary bootstrap behavior: do not proactively clone Synergia cookies to the messages host. After a successful AutoLoginToken visit to `wiadomosci.librus.pl/loguj/{token}`, copy the Synergia cookies to the messages host, visit `/nowy/inbox`, and re-activate the messages session. Validate recovery with the actual messages SPA inbox/outbox endpoint, never with `/api/me` alone.
 
 The Kotlin mailbox port follows the working WolnaSzkola sequence (reference commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`):
-1. Select the API root by probing `/Auth/TokenInfo`; `/Me` is not used as a mailbox bootstrap gate.
+1. Select the API root by probing `/Me` in Gateway → API v2 → API v3 order; use that root for subsequent authentication resources.
 2. Prepare Wiadomości: `/refreshToken` → `/Auth/TokenInfo` → `/Auth/UserInfo/{identifier}` → Synergia `/wiadomosci2` → `/wiadomosci3`.
 3. Inbox: `/api/inbox/messages?page=1&limit=80`; sent: `/api/outbox/messages?page=1&limit=80`, then `/api/sent/messages?page=1&limit=80`; details use inbox/outbox detail endpoints, then legacy Synergia HTML and `/Messages/{id}` fallback.
 4. On messages API 401/403/HTML: refresh OAuth → `/Auth/AutoLoginToken` → `/loguj/{token}` → copy the complete unexpired Synergia cookie set to the messages host → visit `/nowy/inbox` → repeat Wiadomości preparation → retry. If retry fails, perform one saved-credential re-login and retry.
