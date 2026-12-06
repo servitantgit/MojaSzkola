@@ -366,12 +366,29 @@ class LibrusMessagesClient(
         val body = response.body.orEmpty()
         val sessionLost = response.statusCode == 401 || response.statusCode == 403 ||
             (response.statusCode in 200..299 && LibrusMessageParser.isHtml(body, response.contentType))
+        LibrusMailboxDebugLogger.logMailboxResponse(
+            path = path,
+            statusCode = response.statusCode,
+            bodyLengthChars = body.length,
+            outcome = when {
+                sessionLost -> "session-lost"
+                response.statusCode !in 200..299 -> "http-error"
+                body.isBlank() -> "empty"
+                else -> "response"
+            }
+        )
         if (sessionLost && attempt < 2) {
             wiadomosciReady = false
             if (attempt == 0) {
                 refreshOauth()
                 bootstrapWiadomosciToken()
-                cookieJar.copyHost(SYNERGIA_HOST, MESSAGES_HOST)
+                val sourceCookieNames = cookieJar.cookieNamesForHost(SYNERGIA_URL)
+                val copiedCookieNames = cookieJar.copyHost(SYNERGIA_HOST, MESSAGES_HOST)
+                LibrusMailboxDebugLogger.logEvent(
+                    "cookie-handoff",
+                    "sourceCount=${sourceCookieNames.size} sourceNames=${sourceCookieNames.sorted().joinToString(",")} " +
+                        "copiedCount=${copiedCookieNames.size} copiedNames=${copiedCookieNames.sorted().joinToString(",")}"
+                )
                 cookieJar.explicitCookies = true
                 visit("$MESSAGES/nowy/inbox")
                 ensureWiadomosci(force = true)
@@ -411,22 +428,42 @@ class LibrusMessagesClient(
             val response = execute("$SYNERGIA/refreshToken", "GET", mapOf("Accept" to "application/json, text/html, */*"))
             val token = Regex("""oauth_token["']?\s*[:=]\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
                 .find(response.body.orEmpty())?.groupValues?.getOrNull(1)
-            if (!token.isNullOrBlank() && token.length <= 4096 && token.none(Char::isWhitespace)) {
+            val tokenAccepted = !token.isNullOrBlank() && token.length <= 4096 && token.none(Char::isWhitespace)
+            if (tokenAccepted) {
                 val cookie = Cookie.Builder().name("oauth_token").value(token)
                     .hostOnlyDomain(SYNERGIA_HOST).path("/").secure().httpOnly().build()
                 cookieJar.saveFromResponse(SYNERGIA_URL, listOf(cookie))
             }
+            LibrusMailboxDebugLogger.logEvent(
+                "oauth-refresh",
+                "status=${response.statusCode} tokenInBody=$tokenAccepted " +
+                    "tokenSetCookie=${"oauth_token" in response.setCookieNames} " +
+                    "bodyLengthChars=${response.body.orEmpty().length}"
+            )
+        }.onFailure {
+            LibrusMailboxDebugLogger.logEvent("oauth-refresh", "outcome=error")
         }
     }
 
     private fun bootstrapWiadomosciToken() {
         runCatching {
-            val payload = apiJson("/Auth/AutoLoginToken") as? JsonObject ?: return
+            val payload = apiJson("/Auth/AutoLoginToken") as? JsonObject
+            if (payload == null) {
+                LibrusMailboxDebugLogger.logEvent("autologin-token", "outcome=invalid-response")
+                return@runCatching
+            }
             val nested = payload["AutoLoginToken"] as? JsonObject
             val token = payload["Token"]?.jsonPrimitive?.content
                 ?: nested?.get("Token")?.jsonPrimitive?.content
                 ?: nested?.get("token")?.jsonPrimitive?.content
-            if (!token.isNullOrBlank()) visit("$MESSAGES/loguj/${encodePath(token)}")
+            if (!token.isNullOrBlank()) {
+                LibrusMailboxDebugLogger.logEvent("autologin-token", "outcome=present")
+                visit("$MESSAGES/loguj/${encodePath(token)}")
+            } else {
+                LibrusMailboxDebugLogger.logEvent("autologin-token", "outcome=missing")
+            }
+        }.onFailure {
+            LibrusMailboxDebugLogger.logEvent("autologin-token", "outcome=error")
         }
     }
 
@@ -491,6 +528,23 @@ class LibrusMessagesClient(
 
     private fun visit(url: String) {
         runCatching { execute(url, "GET", mapOf("Accept" to "text/html,application/xhtml+xml")) }
+            .onSuccess { response ->
+                val body = response.body.orEmpty()
+                LibrusMailboxDebugLogger.logMailboxResponse(
+                    path = response.finalUrl.encodedPath,
+                    statusCode = response.statusCode,
+                    bodyLengthChars = body.length,
+                    outcome = when {
+                        LibrusMessageParser.isLoginHtml(body) -> "login-html"
+                        response.statusCode !in 200..299 -> "http-error"
+                        body.isBlank() -> "empty"
+                        else -> "response"
+                    }
+                )
+            }
+            .onFailure {
+                LibrusMailboxDebugLogger.logEvent("visit", "outcome=error")
+            }
     }
 
     private fun execute(
@@ -504,7 +558,17 @@ class LibrusMessagesClient(
         if (method == "POST") {
             builder.post((body ?: "").toRequestBody(FORM_MEDIA_TYPE))
         } else builder.get()
-        return transport.execute(builder.build())
+        val request = builder.build()
+        return try {
+            transport.execute(request)
+        } catch (error: IOException) {
+            LibrusMailboxDebugLogger.logTransportFailure(
+                host = request.url.host,
+                path = request.url.encodedPath,
+                failureType = error::class.simpleName ?: "IOException"
+            )
+            throw error
+        }
     }
 
     private fun encodeForm(fields: Map<String, String>): String =

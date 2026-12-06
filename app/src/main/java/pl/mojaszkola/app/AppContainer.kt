@@ -51,6 +51,7 @@ import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
 import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
 import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
+import pl.mojaszkola.app.protocol.LibrusMailboxDebugLogger
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -355,7 +356,7 @@ class AppContainer(
         return accountMessagesClients.computeIfAbsent(id) {
             LibrusMessagesClient(
                 cookieJar = accountRuntime(id).cookieJar,
-                transport = accountTransport(id),
+                transport = accountTransport(id, mailboxDiagnostics = true),
                 apiRoots = roots,
                 reauthenticate = { tryAutomaticLibrusReauthentication(id) }
             )
@@ -384,8 +385,16 @@ class AppContainer(
         messagesClient(accountId)?.sendMessage(request) ?: LibrusMessagesSendResult.Unavailable
 
     /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
-    private fun accountTransport(accountId: LibrusAccountId): LibrusAuthenticationTransport {
-        return LibrusAuthenticationTransport(accountRuntime(accountId).cookieJar)
+    private fun accountTransport(
+        accountId: LibrusAccountId,
+        mailboxDiagnostics: Boolean = false
+    ): LibrusAuthenticationTransport {
+        val cookieJar = accountRuntime(accountId).cookieJar
+        return if (mailboxDiagnostics && pl.mojaszkola.app.BuildConfig.DEBUG) {
+            LibrusAuthenticationTransport(cookieJar, LibrusMailboxDebugLogger::logExchange)
+        } else {
+            LibrusAuthenticationTransport(cookieJar)
+        }
     }
 
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */

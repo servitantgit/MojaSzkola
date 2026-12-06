@@ -35,13 +35,19 @@ class LibrusAuthenticationTransport internal constructor(
     cookieJar: CookieJar,
     private val redirectResolver: LibrusRedirectResolver,
     baseClient: OkHttpClient,
-    private val onResponse: (() -> Unit)? = null
+    private val onResponse: (() -> Unit)? = null,
+    private val onExchange: ((LibrusHttpExchangeDiagnostic) -> Unit)? = null
 ) : LibrusAuthenticationExecutor {
     constructor(
         cookieJar: LibrusCookieJar,
         redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver(),
         onResponse: (() -> Unit)? = null
-    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse)
+    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse, null)
+
+    internal constructor(
+        cookieJar: LibrusCookieJar,
+        onExchange: (LibrusHttpExchangeDiagnostic) -> Unit
+    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), null, onExchange)
 
     private val client = baseClient.newBuilder()
         .followRedirects(false)
@@ -60,12 +66,26 @@ class LibrusAuthenticationTransport internal constructor(
         var followedRedirects = 0
 
         while (true) {
+            val requestCookieNames = client.cookieJar.loadForRequest(currentRequest.url)
+                .mapTo(sortedSetOf()) { it.name }
             client.newCall(currentRequest).execute().use { response ->
                 onResponse?.invoke()
                 val location = response.header("Location")
                 val isRedirect = response.code in REDIRECT_STATUS_RANGE && !location.isNullOrBlank()
 
                 if (isRedirect) {
+                    onExchange?.invoke(
+                        LibrusHttpExchangeDiagnostic(
+                            requestHost = currentRequest.url.host,
+                            requestPath = currentRequest.url.encodedPath,
+                            statusCode = response.code,
+                            location = currentRequest.url.resolve(location)?.toString() ?: location,
+                            requestCookieNames = requestCookieNames,
+                            responseCookieNames = Cookie.parseAll(currentRequest.url, response.headers)
+                                .mapTo(sortedSetOf()) { it.name },
+                            bodyLengthBytes = response.body?.contentLength()?.takeIf { it >= 0L }
+                        )
+                    )
                     val target = redirectResolver.resolve(
                         currentRequest.url,
                         location,
@@ -77,7 +97,7 @@ class LibrusAuthenticationTransport internal constructor(
                 }
 
                 val body = readBoundedBody(response.body?.source())
-                return LibrusAuthenticationHttpResponse(
+                val httpResponse = LibrusAuthenticationHttpResponse(
                     statusCode = response.code,
                     body = body,
                     contentType = response.header("Content-Type"),
@@ -86,6 +106,18 @@ class LibrusAuthenticationTransport internal constructor(
                     setCookieNames = Cookie.parseAll(currentRequest.url, response.headers)
                         .mapTo(linkedSetOf()) { it.name }
                 )
+                onExchange?.invoke(
+                    LibrusHttpExchangeDiagnostic(
+                        requestHost = currentRequest.url.host,
+                        requestPath = currentRequest.url.encodedPath,
+                        statusCode = response.code,
+                        location = location,
+                        requestCookieNames = requestCookieNames,
+                        responseCookieNames = httpResponse.setCookieNames,
+                        bodyLengthBytes = body?.toByteArray(Charsets.UTF_8)?.size?.toLong()
+                    )
+                )
+                return httpResponse
             }
         }
     }
