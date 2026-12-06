@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -363,7 +364,7 @@ class LibrusAuthenticationTransportTest {
     }
 
     private class TestPortMappingCookieJar(
-        private val delegate: LibrusCookieJar
+        val delegate: LibrusCookieJar
     ) : CookieJar {
         override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
             delegate.saveFromResponse(url.newBuilder().port(443).build(), cookies)
