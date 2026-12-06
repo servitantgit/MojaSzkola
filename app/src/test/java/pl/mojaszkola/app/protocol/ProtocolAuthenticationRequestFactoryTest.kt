@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolAuthenticationRequestFactoryTest {
@@ -23,6 +24,7 @@ class ProtocolAuthenticationRequestFactoryTest {
         assertEquals("application/x-www-form-urlencoded", request.body?.contentType().toString())
         assertEquals("application/json, text/javascript, */*; q=0.01", request.header("Accept"))
         assertEquals("XMLHttpRequest", request.header("X-Requested-With"))
+        assertTrue(request.header("X-Baner").orEmpty().contains("_"))
         assertEquals("https://api.librus.pl", request.header("Origin"))
         assertEquals(request.url.toString(), request.header("Referer"))
         assertNull(request.header("Authorization"))
@@ -39,6 +41,29 @@ class ProtocolAuthenticationRequestFactoryTest {
             ),
             fields
         )
+    }
+
+    @Test
+    fun createsPerformLoginAndGrantRequestsInProtocolOrder() {
+        val factory = factory(catalogJson())
+        val performLogin = factory.createPerformLoginRequest()
+        val grant = factory.createGrantRequest()
+
+        assertEquals("GET", performLogin.method)
+        assertEquals(
+            "https://api.librus.pl/OAuth/Authorization/PerformLogin?client_id=46",
+            performLogin.url.toString()
+        )
+        assertEquals(
+            "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46",
+            performLogin.header("Referer")
+        )
+        assertEquals("GET", grant.method)
+        assertEquals(
+            "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46",
+            grant.url.toString()
+        )
+        assertEquals(performLogin.url.toString(), grant.header("Referer"))
     }
 
     @Test
