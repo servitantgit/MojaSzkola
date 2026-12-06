@@ -71,7 +71,7 @@ class LibrusAuthenticationTransport internal constructor(
                         location,
                         followedRedirects
                     )
-                    currentRequest = createRedirectRequest(target)
+                    currentRequest = createRedirectRequest(currentRequest, target)
                     followedRedirects++
                     return@use
                 }
@@ -120,11 +120,11 @@ class LibrusAuthenticationTransport internal constructor(
         }
     }
 
-    internal fun createRedirectRequest(target: HttpUrl): Request =
-        Request.Builder()
+    internal fun createRedirectRequest(sourceRequest: Request, target: HttpUrl): Request =
+        sourceRequest.newBuilder()
             .url(target)
+            .removeHeader("Content-Type")
             .get()
-            .header("User-Agent", LIBRUS_USER_AGENT)
             .build()
 
     private fun readBoundedBody(source: okio.BufferedSource?): String? {
