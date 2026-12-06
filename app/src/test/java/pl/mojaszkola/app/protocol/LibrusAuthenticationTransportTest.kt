@@ -182,19 +182,28 @@ class LibrusAuthenticationTransportTest {
     }
 
     @Test
-    fun redirectRequestUsesGetAndDoesNotForwardOriginalHeadersOrBody() {
+    fun redirectRequestUsesGetAndPreservesSafeSessionHeadersWithoutFormBody() {
+        val source = Request.Builder()
+            .url("https://api.librus.pl/OAuth/Authorization?client_id=46")
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Referer", "https://api.librus.pl/OAuth/Authorization?client_id=46")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .post(FormBody.Builder().add("action", "login").build())
+            .build()
+
         val redirected = transport.createRedirectRequest(
+            source,
             "https://synergia.librus.pl/gateway/".toHttpUrl()
         )
 
         assertEquals("GET", redirected.method)
         assertEquals(null, redirected.body)
         assertEquals("https://synergia.librus.pl/gateway/", redirected.url.toString())
-        assertEquals(1, redirected.headers.size)
-        assertEquals(
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            redirected.header("User-Agent")
-        )
+        assertEquals("text/html,application/xhtml+xml", redirected.header("Accept"))
+        assertEquals("https://api.librus.pl/OAuth/Authorization?client_id=46", redirected.header("Referer"))
+        assertEquals("XMLHttpRequest", redirected.header("X-Requested-With"))
+        assertEquals(null, redirected.header("Content-Type"))
     }
 
     @Test
