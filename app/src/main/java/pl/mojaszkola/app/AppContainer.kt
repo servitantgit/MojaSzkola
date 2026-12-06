@@ -408,6 +408,7 @@ class AppContainer(
         val lock = accountSyncLocks.computeIfAbsent(accountId) { java.util.concurrent.locks.ReentrantLock() }
         lock.lock()
         try {
+            accountMessagesClients.remove(accountId)
             check(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId.value } ||
                 librusAccountRegistry.snapshot().accounts.size < 3) { "Maximum number of Librus accounts reached" }
             try {
@@ -464,6 +465,7 @@ class AppContainer(
                 "Unknown Librus account"
             }
             accountCoordinator(id).logout()
+            accountMessagesClients.remove(id)
             librusAccountRegistry.markRequiresLogin(accountId)
         } finally {
             lock.unlock()
@@ -481,6 +483,7 @@ class AppContainer(
             librusCredentialStore.clear(id)
             val scoped = accountScopedModuleCache(id)
             listOf("timetable", "homework", "grades", "profile", "class", "announcements", "additional_lessons").forEach(scoped::clearModule)
+            accountMessagesClients.remove(id)
             accountRuntimes.remove(id)
             accountCoordinators.remove(id)
             librusAccountRegistry.remove(accountId)

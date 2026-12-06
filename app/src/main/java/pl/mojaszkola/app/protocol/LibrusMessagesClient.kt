@@ -71,7 +71,7 @@ class LibrusMessagesClient(
             LibrusMessagesInboxResult.Unavailable
         } catch (_: CatalogValidationException) {
             LibrusMessagesInboxResult.InvalidResponse
-        } catch (_: IllegalStateException) {
+        } catch (_: IllegalArgumentException) {
             LibrusMessagesInboxResult.InvalidResponse
         }
     }
@@ -130,7 +130,7 @@ class LibrusMessagesClient(
             val identifier = (Json.parseToJsonElement(tokenInfo) as? JsonObject)
                 ?.get("UserIdentifier")?.jsonPrimitive?.content
             if (!identifier.isNullOrBlank()) {
-                apiGet(root, "/Auth/UserInfo/${encodePathSegment(identifier)}")
+                apiGet(root, "/Auth/UserInfo", extraPathSegments = listOf(identifier))
             }
         }
     }
@@ -160,10 +160,11 @@ class LibrusMessagesClient(
         visit(MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build())
     }
 
-    private fun apiGet(root: HttpUrl, path: String, attempt: Int = 0): String {
-        val segments = path.removePrefix("/").split('/')
+    private fun apiGet(root: HttpUrl, path: String, attempt: Int = 0, extraPathSegments: List<String> = emptyList()): String {
+        val segments = path.removePrefix("/").split('/') + extraPathSegments
+        if (segments.any { it.isBlank() || it == "." || it == ".." }) throw CatalogValidationException("Invalid Librus API path")
         val urlBuilder = root.newBuilder()
-        segments.forEach(urlBuilder::addPathSegment)
+        segments.forEach { segment -> urlBuilder.addPathSegment(segment) }
         val response = executeGet(urlBuilder.build(), JSON_ACCEPT)
         if (response.statusCode == 401 && attempt < 2) {
             if (attempt == 1) {
@@ -171,9 +172,9 @@ class LibrusMessagesClient(
                 selectedApiRoot = null
                 wiadomosciReady = false
                 val newRoot = selectApiRoot()
-                return apiGet(newRoot, path, attempt + 1)
+                return apiGet(newRoot, path, attempt + 1, extraPathSegments)
             }
-            return apiGet(root, path, attempt + 1)
+            return apiGet(root, path, attempt + 1, extraPathSegments)
         }
         if (response.statusCode !in 200..299) throw IOException("Librus API request failed: ${response.statusCode}")
         return response.body ?: "{}"
@@ -230,8 +231,6 @@ class LibrusMessagesClient(
             throw CatalogValidationException("Untrusted Librus API root")
         }
     }
-
-    private fun encodePathSegment(value: String): String = value
 
     companion object {
         private const val JSON_ACCEPT = "application/json"
