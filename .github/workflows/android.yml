@@ -76,14 +76,14 @@ jobs:
           printf 'ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=%s\n' "$KEY_ALIAS" >> "$GITHUB_ENV"
           printf 'ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD" >> "$GITHUB_ENV"
 
-      - name: Build and run unit tests
+      - name: Build debug APK and run unit tests
         shell: bash
-        run: |
-          if [[ "${{ steps.release.outputs.publish }}" == "true" ]]; then
-            ./gradlew assembleRelease testDebugUnitTest
-          else
-            ./gradlew assembleDebug testDebugUnitTest
-          fi
+        run: ./gradlew assembleDebug testDebugUnitTest
+
+      - name: Build signed release APK
+        if: steps.release.outputs.publish == 'true'
+        shell: bash
+        run: ./gradlew assembleRelease
 
       - name: Upload debug APK
         if: always()
