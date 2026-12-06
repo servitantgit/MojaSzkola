@@ -138,23 +138,30 @@ class LibrusMessagesClient(
     /** Recovery after a real inbox 401/403 or HTML response, in WolnaSzkola order. */
     private fun recoverWiadomosciSession() {
         refreshOauth()
-        val root = selectApiRoot()
-        val tokenPayload = apiGet(root, "/Auth/AutoLoginToken")
-        val tokenObject = Json.parseToJsonElement(tokenPayload) as? JsonObject
-            ?: throw IOException("AutoLoginToken response is not a JSON object")
-        val nested = tokenObject["AutoLoginToken"] as? JsonObject
-        val token = tokenObject["Token"]?.jsonPrimitive?.content
-            ?: nested?.get("Token")?.jsonPrimitive?.content
-            ?: nested?.get("token")?.jsonPrimitive?.content
-            ?: throw IOException("AutoLoginToken response does not contain a token")
+        val root = selectedApiRoot ?: runCatching { selectApiRoot() }.getOrNull()
+        val token = root?.let { selectedRoot ->
+            runCatching {
+                val tokenPayload = apiGet(selectedRoot, "/Auth/AutoLoginToken")
+                val tokenObject = Json.parseToJsonElement(tokenPayload) as? JsonObject
+                    ?: return@runCatching null
+                val nested = tokenObject["AutoLoginToken"] as? JsonObject
+                tokenObject["Token"]?.jsonPrimitive?.content
+                    ?: nested?.get("Token")?.jsonPrimitive?.content
+                    ?: nested?.get("token")?.jsonPrimitive?.content
+            }.getOrNull()
+        }
 
-        val handoffUrl = MESSAGES_URL.newBuilder()
-            .addPathSegment("loguj")
-            .addPathSegment(token)
-            .build()
-        visit(handoffUrl)
+        // The reference treats AutoLoginToken as best-effort: a failed token request
+        // must not skip the following inbox retry or the later full-login recovery.
+        if (!token.isNullOrBlank()) {
+            val handoffUrl = MESSAGES_URL.newBuilder()
+                .addPathSegment("loguj")
+                .addPathSegment(token)
+                .build()
+            visit(handoffUrl)
+        }
 
-        // WolnaSzkola copies every unexpired Synergia cookie only after /loguj/{token}.
+        // WolnaSzkola copies every unexpired Synergia cookie only after attempting /loguj/{token}.
         val sourceNames = cookieJar.cookieNamesForHost(SYNERGIA_URL)
         cookieJar.copyCookiesToHost(SYNERGIA_URL, MESSAGES_URL, sourceNames)
         visit(MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build())
