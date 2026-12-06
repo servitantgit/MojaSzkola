@@ -93,6 +93,7 @@ internal fun MailboxContent(
         }
         loading = true
         status = null
+        LibrusMailboxRingBuffer.clear()
         selected = null
         detail = null
         try {
