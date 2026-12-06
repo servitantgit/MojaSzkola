@@ -267,9 +267,14 @@ class LibrusMessagesSessionBootstrap(
     private fun execute(endpointId: String, pathParameters: Map<String, String> = emptyMap()): LibrusAuthenticationHttpResponse? =
         runCatching {
             val request = requestFactory.create(endpointId, pathParameters = pathParameters)
-            val prepared = if (endpointId == MESSAGES_LOGIN_TOKEN_ENDPOINT_ID || endpointId == MESSAGES_INBOX_PAGE_ENDPOINT_ID) {
-                request.newBuilder().header("Accept", "text/html,application/xhtml+xml").build()
-            } else request
+            val accept = when (endpointId) {
+                REFRESH_TOKEN_ENDPOINT_ID -> "application/json, text/html, */*"
+                WIADOMOSCI2_ENDPOINT_ID, WIADOMOSCI3_ENDPOINT_ID,
+                MESSAGES_LOGIN_TOKEN_ENDPOINT_ID, MESSAGES_INBOX_PAGE_ENDPOINT_ID ->
+                    "text/html,application/xhtml+xml"
+                else -> null
+            }
+            val prepared = accept?.let { request.newBuilder().header("Accept", it).build() } ?: request
             executor.execute(prepared)
         }.getOrNull()
 
