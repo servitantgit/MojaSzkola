@@ -9,6 +9,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okio.Buffer
 
+internal object LibrusManualRedirectRequest
+
 data class LibrusAuthenticationHttpResponse(
     val statusCode: Int,
     val body: String?,
@@ -70,6 +72,7 @@ class LibrusAuthenticationTransport internal constructor(
         validateInitialRequest(requestWithUserAgent)
         var currentRequest = requestWithUserAgent
         var followedRedirects = 0
+        val shouldFollowRedirects = request.tag(LibrusManualRedirectRequest::class.java) == null
 
         while (true) {
             val eligibleRequestCookies = client.cookieJar.loadForRequest(currentRequest.url)
@@ -84,7 +87,7 @@ class LibrusAuthenticationTransport internal constructor(
                     LibrusCookieMetadata(it.name, it.path, it.secure)
                 }
 
-                if (isRedirect) {
+                if (isRedirect && shouldFollowRedirects) {
                     onExchange?.invoke(
                         LibrusHttpExchangeDiagnostic(
                             requestHost = currentRequest.url.host,
