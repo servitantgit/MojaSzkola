@@ -560,30 +560,8 @@ class LibrusMessagesClientTest {
 
     @Test
     fun bootstrapWiadomosciTokenSkipsJsonNullToken() {
-        val jar = sessionJar()
-        val executor = LibrusAuthenticationExecutor { request ->
-            when {
-                request.url.encodedPath.endsWith("/Me") ->
-                    response(request, 200, """{"Me":{}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
-                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
-                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
-                    response(request, 200, """{"AutoLoginToken":{"Token":null}}""", "application/json")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
-                    response(request, 200, "<html>should-not-be-called</html>", "text/html")
-                else -> response(request, 404, "not found", "text/plain")
-            }
-        }
-        val client = LibrusMessagesClient(jar, executor, roots)
-        val result = client.loadInbox()
-        // Even if inbox fails, /loguj/null must never be requested
-        assertFalse(client.selectedApiRootForDiagnostics() == null || true)
         val hits = mutableListOf<String>()
-        // Re-run with hit tracking
+        // A JSON null token must not produce a /loguj/ request.
         val executor2 = LibrusAuthenticationExecutor { request ->
             hits += "${request.method} ${request.url}"
             when {
@@ -602,7 +580,7 @@ class LibrusMessagesClientTest {
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
-        LibrusMessagesClient(jar, executor2, roots).loadInbox()
+        LibrusMessagesClient(sessionJar(), executor2, roots).loadInbox()
         assertFalse(hits.any { it.contains("/loguj/") })
     }
 
