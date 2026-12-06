@@ -247,7 +247,7 @@ object LibrusMessageParser {
                 .filter { it.isNotBlank() && it != date && !isMessageFieldLabel(it) }.toList()
             val topic = linked.getOrNull(1) ?: texts.firstOrNull { it != date && !isMessageFieldLabel(it) }.orEmpty()
             val sender = linked.firstOrNull() ?: texts.firstOrNull { it != date && it != topic && !isMessageFieldLabel(it) }.orEmpty()
-            val id = "\${folderId}-\${link.groupValues[2]}"
+            val id = "${folderId}-${link.groupValues[2]}"
             result[id] = LibrusMessageSummary(
                 id, topic.ifBlank { "(bez tematu)" }, sender.ifBlank { "Szkoła" }, null, date,
                 folder == LibrusMessageFolder.SENT || !Regex("""font-weight:\s*bold""", RegexOption.IGNORE_CASE).containsMatchIn(row),
@@ -261,7 +261,11 @@ object LibrusMessageParser {
         if (html.isBlank() || html.length > MAX_HTML_CHARS) return emptyList()
         val found = linkedMapOf<String, LibrusMessageReceiver>()
         val chunks = Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE).findAll(html)
-            .map { it.groupValues[1] }.toList()
+            .map { it.groupValues[1] }.toMutableList()
+        if (chunks.isEmpty()) {
+            chunks += Regex("""<(?:div|li)[^>]*class=["'][^"']*\bline[01]\b[^"']*["'][^>]*>([\s\S]*?)</(?:div|li)>""", RegexOption.IGNORE_CASE)
+                .findAll(html).map { it.groupValues[1] }
+        }
         chunks.forEach { chunk ->
             val id = Regex("""name=["']DoKogo(?:\[\])?["'][^>]*value=["']?(\d{3,12})""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
                 ?: Regex("""value=["']?(\d{3,12})["']?[^>]*name=["']DoKogo(?:\[\])?["']""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
@@ -276,6 +280,59 @@ object LibrusMessageParser {
             ) found[id] = LibrusMessageReceiver(id, name, group, typeId)
         }
         return found.values.toList()
+    }
+
+
+    fun parseRecipientsPayload(payload: JsonElement, group: String, typeId: String): List<LibrusMessageReceiver> {
+        val root = payload as? JsonObject
+        val html = listOf("html", "Html", "data", "Data")
+            .firstNotNullOfOrNull { key -> (root?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.contains('<') } }
+        if (html != null) {
+            val parsed = parseRecipientsHtml(html, group, typeId)
+            if (parsed.isNotEmpty()) return parsed
+        }
+        val items = recipientItems(payload)
+        val receivers = linkedMapOf<String, LibrusMessageReceiver>()
+        items.forEach { item ->
+            val raw = item as? JsonObject ?: return@forEach
+            val id = firstString(raw, "Id", "id", "UserId", "userId", "ReceiverId", "receiverId", "PersonId", "personId")
+            val name = firstString(raw, "Name", "name", "Short", "short", "DisplayName", "displayName")
+                .ifBlank {
+                    listOf(firstString(raw, "FirstName", "firstName"), firstString(raw, "LastName", "lastName"))
+                        .filter(String::isNotBlank).joinToString(" ")
+                }
+            if (id.matches(Regex("""\d{3,12}""")) && id.any { it != '0' } &&
+                name.isNotBlank() && name.length <= 90
+            ) receivers[id] = LibrusMessageReceiver(id, name, group, typeId)
+        }
+        return receivers.values.toList()
+    }
+
+    fun parseRecipientClassIdsFromJson(payload: JsonElement): List<String> {
+        val ids = linkedSetOf<String>()
+        recipientItems(payload).forEach { item ->
+            val raw = item as? JsonObject ?: return@forEach
+            firstString(raw, "Id", "id", "ClassId", "classId", "ClassID").takeIf {
+                it.matches(Regex("""\d{2,8}""")) && it != "0"
+            }?.let(ids::add)
+        }
+        return ids.toList()
+    }
+
+    private fun recipientItems(value: JsonElement, depth: Int = 0): List<JsonElement> {
+        if (depth > 5) return emptyList()
+        if (value is JsonArray) return value.toList()
+        val raw = value as? JsonObject ?: return emptyList()
+        val keys = listOf("Receivers", "receivers", "Recipients", "recipients", "Users", "users", "Items", "items", "data", "Data", "Classes", "classes")
+        keys.forEach { key ->
+            val child = raw[key] ?: return@forEach
+            if (child is JsonArray) return child.toList()
+            if (child is JsonObject) {
+                val nested = recipientItems(child, depth + 1)
+                if (nested.isNotEmpty()) return nested
+            }
+        }
+        return if (raw.keys.any { it in setOf("Id", "id", "UserId", "userId", "ClassId", "classId") }) listOf(raw) else emptyList()
     }
 
     fun parseRecipientTypes(html: String): List<Pair<String, String>> {
@@ -313,6 +370,20 @@ object LibrusMessageParser {
                     .forEach { it.groupValues[1].takeIf { id -> id.length >= 2 && id != "0" }?.let(ids::add) }
             }
         return ids.toList()
+    }
+
+
+    fun extractSelectedRecipientType(html: String): String? {
+        Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            val tag = match.value
+            if (Regex("""type=["']radio["']""", RegexOption.IGNORE_CASE).containsMatchIn(tag) &&
+                Regex("""\bchecked(?:=["'][^"']*["'])?""", RegexOption.IGNORE_CASE).containsMatchIn(tag)
+            ) {
+                return Regex("""\bvalue=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    .find(tag)?.groupValues?.get(1)
+            }
+        }
+        return null
     }
 
     fun extractCsrf(html: String): String? {

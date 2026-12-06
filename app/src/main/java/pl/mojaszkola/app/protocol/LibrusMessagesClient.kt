@@ -167,30 +167,47 @@ class LibrusMessagesClient(
     }
 
     fun loadReceivers(typeId: String): List<LibrusMessageReceiver> = synchronized(lock) {
-        val context = ensureReceiverContext()
+        var context = ensureReceiverContext()
         val type = canonicalType(typeId)
         val label = context.types.firstOrNull { canonicalType(it.first) == type }?.second ?: labelForType(type)
         if (needsClass(type) && receiverClassIds.isEmpty()) {
-            val probe = postGetRecipients("rodzic", "", context.csrf, context.path)
-            receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIds(probe))
-            if (receiverClassIds.isEmpty()) {
-                runCatching { receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIds(apiJson("/Me").toString())) }
+            runCatching {
+                val probe = postGetRecipients("rodzic", "", context.csrf, context.path)
+                receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIds(probe))
+                receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIdsFromJson(apiJson("/Classes")))
             }
         }
-        val classes = if (needsClass(type)) receiverClassIds.take(2) else listOf("") + receiverClassIds.take(1)
-        if (needsClass(type) && classes.isEmpty()) return@synchronized emptyList()
-        val aliases = aliasesFor(type)
-        for (alias in aliases) {
-            for (classId in classes) {
-                val html = postGetRecipients(alias, classId, context.csrf, context.path)
-                val found = LibrusMessageParser.parseRecipientsHtml(html, label, type)
-                if (found.isNotEmpty()) {
-                    found.forEach { receivers[it.id] = it }
-                    return@synchronized found
+        val classIds = if (needsClass(type)) receiverClassIds.take(2) else listOf("") + receiverClassIds.take(1)
+        if (needsClass(type) && classIds.isEmpty()) return@synchronized emptyList()
+        for (alias in aliasesFor(type)) {
+            for (classId in classIds) {
+                var response = runCatching { postGetRecipients(alias, classId, context.csrf, context.path) }.getOrNull()
+                if (response == null || LibrusMessageParser.isLoginHtml(response) || LibrusMessageParser.isAccessDeniedHtml(response)) {
+                    context = runCatching {
+                        recoverSynergiaAccess()
+                        val page = synergiaText(context.path)
+                        context.copy(csrf = LibrusMessageParser.extractCsrf(page))
+                    }.getOrNull() ?: continue
+                    receiverContext = context
+                    response = runCatching { postGetRecipients(alias, classId, context.csrf, context.path) }.getOrNull()
+                }
+                val body = response ?: continue
+                if (LibrusMessageParser.isLoginHtml(body) || LibrusMessageParser.isAccessDeniedHtml(body)) continue
+                val parsed = parseRecipientResponse(body, label, type)
+                if (parsed.isNotEmpty()) {
+                    parsed.forEach { receivers[it.id] = it }
+                    return@synchronized parsed
                 }
             }
         }
         emptyList()
+    }
+
+    private fun parseRecipientResponse(response: String, label: String, typeId: String): List<LibrusMessageReceiver> {
+        val payload = runCatching { Json.parseToJsonElement(response) }.getOrNull()
+        val parsed = payload?.let { LibrusMessageParser.parseRecipientsPayload(it, label, typeId) }.orEmpty()
+        if (parsed.isNotEmpty()) return parsed
+        return LibrusMessageParser.parseRecipientsHtml(response, label, typeId)
     }
 
     fun sendMessage(input: LibrusMessageSendRequest): LibrusMessagesSendResult = synchronized(lock) {
@@ -249,6 +266,7 @@ class LibrusMessagesClient(
             form["klasa_rada_rodzicow"] = classId
             form["klasa"] = classId
         }
+        if (classId.isNotBlank() && canonicalType(typeId) == "nauczyciel") form["nauczyciele"] = classId
         csrf?.let { form["requestkey"] = it }
         val headers = mutableMapOf(
             "Accept" to "text/html,application/xhtml+xml,application/json",
@@ -257,12 +275,9 @@ class LibrusMessagesClient(
             "Referer" to "$SYNERGIA$refererPath"
         )
         csrf?.let { headers["requestkey"] = it }
-        return execute(
-            "$SYNERGIA/getRecipients",
-            "POST",
-            headers,
-            encodeForm(form)
-        ).body.orEmpty()
+        val response = execute("$SYNERGIA/getRecipients", "POST", headers, encodeForm(form))
+        if (response.statusCode !in 200..299) throw IOException("Recipient lookup failed: ${response.statusCode}")
+        return response.body.orEmpty()
     }
 
     private fun postComposeMessage(input: LibrusMessageSendRequest): String {
@@ -291,7 +306,9 @@ class LibrusMessagesClient(
         val official = if (numericReply != null) LibrusMessageParser.extractReplyAddressee(html) else null
         val targetId = input.receiverId.ifBlank { official?.first.orEmpty() }.ifBlank { hidden["DoKogo"].orEmpty() }
         if (targetId.isBlank()) throw IllegalArgumentException("Nie udało się ustalić adresata.")
-        val typeId = canonicalType(input.receiverTypeId.ifBlank { "nauczyciel" })
+        val typeId = canonicalType(input.receiverTypeId.ifBlank {
+            hidden["typAdresata"] ?: LibrusMessageParser.extractSelectedRecipientType(html) ?: "nauczyciel"
+        })
         val classId = if (needsClass(typeId)) receiverClassIds.firstOrNull()
             ?: LibrusMessageParser.parseRecipientClassIds(html).firstOrNull().orEmpty() else ""
         val form = linkedMapOf<String, String>()
@@ -437,8 +454,18 @@ class LibrusMessagesClient(
 
     private fun apiJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {
         val root = selectedApiRoot ?: selectApiRoot()
-        val url = root.resolve(path) ?: throw IOException("Invalid Librus API path")
-        if (url.host != root.host || url.scheme != "https") throw IOException("Untrusted Librus API path")
+        val urlBuilder = root.newBuilder()
+        path.substringBefore("?").removePrefix("/").split("/")
+            .filter(String::isNotBlank).forEach { segment -> urlBuilder.addPathSegment(segment) }
+        path.substringAfter("?", "").takeIf(String::isNotBlank)?.split("&")?.forEach { pair ->
+            val key = pair.substringBefore("=")
+            val value = pair.substringAfter("=", "")
+            urlBuilder.addQueryParameter(key, value)
+        }
+        val url = urlBuilder.build()
+        if (url.host != root.host || url.scheme != "https" || !url.encodedPath.startsWith(root.encodedPath.trimEnd('/') + "/")) {
+            throw IOException("Untrusted Librus API path")
+        }
         val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
         if (response.statusCode == 401 && attempt < 2) {
             if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")

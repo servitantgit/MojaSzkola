@@ -42,7 +42,7 @@ class LibrusMessagesClientTest {
 
         val result = client.loadInbox()
 
-        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertTrue("result=$result; hits=$hits", result is LibrusMessagesInboxResult.Success)
         assertEquals(roots[0], client.selectedApiRootForDiagnostics())
         assertEquals(
             listOf(

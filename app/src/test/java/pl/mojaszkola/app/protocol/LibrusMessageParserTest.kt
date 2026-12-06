@@ -77,4 +77,29 @@ class LibrusMessageParserTest {
         val messages = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
         assertEquals(listOf("5"), messages.map { it.id })
     }
+
+    @Test
+    fun parsesLegacyInboxRowIdsAndRecipientPayloads() {
+        val html = """<table><tr><td><a href="/wiadomosci/1/5/123">Jan Kowalski</a></td><td><a href="/wiadomosci/1/5/123">Temat wiadomości</a></td><td>2026-12-05 10:30</td></tr></table>"""
+        val inbox = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
+        assertEquals("5-123", inbox.single().id)
+        assertEquals("Jan Kowalski", inbox.single().sender)
+        assertEquals("Temat wiadomości", inbox.single().subject)
+
+        val recipients = LibrusMessageParser.parseRecipientsHtml(
+            """<div class="line0"><input type="checkbox" name="DoKogo[]" value="12345"><label>Jan Kowalski</label></div>""",
+            "Nauczyciele",
+            "nauczyciel"
+        )
+        assertEquals("12345", recipients.single().id)
+        assertEquals("Jan Kowalski", recipients.single().name)
+
+        val jsonRecipients = LibrusMessageParser.parseRecipientsPayload(
+            Json.parseToJsonElement("""{"data":[{"Id":"12345","Name":"Jan Kowalski"}]}"""),
+            "Nauczyciele",
+            "nauczyciel"
+        )
+        assertEquals(recipients.single().name, jsonRecipients.single().name)
+    }
+
 }
