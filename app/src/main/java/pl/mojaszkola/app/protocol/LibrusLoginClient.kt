@@ -44,8 +44,8 @@ class LibrusLoginClient(
         while (true) {
             // The credential POST must not follow its Location: Librus expects the
             // explicit 2FA -> PerformLogin -> Grant sequence to run afterwards.
-            val parsed = responseParser.parse(response.body, null)
-            val destination = parsed.destination
+            val destination = if (response.statusCode in 300..399) null
+                else responseParser.parse(response.body, null).destination
 
             if (destination == null || destination == response.finalUrl) {
                 val pendingPostRedirect = response.statusCode in 300..399 && !response.location.isNullOrBlank()
