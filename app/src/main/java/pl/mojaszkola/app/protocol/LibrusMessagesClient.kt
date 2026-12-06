@@ -90,7 +90,7 @@ class LibrusMessagesClient internal constructor(
         var spaSessionLost = false
         var spaExceptionType: String? = null
         try {
-            val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=80")
+            val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=80&sort=date:DESC")
             val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
                 .map { it.copy(id = "w-" + it.id.removePrefix("w-")) }
             spaParsedCount = parsed.size
@@ -151,7 +151,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     fun loadSent(): LibrusMessagesInboxResult = synchronized(lock) {
-        for (path in listOf("/api/outbox/messages?page=1&limit=80", "/api/sent/messages?page=1&limit=80")) {
+        for (path in listOf("/api/outbox/messages?page=1&limit=80&sort=date:DESC", "/api/sent/messages?page=1&limit=80&sort=date:DESC")) {
             try {
                 val payload = wiadomosciJson(path)
                 val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.SENT)
@@ -281,7 +281,7 @@ class LibrusMessagesClient internal constructor(
 
     private fun ensureReceiverContext(force: Boolean = false): ReceiverContext {
         receiverContext?.let { if (!force) return it }
-        runCatching { wiadomosciJson("/api/inbox/messages?page=1&limit=1") }
+        runCatching { wiadomosciJson("/api/inbox/messages?page=1&limit=1&sort=date:DESC") }
         var context: ReceiverContext? = null
         for (path in listOf("/wiadomosci/2/5", "/wiadomosci/2/6")) {
             val html = runCatching { synergiaText(path) }.getOrNull() ?: continue
@@ -582,13 +582,18 @@ class LibrusMessagesClient internal constructor(
     private fun synergiaText(path: String, retry: Boolean = true): String {
         val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
         val html = response.body.orEmpty()
-        // After the retry we reject only login/401/403/non-2xx; access-denied HTML is not fatal here.
-        val expired = response.statusCode == 401 || response.statusCode == 403 || LibrusMessageParser.isLoginHtml(html)
+        val loginPage = LibrusMessageParser.isLoginHtml(html)
+        val accessDenied = LibrusMessageParser.isAccessDeniedHtml(html)
+        val unauthorizedStatus = response.statusCode == 401 || response.statusCode == 403
+        val expired = unauthorizedStatus || loginPage || accessDenied
         if (expired && retry) {
-            recoverSynergiaAccess()
-            return synergiaText(path, retry = false)
+            val recovered = runCatching { recoverSynergiaAccess() }.isSuccess
+            if (recovered) return synergiaText(path, retry = false)
+            throw IOException("Synergia page unauthorized")
         }
-        if (response.statusCode !in 200..299 || expired) throw IOException("Synergia page unavailable")
+        if (response.statusCode !in 200..299 || expired) {
+            throw IOException(if (expired) "Synergia page unauthorized" else "Synergia page unavailable")
+        }
         return html
     }
 
