@@ -34,7 +34,7 @@ class LibrusMessagesClientTest {
                 request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
                     response(request, 200, "<html>ok</html>", "text/html")
                 request.url.encodedPath == "/api/inbox/messages" ->
-                    response(request, 200, """{"data":[]}""", "application/json")
+                    response(request, 200, """{"data":[{"id":"11","Subject":"Inbox","Sender":"Sekretariat"}]}""", "application/json")
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
@@ -52,7 +52,7 @@ class LibrusMessagesClientTest {
                 "GET https://synergia.librus.pl/gateway/api/2.0/Auth/UserInfo/student-1",
                 "GET https://synergia.librus.pl/wiadomosci2",
                 "GET https://synergia.librus.pl/wiadomosci3",
-                "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80&sort=date%3ADESC"
+                "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80"
             ),
             hits
         )
@@ -135,7 +135,7 @@ class LibrusMessagesClientTest {
                 request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
                     inboxCalls++
                     if (inboxCalls == 1) response(request, 401, "unauthorized", "application/json")
-                    else response(request, 200, """{"data":[]}""", "application/json")
+                    else response(request, 200, """{"data":[{"id":"12","Subject":"Recovered inbox","Sender":"Sekretariat"}]}""", "application/json")
                 }
                 else -> response(request, 404, "not found", "text/plain")
             }
@@ -205,14 +205,14 @@ class LibrusMessagesClientTest {
                 request.url.encodedPath == "/api/outbox/messages" ->
                     response(request, 200, """{"data":[]}""", "application/json")
                 request.url.encodedPath == "/api/sent/messages" ->
-                    response(request, 200, """{"data":[{"Id":"sent-1","Subject":"Sent","Sender":"Me"}]}""", "application/json")
+                    response(request, 200, """{"data":[{"Id":"77","Subject":"Sent","Sender":"Me"}]}""", "application/json")
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
         val result = LibrusMessagesClient(jar, executor, roots).loadSent()
         assertTrue(result is LibrusMessagesInboxResult.Success)
         val success = result as LibrusMessagesInboxResult.Success
-        assertEquals(listOf("sent-1"), success.messages.map { it.id })
+        assertEquals(listOf("w-77"), success.messages.map { it.id })
         assertEquals(LibrusMessageFolder.SENT, success.messages.single().folder)
         assertTrue(hits.any { it.contains("/api/outbox/messages?") })
         assertTrue(hits.any { it.contains("/api/sent/messages?") })
