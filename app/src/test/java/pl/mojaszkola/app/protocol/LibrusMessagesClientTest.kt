@@ -63,6 +63,49 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun inboxUnauthorizedContinuesToSynergiaApiFallback() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        var inboxCalls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.url.toString()
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"Token":"one-time-token"}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
+                    response(request, 200, "<html>handoff</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
+                    response(request, 200, "<html>inbox</html>", "text/html")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                    inboxCalls++
+                    response(request, 401, "unauthorized", "application/json")
+                }
+                request.url.encodedPath.endsWith("/Messages") ->
+                    response(request, 200, """{"data":[{"id":"42","Subject":"Fallback","Sender":"Sekretariat"}]}""", "application/json")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
+
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("w-42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(3, inboxCalls)
+        assertTrue(hits.indexOfFirst { it.endsWith("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80") } >
+            hits.indexOfLast { it.contains("/api/inbox/messages?") })
+    }
+
+    @Test
     fun inboxUnauthorizedRunsTokenHandoffCopiesSynergiaCookiesAndRetries() {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
@@ -225,6 +268,58 @@ class LibrusMessagesClientTest {
         assertEquals(LibrusMessageFolder.SENT, success.messages.single().folder)
         assertTrue(hits.any { it.contains("/api/outbox/messages?") })
         assertTrue(hits.any { it.contains("/api/sent/messages?") })
+    }
+
+    @Test
+    fun sentUnauthorizedContinuesToAlternateMessagesEndpoint() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        var outboxCalls = 0
+        var sentCalls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.url.toString()
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "text/plain")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/api/outbox/messages" -> {
+                    outboxCalls++
+                    response(request, 401, "unauthorized", "application/json")
+                }
+                request.url.encodedPath == "/api/sent/messages" -> {
+                    sentCalls++
+                    response(request, 200, """{"data":[{"Id":"77","Subject":"Sent","Sender":"Me"}]}""", "application/json")
+                }
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"Token":"one-time-token"}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
+                    response(request, 200, "<html>handoff</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
+                    response(request, 200, "<html>inbox</html>", "text/html")
+                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
+                    response(request, 200, "<html>ok</html>", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            reauthenticate = { true }
+        ).loadSent()
+
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("w-77"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(3, outboxCalls)
+        assertEquals(1, sentCalls)
+        assertTrue(hits.indexOfLast { it.contains("/api/sent/messages?") } >
+            hits.indexOfLast { it.contains("/api/outbox/messages?") })
     }
 
     @Test

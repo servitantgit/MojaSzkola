@@ -80,6 +80,7 @@ class LibrusMessagesClient internal constructor(
     fun selectedApiRootForDiagnostics(): String? = selectedApiRoot?.toString()
 
     fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
+        var wiadomosciError: Exception? = null
         try {
             val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=80")
             val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
@@ -87,24 +88,46 @@ class LibrusMessagesClient internal constructor(
             if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
         } catch (error: IOException) {
             if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
-            if (isUnauthorized(error)) return@synchronized LibrusMessagesInboxResult.Unauthorized
-        } catch (_: Exception) {
-            return@synchronized LibrusMessagesInboxResult.InvalidResponse
+            wiadomosciError = error
+        } catch (error: Exception) {
+            wiadomosciError = error
         }
         try {
             val payload = apiJson("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80")
             val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
             if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
-        } catch (_: Exception) { }
-        try {
-            val html = synergiaText("/wiadomosci/5")
-            val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
-            if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed)
-            val all = LibrusMessageParser.parseInboxHtml(synergiaText("/wiadomosci"), LibrusMessageFolder.INBOX)
-            return@synchronized LibrusMessagesInboxResult.Success(all)
         } catch (error: Exception) {
-            return@synchronized if (isUnauthorized(error)) LibrusMessagesInboxResult.Unauthorized else LibrusMessagesInboxResult.Unavailable
+            if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
         }
+
+        val htmlMessages = mutableListOf<LibrusMessageSummary>()
+        var htmlError: Exception? = null
+        for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
+            try {
+                htmlMessages += LibrusMessageParser.parseInboxHtml(
+                    synergiaText(path),
+                    LibrusMessageFolder.INBOX
+                )
+            } catch (error: Exception) {
+                htmlError = error
+            }
+        }
+        val uniqueHtmlMessages = htmlMessages
+            .filter { it.id.isNotBlank() }
+            .distinctBy { it.id }
+        if (uniqueHtmlMessages.isNotEmpty()) {
+            return@synchronized LibrusMessagesInboxResult.Success(uniqueHtmlMessages)
+        }
+
+        val failure = wiadomosciError ?: htmlError
+        if (failure != null) {
+            return@synchronized when {
+                isConnectivity(failure) -> LibrusMessagesInboxResult.Unavailable
+                isUnauthorized(failure) -> LibrusMessagesInboxResult.Unauthorized
+                else -> LibrusMessagesInboxResult.InvalidResponse
+            }
+        }
+        LibrusMessagesInboxResult.Success(emptyList())
     }
 
     fun loadSent(): LibrusMessagesInboxResult = synchronized(lock) {
@@ -116,7 +139,6 @@ class LibrusMessagesClient internal constructor(
                 if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
             } catch (error: Exception) {
                 if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
-                if (isUnauthorized(error)) return@synchronized LibrusMessagesInboxResult.Unauthorized
             }
         }
         try {
