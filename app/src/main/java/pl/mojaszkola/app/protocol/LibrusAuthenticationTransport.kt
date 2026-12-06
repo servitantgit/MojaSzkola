@@ -161,6 +161,7 @@ class LibrusAuthenticationTransport internal constructor(
             "origin",
             "referer",
             "x-requested-with",
+            "x-baner",
             "requestkey",
             "user-agent"
         )
@@ -173,6 +174,7 @@ class LibrusAuthenticationTransport internal constructor(
         sourceRequest.newBuilder()
             .url(target)
             .removeHeader("Content-Type")
+            .removeHeader("X-Baner")
             .get()
             .build()
 
