@@ -28,7 +28,7 @@
 ## 3. Діагностика MojaSzkola від користувача
 
 Останній наданий звіт:
-- 54 події;
+- 62 події;
 - результат: Librus відхиляє доступ до пошти (Unauthorized).
 
 ### 3.1 Основна сесія Synergia
@@ -62,6 +62,19 @@
 Проблема не зводиться до кількості cookies або простого копіювання cookies між хостами. Основна сесія Synergia доступна, а поштові endpoint відхиляють запити. Необхідно встановити, як саме створюється окрема поштова сесія, і де переривається її SSO bootstrap.
 
 Не робити висновок, що `/wiadomosci3 → 200` означає успіх. Перевіряти кінцеву адресу, redirect chain, cookies, HTML-маркери відмови та реальний доступ до поштового API.
+
+### 3.5 Новий звіт користувача: 62 події
+
+Додатково підтверджено:
+- `/api/inbox/messages` повертає 401 за трьох умов: без cookies, лише з `DZIENNIKSID` та з п'ятьма cookies (`DZIENNIKSID`, `SDZIENNIKSID`, `TestCookie`, `access_denied_login_url`, `oauth_token`).
+- `/refreshToken` продовжує повертати 401 із порожнім тілом.
+- `/gateway/api/2.0/Auth/AutoLoginToken` на `synergia.librus.pl` повертає 404.
+- `/wiadomosci2`, `/wiadomosci3`, `/wiadomosci/5` та `/wiadomosci` повертають 200, але HTML визначено як access-denied.
+- `/nowy/inbox` повертає 200 і коротку HTML-сторінку; це не підтверджує активну поштову сесію.
+- `/gateway/api/2.0/Messages` також повертає 401.
+- У наборі cookies присутній `access_denied_login_url`. Це спостереження, а не самостійне доведення причини відмови.
+
+Отже, додавання cookies до запиту не змінює результат. Відсутній саме коректний стан Synergia OAuth / поштовий SSO handoff.
 
 ## 4. Досліджені паралельні реалізації
 
@@ -123,6 +136,26 @@
 6. Не можна вважати успішний `/gateway/api/2.0/Me` або `/Auth/TokenInfo` підтвердженням поштової сесії.
 
 Ці пункти — результати попереднього огляду/гіпотези для перевірки, а не твердження про поточний код без повторного читання актуального `main`.
+
+### 5.1 Нова конкретна розбіжність OAuth flow (підтверджена читанням коду)
+
+Порівняння актуального MojaSzkola з `SimonB50/librusek` (`master`) виявило відмінності в login flow:
+- `src/client/auth.ts` виконує послідовність: init → GET Authorization → POST credentials із `X-Baner` → 2FA → `PerformLogin` → `Grant` → redirect із Grant.
+- `src/lib/http.ts` вимикає автоматичні redirects для запитів. У коментарі зафіксовано конкретну регресію Android/WebView: автоматичне проходження redirect під час login могло виконати `PerformLogin` до явного `Grant`, після чого повторний Grant ламав класичну Synergia-сесію; ознаки — `/refreshToken` і `/wiadomosci3` відповідали `Brak dostępu`, хоча API продовжувала працювати.
+- `src/client/session.ts` окремо активує поштову сесію через redirect chain `GET /wiadomosci3` та перевіряє `wiadomosci.librus.pl/api/me`.
+
+У попередньому MojaSzkola:
+- не було окремого `GET /OAuth/Authorization/PerformLogin`;
+- credential POST не містив `X-Baner`;
+- транспорт проходив 3xx redirects для всіх запитів, включно з credential POST.
+
+Це суттєва, кодом підтверджена розбіжність. Вона узгоджується з отриманими симптомами, але ще не доведена як причина до повторного тесту на реальному акаунті.
+
+Джерела:
+- https://github.com/SimonB50/librusek/blob/master/src/client/auth.ts
+- https://github.com/SimonB50/librusek/blob/master/src/lib/http.ts
+- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts
+- https://github.com/adrbogacz/WolnaSzkola/blob/061c5b20e6d3cee22aad85e1d75e900f0e052088/src/librus/client.ts
 
 ## 6. План наступних змін
 
@@ -230,8 +263,10 @@ Unit-тести мають покривати:
 | 2026-12-06 | `f3c21d89e3dee42046450b1cb15209cadaba5366`: оновлено регресійні тести для точного inbox URL і access-denied HTML | CI #874 успішний: усі unit-тести пройшли. Це не є підтвердженням авторизації на реальному акаунті |
 | 2026-12-06 | Оновлено `docs/ARCHITECTURE.md` та `AGENTS.md`, щоб прибрати застарілий опис неповної реалізації та зафіксувати актуальні можливості й обмеження | Документація синхронізована з кодом; живий тест пошти ще не пройдено |
 | 2026-12-06 | `f5f661fefb2e0b06812777a6dc849cd536069112`: прибрано скидання вибраного API root під час повторної авторизації в `apiJson`, mailbox recovery та Synergia recovery | Вибраний root залишається незмінним протягом поточного mailbox flow, як вимагає parity contract |
+| 2026-12-06 | OAuth parity: `4b4d3a4ddce0af8c8b8330a8468eb98bbb35b469`, `6a91ece5833220421410838d901371f9447b2be4`, `c91aa30033cb4526e7cced85f4ead159688fb820` та відповідні тести | Додано `X-Baner`, обов'язковий `PerformLogin` перед `Grant`; заголовок `X-Baner` не передається далі redirect chain |
+| 2026-12-06 | Manual OAuth redirect: `8f9a4597bc58d9e574bb59cccdc800220115b336`, `8add95070d70db8b89575dcf6462cbe0e2e71d30`, `49b12e5ac73813f0d22185b3c02cb0f15a79b8f8`, `f6c9b2ee46bf6cae97018bfcad6f61afef3bf1a7` та відповідні тести | Credential POST позначається як manual-redirect; його Location не проходиться до явних кроків 2FA → PerformLogin → Grant. Додано regression tests на 302 і порядок кроків |
 | 2026-12-06 | `e99aa569685155e99c7fc89fbf7768988ce4b478`: додано regression test, де Gateway стає доступним після re-login, але AutoLoginToken має повторитися на початково вибраному API v2 root | Build і testDebugUnitTest у CI #879 пройшли; workflow ще завершує cleanup на момент запису |
 
 ---
 
-**Поточний статус:** пошта MojaSzkola все ще не підтверджена на реальному Librus. Виправлено SPA query parity (`sort=date:DESC`), відхилення access-denied HTML замість хибної порожньої папки та скидання API root під час повторної авторизації. CI #874 і #878 успішні; у #879 кроки build та testDebugUnitTest також успішні (workflow завершує cleanup). Наступний етап — перевірити на реальному пристрої, чи ці зміни вплинули на 401 `/refreshToken` і `/Auth/AutoLoginToken`. Якщо ні, аналізувати саме cookie/redirect/headers за новою діагностикою, не змінюючи login/Me flow навмання. Потрібен новий підписаний Release лише після стабільного CI; зараз реліз не створювався.
+**Поточний статус:** пошта MojaSzkola все ще не підтверджена на реальному Librus. Звіт із 62 подій показав 401 на поштовому API незалежно від кількості cookies, `refreshToken` 401, `AutoLoginToken` 404 на Synergia root та access-denied HTML на старих маршрутах. Аудит `Librusek` виявив важливу відмінність OAuth: MojaSzkola пропускала `PerformLogin`, не надсилала `X-Baner` і проходила redirects credential POST до явних OAuth-кроків. Ці відмінності виправлено в `main`; додано тести на повну послідовність та manual redirect. Перевірка CI для останнього commit `f6c9b2ee46bf6cae97018bfcad6f61afef3bf1a7` — run #894: https://github.com/servitantgit/MojaSzkola/actions/runs/47678985990 (на момент запису ще виконується). Після зеленого CI потрібен штатний підписаний Release для реального тесту. Не вважати пошту виправленою до підтвердження користувачем на пристрої.
