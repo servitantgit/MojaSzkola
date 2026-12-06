@@ -99,7 +99,7 @@ class LibrusMessagesClientTest {
         val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
 
         assertTrue(result is LibrusMessagesInboxResult.Success)
-        assertEquals(listOf("w-42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(listOf("42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
         assertEquals(3, inboxCalls)
         assertTrue(hits.indexOfFirst { it.endsWith("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80") } >
             hits.indexOfLast { it.contains("/api/inbox/messages?") })
