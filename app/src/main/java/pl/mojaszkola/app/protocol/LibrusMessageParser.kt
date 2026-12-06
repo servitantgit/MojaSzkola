@@ -10,21 +10,6 @@ import kotlinx.serialization.json.contentOrNull
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 
-enum class LibrusMessageFolder { INBOX, SENT, ANNOUNCEMENT }
-
-data class LibrusMessageDetail(val summary: LibrusMessageSummary, val body: String)
-
-data class LibrusMessageSummary(
-    val id: String,
-    val subject: String,
-    val sender: String,
-    val senderId: String?,
-    val sentAt: String,
-    val isRead: Boolean,
-    val hasAttachments: Boolean,
-    val folder: LibrusMessageFolder
-)
-
 /** Defensive normalizer for the observed Wiadomości JSON response shapes. */
 object LibrusMessageParser {
     fun parse(payload: JsonElement, folder: LibrusMessageFolder): List<LibrusMessageSummary> =
@@ -241,4 +226,176 @@ object LibrusMessageParser {
     private const val MAX_HTML_CHARS = 2_000_000
 
     private const val MAX_FIELD_LENGTH = 2_000
+
+    fun parseInboxHtml(html: String, folder: LibrusMessageFolder): List<LibrusMessageSummary> {
+        if (html.isBlank() || html.length > MAX_HTML_CHARS) return emptyList()
+        val result = linkedMapOf<String, LibrusMessageSummary>()
+        Regex("""<tr[\s\S]*?</tr>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            val row = match.value
+            val link = Regex("""wiadomosci/1/(\d+)/(\d+)""", RegexOption.IGNORE_CASE).find(row) ?: return@forEach
+            val folderId = link.groupValues[1]
+            if (folder == LibrusMessageFolder.SENT && folderId != "6") return@forEach
+            if (folder == LibrusMessageFolder.INBOX && folderId == "6") return@forEach
+            val cells = Regex("""<td[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE).findAll(row)
+                .map { it.groupValues[1] }.toList()
+            val texts = cells.map(::htmlToText).filter(String::isNotBlank)
+            val date = texts.firstOrNull { Regex("""\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}""").containsMatchIn(it) }
+                ?: texts.lastOrNull().orEmpty()
+            val linked = Regex("""<td[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE).findAll(row)
+                .filter { Regex("""wiadomosci/1/""", RegexOption.IGNORE_CASE).containsMatchIn(it.value) }
+                .map { htmlToText(it.groupValues[1]) }
+                .filter { it.isNotBlank() && it != date && !isMessageFieldLabel(it) }.toList()
+            val topic = linked.getOrNull(1) ?: texts.firstOrNull { it != date && !isMessageFieldLabel(it) }.orEmpty()
+            val sender = linked.firstOrNull() ?: texts.firstOrNull { it != date && it != topic && !isMessageFieldLabel(it) }.orEmpty()
+            val id = "\${folderId}-\${link.groupValues[2]}"
+            result[id] = LibrusMessageSummary(
+                id, topic.ifBlank { "(bez tematu)" }, sender.ifBlank { "Szkoła" }, null, date,
+                folder == LibrusMessageFolder.SENT || !Regex("""font-weight:\s*bold""", RegexOption.IGNORE_CASE).containsMatchIn(row),
+                Regex("""za[lł]acznik|filetype|paperclip""", RegexOption.IGNORE_CASE).containsMatchIn(row), folder
+            )
+        }
+        return result.values.toList()
+    }
+
+    fun parseRecipientsHtml(html: String, group: String, typeId: String): List<LibrusMessageReceiver> {
+        if (html.isBlank() || html.length > MAX_HTML_CHARS) return emptyList()
+        val found = linkedMapOf<String, LibrusMessageReceiver>()
+        val chunks = Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE).findAll(html)
+            .map { it.groupValues[1] }.toList()
+        chunks.forEach { chunk ->
+            val id = Regex("""name=["']DoKogo(?:\[\])?["'][^>]*value=["']?(\d{3,12})""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
+                ?: Regex("""value=["']?(\d{3,12})["']?[^>]*name=["']DoKogo(?:\[\])?["']""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
+                ?: Regex("""name=["'](?:adresat|receiverId)(?:\[\])?["'][^>]*value=["']?(\d{3,12})""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
+            val label = Regex("""<label[^>]*>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
+                ?: Regex("""<span[^>]*>([\s\S]*?)</span>""", RegexOption.IGNORE_CASE).find(chunk)?.groupValues?.get(1)
+            val name = htmlToText(label ?: chunk.replace(Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE), " "))
+                .replace(Regex("""\s+"""), " ").trim()
+            if (id != null && id.length in 3..12 && id.any { it != '0' } && name.isNotBlank() &&
+                name.length <= 90 && !Regex("""^(zaznacz|wybierz|klasa)\b""", RegexOption.IGNORE_CASE).containsMatchIn(name) &&
+                !Regex("""^[0-9]{1,2}[a-z]?$""", RegexOption.IGNORE_CASE).matches(name)
+            ) found[id] = LibrusMessageReceiver(id, name, group, typeId)
+        }
+        return found.values.toList()
+    }
+
+    fun parseRecipientTypes(html: String): List<Pair<String, String>> {
+        val result = linkedMapOf<String, String>()
+        Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            val tag = match.value
+            if (!Regex("radio", RegexOption.IGNORE_CASE).containsMatchIn(tag) ||
+                !Regex("typAdresata|recipiantTypeRadio|adresat", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
+            val id = Regex("""value=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: return@forEach
+            val around = html.substring(match.range.first, minOf(html.length, match.range.last + 500))
+            val label = Regex("""<label[^>]*>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE).find(around)?.groupValues?.get(1)
+            result.putIfAbsent(canonicalType(id), htmlToText(label.orEmpty()).ifBlank { id })
+        }
+        Regex("""selectRecipients\(\s*['"]([^'"]+)['"]""", RegexOption.IGNORE_CASE).findAll(html)
+            .forEach { result.putIfAbsent(canonicalType(it.groupValues[1]), it.groupValues[1]) }
+        if (result.isEmpty()) result.putAll(CORE_RECIPIENT_TYPES)
+        CORE_RECIPIENT_TYPES.forEach { result.putIfAbsent(it.first, it.second) }
+        return result.toList()
+    }
+
+    fun parseRecipientClassIds(html: String): List<String> {
+        val ids = linkedSetOf<String>()
+        val patterns = listOf(
+            Regex("""selectRecipients\(\s*['"][^'"]+['"]\s*,\s*(?:true|false)\s*,\s*\d+\s*,\s*(\d+)""", RegexOption.IGNORE_CASE),
+            Regex("""false\s*,\s*0\s*,\s*(\d+)"""),
+            Regex("""klasa_(?:rodzice|opiekunowie|rada_rodzicow)["']?\s*[:=]\s*["']?(\d+)""", RegexOption.IGNORE_CASE),
+            Regex("""name=["']klasa_[^"']+["'][^>]*value=["'](\d+)["']""", RegexOption.IGNORE_CASE)
+        )
+        patterns.forEach { regex -> regex.findAll(html).forEach { match ->
+            match.groupValues[1].takeIf { it.length >= 2 && it != "0" }?.let(ids::add)
+        } }
+        Regex("""<select[^>]*(?:name|id)=["'][^"']*klasa[^"']*["'][^>]*>([\s\S]*?)</select>""", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { select ->
+                Regex("""value=["'](\d+)["']""", RegexOption.IGNORE_CASE).findAll(select.groupValues[1])
+                    .forEach { it.groupValues[1].takeIf { id -> id.length >= 2 && id != "0" }?.let(ids::add) }
+            }
+        return ids.toList()
+    }
+
+    fun extractCsrf(html: String): String? {
+        val patterns = listOf(
+            Regex("""csrfTokenValue\s*=\s*["']([^"']+)["']"""),
+            Regex("""requestkey["']?\s*[:=]\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            Regex("""name=["']requestkey["'][^>]*value=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            Regex("""value=["']([^"']+)["'][^>]*name=["']requestkey["']""", RegexOption.IGNORE_CASE)
+        )
+        return patterns.firstNotNullOfOrNull { it.find(html)?.groupValues?.get(1) }
+    }
+
+    fun extractHiddenInputs(html: String): Map<String, String> {
+        val fields = linkedMapOf<String, String>()
+        Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            val tag = match.value
+            if (!Regex("""type=["']hidden["']""", RegexOption.IGNORE_CASE).containsMatchIn(tag)) return@forEach
+            val name = Regex("""\bname=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1) ?: return@forEach
+            if (name == "wyslij") return@forEach
+            fields[name] = Regex("""\bvalue=["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1).orEmpty()
+        }
+        return fields
+    }
+
+    fun extractReplyAddressee(html: String): Pair<String, String> {
+        val hidden = extractHiddenInputs(html)
+        val sender = extractLabeledCell(html, "Nadawca")?.let(::htmlToText).orEmpty()
+        val optionId = Regex("""name=["']DoKogo(?:\[\])?["'][^>]*value=["'](\d+)["'][^>]*>\s*<label[^>]*>([\s\S]*?)</label>""", RegexOption.IGNORE_CASE)
+            .findAll(html).firstOrNull { htmlToText(it.groupValues[2]).equals(sender, true) }?.groupValues?.get(1).orEmpty()
+        val id = listOf(hidden["idOdpowiadajacego"], hidden["idNadawcy"], optionId, hidden["DoKogo"])
+            .firstNotNullOfOrNull { it?.takeIf { value -> value.matches(Regex("""\d{3,12}""")) && value.any { ch -> ch != '0' } } }.orEmpty()
+        return id to sender
+    }
+
+    fun parseSendResult(html: String): Pair<Boolean, String> {
+        if (isLoginHtml(html) || isAccessDeniedHtml(html)) return false to ""
+        val green = Regex("""class=["'][^"']*green[^"']*container[^"']*["'][^>]*>([\s\S]*?)</(?:div|p|td)>""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+            ?: Regex("""container-background[^>]*>\s*<p[^>]*>([\s\S]*?)</p>""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1).orEmpty()
+        val text = htmlToText(green).ifBlank { htmlToText(html) }
+        if (Regex("została wysłana|zostala wyslana|wysłano wiadomość", RegexOption.IGNORE_CASE).containsMatchIn(text)) return true to text
+        if (Regex("nie zosta[łl]a|błędneg[oa] adresat|nieprawidłow[ey] adresat|brak adresat", RegexOption.IGNORE_CASE).containsMatchIn(text)) return false to text.take(180)
+        val error = Regex("""class=["'][^"']*\b(?:container-red|error-box|red container)\b[^"']*["'][^>]*>([\s\S]*?)</(?:div|p|td)>""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+        return false to htmlToText(error.orEmpty()).take(180)
+    }
+
+    fun isLoginHtml(html: String): Boolean =
+        Regex("""name=["']pass["']""", RegexOption.IGNORE_CASE).containsMatchIn(html) &&
+            Regex("""name=["']login["']""", RegexOption.IGNORE_CASE).containsMatchIn(html)
+
+    fun isAccessDeniedHtml(html: String): Boolean =
+        Regex("brak dostępu|nie masz uprawnie|brak uprawnie", RegexOption.IGNORE_CASE).containsMatchIn(html)
+
+    fun isHtml(body: String, contentType: String?): Boolean {
+        val trimmed = body.trimStart().lowercase()
+        return contentType.orEmpty().contains("text/html", true) ||
+            trimmed.startsWith("<!doctype html") || trimmed.startsWith("<html") ||
+            trimmed.startsWith("<form") || trimmed.startsWith("<head")
+    }
+
+    private fun extractLabeledCell(html: String, label: String): String? =
+        Regex(Regex.escape(label) + """[\s\S]{0,240}?<t[dh][^>]*>([\s\S]*?)</t[dh]>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)
+
+    private fun isMessageFieldLabel(value: String): Boolean =
+        value.equals("Nadawca", true) || value.equals("Temat", true) || value.equals("Data", true)
+
+    private fun canonicalType(value: String): String = when (value.trim().lowercase()) {
+        "wychowawcy" -> "wychowawca"
+        "nauczyciele" -> "nauczyciel"
+        "rodzice" -> "rodzic"
+        "opiekunowie" -> "opiekun"
+        "rada_klasowa", "rada_rodzicow" -> "rada"
+        "szkolnarada" -> "szkolna_rada"
+        "biblioteka" -> "bibliotekarz"
+        "administrator", "administracja" -> "admin"
+        else -> value.trim().lowercase()
+    }
+
+    private val CORE_RECIPIENT_TYPES = listOf(
+        "wychowawca" to "Wychowawcy", "rodzic" to "Rodzice", "opiekun" to "Opiekunowie",
+        "rada" to "Rady klasowe rodziców", "szkolna_rada" to "Szkolna rada rodziców",
+        "nauczyciel" to "Nauczyciele", "bibliotekarz" to "Pracownik biblioteki",
+        "admin" to "Administrator Szkoły", "sekretariat" to "Sekretariat"
+    )
+
 }

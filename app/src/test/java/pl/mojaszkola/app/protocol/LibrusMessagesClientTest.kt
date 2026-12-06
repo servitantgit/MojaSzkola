@@ -46,7 +46,7 @@ class LibrusMessagesClientTest {
         assertEquals(roots[0], client.selectedApiRootForDiagnostics())
         assertEquals(
             listOf(
-                "GET https://synergia.librus.pl/gateway/api/2.0/Me",
+                "GET https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo",
                 "GET https://synergia.librus.pl/refreshToken",
                 "GET https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo",
                 "GET https://synergia.librus.pl/gateway/api/2.0/Auth/UserInfo/student-1",

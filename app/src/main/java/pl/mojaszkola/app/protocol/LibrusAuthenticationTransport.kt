@@ -98,12 +98,15 @@ class LibrusAuthenticationTransport internal constructor(
         }
         if (request.method == "POST") {
             val url = request.url
-            if (url.host != LOGIN_HOST || url.encodedPath != LOGIN_PATH ||
-                url.queryParameterNames != setOf(CLIENT_ID_PARAMETER) ||
-                url.queryParameter(CLIENT_ID_PARAMETER) != CLIENT_ID ||
+            val oauthLogin = url.host == LOGIN_HOST && url.encodedPath == LOGIN_PATH &&
+                url.queryParameterNames == setOf(CLIENT_ID_PARAMETER) &&
+                url.queryParameter(CLIENT_ID_PARAMETER) == CLIENT_ID
+            val mailboxPost = url.host == SYNERGIA_HOST &&
+                url.encodedPath in setOf("/getRecipients", "/wiadomosci/5")
+            if ((!oauthLogin && !mailboxPost) ||
                 request.body?.contentType()?.let { it.type == "application" && it.subtype == "x-www-form-urlencoded" } != true
             ) {
-                throw CatalogValidationException("Unsupported Librus authentication POST request")
+                throw CatalogValidationException("Unsupported Librus POST request")
             }
         }
 
@@ -113,6 +116,7 @@ class LibrusAuthenticationTransport internal constructor(
             "origin",
             "referer",
             "x-requested-with",
+            "requestkey",
             "user-agent"
         )
         if (request.headers.names().any { it.lowercase() !in allowedHeaders }) {
@@ -144,6 +148,7 @@ class LibrusAuthenticationTransport internal constructor(
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         private val REDIRECT_STATUS_RANGE = 300..399
         private const val LOGIN_HOST = "api.librus.pl"
+        private const val SYNERGIA_HOST = "synergia.librus.pl"
         private const val LOGIN_PATH = "/OAuth/Authorization"
         private const val CLIENT_ID_PARAMETER = "client_id"
         private const val CLIENT_ID = "46"

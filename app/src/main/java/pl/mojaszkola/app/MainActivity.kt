@@ -67,6 +67,10 @@ import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
 import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
+import pl.mojaszkola.app.protocol.LibrusMessageReceiver
+import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
+import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
+import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
 import pl.mojaszkola.app.update.AppUpdateCheckResult
@@ -192,6 +196,15 @@ class MainActivity : ComponentActivity() {
                 onLoadMessageDetail = { accountId, messageId, sent ->
                     withContext(Dispatchers.IO) { container.loadLibrusMessageDetail(accountId, messageId, sent) }
                 },
+                onLoadMessageReceiverGroups = { accountId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusMessageReceiverGroups(accountId) }
+                },
+                onLoadMessageReceivers = { accountId, typeId ->
+                    withContext(Dispatchers.IO) { container.loadLibrusMessageReceivers(accountId, typeId) }
+                },
+                onSendMessage = { accountId, request ->
+                    withContext(Dispatchers.IO) { container.sendLibrusMessage(accountId, request) }
+                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -244,6 +257,9 @@ private fun MojaSzkolaApp(
     onLoadMessagesInbox: suspend (String) -> LibrusMessagesInboxResult,
     onLoadMessagesSent: suspend (String) -> LibrusMessagesInboxResult,
     onLoadMessageDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
+    onLoadMessageReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
+    onLoadMessageReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
+    onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,

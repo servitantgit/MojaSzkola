@@ -11,6 +11,7 @@ import okhttp3.HttpUrl
  * cookies. This jar adds an explicit Librus host boundary around that behavior.
  */
 class LibrusCookieJar : CookieJar {
+    @Volatile var explicitCookies: Boolean = false
     private val cookies = mutableListOf<Cookie>()
     private val messagesCookieIdentities = mutableSetOf<CookieIdentity>()
 
@@ -89,6 +90,37 @@ class LibrusCookieJar : CookieJar {
     }
 
 
+
+    /** Copies every unexpired cookie matching the source host, following WolnaSzkola CookieJar.copyHost semantics. */
+    fun copyHost(fromHost: String, toHost: String): Set<String> {
+        require(isTrustedHost(fromHost) && isTrustedHost(toHost)) { "Untrusted Librus cookie host" }
+        val copied = synchronized(this) {
+            val now = System.currentTimeMillis()
+            cookies.removeAll { it.expiresAt <= now }
+            val source = cookies.filter { cookie ->
+                if (cookie.hostOnly) cookie.domain == fromHost
+                else fromHost == cookie.domain || fromHost.endsWith(".${cookie.domain}")
+            }
+            source.map { cookie ->
+                val builder = Cookie.Builder().name(cookie.name).value(cookie.value)
+                    .hostOnlyDomain(toHost).path("/")
+                if (cookie.secure) builder.secure()
+                if (cookie.httpOnly) builder.httpOnly()
+                if (cookie.persistent) builder.expiresAt(cookie.expiresAt)
+                builder.build()
+            }.also { clones ->
+                clones.forEach { clone ->
+                    cookies.removeAll { it.name == clone.name && it.domain == clone.domain && it.path == clone.path }
+                    cookies.add(clone)
+                    messagesCookieIdentities.add(CookieIdentity(clone.name, clone.domain, clone.path))
+                }
+            }.mapTo(sortedSetOf()) { it.name }
+        }
+        explicitCookies = true
+        if (copied.isNotEmpty()) sessionCookieChangeListener?.invoke()
+        return copied
+    }
+
     /**
      * Copies only explicitly allowlisted session cookies between two trusted Librus hosts.
      * The destination cookies are host-only. Messages-host copies use `/` so they reach all messages API paths; other destinations retain source paths.
@@ -160,6 +192,7 @@ class LibrusCookieJar : CookieJar {
     fun clear() {
         cookies.clear()
         messagesCookieIdentities.clear()
+        explicitCookies = false
     }
 
     @Synchronized

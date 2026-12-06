@@ -1,40 +1,69 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+enum class LibrusMessageFolder { INBOX, SENT }
+
+data class LibrusMessageSummary(
+    val id: String,
+    val subject: String,
+    val sender: String,
+    val senderId: String?,
+    val sentAt: String,
+    val isRead: Boolean,
+    val hasAttachments: Boolean,
+    val folder: LibrusMessageFolder
+)
+
+data class LibrusMessageDetail(val summary: LibrusMessageSummary, val body: String)
+data class LibrusMessageReceiver(val id: String, val name: String, val group: String, val typeId: String)
+data class LibrusMessageReceiverGroup(val id: String, val label: String)
+data class LibrusMessageSendRequest(
+    val receiverId: String,
+    val receiverTypeId: String,
+    val topic: String,
+    val body: String,
+    val replyToId: String? = null
+)
 
 sealed interface LibrusMessagesInboxResult {
-    data class Success(val messages: List<LibrusMessageSummary>, val payload: kotlinx.serialization.json.JsonElement) : LibrusMessagesInboxResult
+    data class Success(val messages: List<LibrusMessageSummary>, val payload: kotlinx.serialization.json.JsonElement? = null) : LibrusMessagesInboxResult
     data object Unauthorized : LibrusMessagesInboxResult
     data object Unavailable : LibrusMessagesInboxResult
     data object InvalidResponse : LibrusMessagesInboxResult
 }
-
 sealed interface LibrusMessagesDetailResult {
     data class Success(val detail: LibrusMessageDetail) : LibrusMessagesDetailResult
     data object Unauthorized : LibrusMessagesDetailResult
     data object Unavailable : LibrusMessagesDetailResult
     data object InvalidResponse : LibrusMessagesDetailResult
 }
+sealed interface LibrusMessagesSendResult {
+    data object Sent : LibrusMessagesSendResult
+    data class Rejected(val reason: String) : LibrusMessagesSendResult
+    data object Unauthorized : LibrusMessagesSendResult
+    data object Unavailable : LibrusMessagesSendResult
+}
 
-/**
- * Native Kotlin implementation of the observed WolnaSzkola Wiadomości session flow.
- *
- * The selected Synergia API root is sticky for this account/client instance. A mailbox
- * session is considered valid only after the actual inbox JSON endpoint returns JSON.
- */
 class LibrusMessagesClient(
     private val cookieJar: LibrusCookieJar,
     private val transport: LibrusAuthenticationExecutor,
     apiRoots: List<String>,
     private val reauthenticate: (() -> Boolean)? = null
 ) {
-    private val roots: List<HttpUrl> = apiRoots.map { raw ->
+    private val roots = apiRoots.map { raw ->
         val url = raw.toHttpUrlOrNull() ?: throw CatalogValidationException("Invalid Librus API root")
         validateApiRoot(url)
         url
@@ -42,134 +71,304 @@ class LibrusMessagesClient(
     private val lock = Any()
     @Volatile private var selectedApiRoot: HttpUrl? = null
     @Volatile private var wiadomosciReady = false
+    private var recoveryInProgress = false
+    private var receiverContext: ReceiverContext? = null
+    private val receiverClassIds = linkedSetOf<String>()
+    private val receivers = linkedMapOf<String, LibrusMessageReceiver>()
 
     fun selectedApiRootForDiagnostics(): String? = selectedApiRoot?.toString()
 
-    fun loadInbox(): LibrusMessagesInboxResult =
-        synchronized(lock) { loadMessagesLocked("api/inbox/messages", LibrusMessageFolder.INBOX) }
-
-    /** The reference tries outbox first, then the alternate sent endpoint when the first is empty. */
-    fun loadSent(): LibrusMessagesInboxResult = synchronized(lock) {
-        val outbox = loadMessagesLocked("api/outbox/messages", LibrusMessageFolder.SENT)
-        if (outbox is LibrusMessagesInboxResult.Success && outbox.messages.isNotEmpty()) {
-            outbox
-        } else {
-            val alternate = loadMessagesLocked("api/sent/messages", LibrusMessageFolder.SENT)
-            if (alternate is LibrusMessagesInboxResult.Success || outbox !is LibrusMessagesInboxResult.Success) {
-                alternate
-            } else {
-                outbox
-            }
-        }
-    }
-
-    private fun loadMessagesLocked(path: String, folder: LibrusMessageFolder): LibrusMessagesInboxResult {
+    fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
         try {
-            val response = executeMessagesWithRecovery { requestMessages(path) }
-            return when {
-                isSessionLost(response) || response.statusCode == 401 || response.statusCode == 403 ->
-                    LibrusMessagesInboxResult.Unauthorized
-                response.statusCode !in 200..299 -> LibrusMessagesInboxResult.Unavailable
-                response.body.isNullOrBlank() -> LibrusMessagesInboxResult.InvalidResponse
-                isHtml(response) -> LibrusMessagesInboxResult.Unauthorized
-                else -> {
-                    val json = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
-                    if (json == null) LibrusMessagesInboxResult.InvalidResponse
-                    else LibrusMessagesInboxResult.Success(LibrusMessageParser.parse(json, folder), json)
-                }
-            }
-        } catch (_: IOException) {
-            return LibrusMessagesInboxResult.Unavailable
-        } catch (_: CatalogValidationException) {
-            return LibrusMessagesInboxResult.InvalidResponse
-        } catch (_: IllegalArgumentException) {
-            return LibrusMessagesInboxResult.InvalidResponse
+            val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=80")
+            val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
+                .map { it.copy(id = "w-" + it.id.removePrefix("w-")) }
+            if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
+        } catch (error: IOException) {
+            if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
+            if (isUnauthorized(error)) return@synchronized LibrusMessagesInboxResult.Unauthorized
+        } catch (_: Exception) {
+            return@synchronized LibrusMessagesInboxResult.InvalidResponse
+        }
+        try {
+            val payload = apiJson("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80")
+            val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
+            if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
+        } catch (_: Exception) { }
+        try {
+            val html = synergiaText("/wiadomosci/5")
+            val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
+            if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed)
+            val all = LibrusMessageParser.parseInboxHtml(synergiaText("/wiadomosci"), LibrusMessageFolder.INBOX)
+            return@synchronized LibrusMessagesInboxResult.Success(all)
+        } catch (error: Exception) {
+            return@synchronized if (isUnauthorized(error)) LibrusMessagesInboxResult.Unauthorized else LibrusMessagesInboxResult.Unavailable
         }
     }
 
-    /** Opens a message; the inbox detail GET is the observed mark-as-read operation. */
+    fun loadSent(): LibrusMessagesInboxResult = synchronized(lock) {
+        for (path in listOf("/api/outbox/messages?page=1&limit=80", "/api/sent/messages?page=1&limit=80")) {
+            try {
+                val payload = wiadomosciJson(path)
+                val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.SENT)
+                    .map { it.copy(id = "w-" + it.id.removePrefix("w-"), isRead = true) }
+                if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
+            } catch (error: Exception) {
+                if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
+                if (isUnauthorized(error)) return@synchronized LibrusMessagesInboxResult.Unauthorized
+            }
+        }
+        try {
+            LibrusMessagesInboxResult.Success(LibrusMessageParser.parseInboxHtml(synergiaText("/wiadomosci/6"), LibrusMessageFolder.SENT))
+        } catch (error: Exception) {
+            if (isUnauthorized(error)) LibrusMessagesInboxResult.Unauthorized else LibrusMessagesInboxResult.Unavailable
+        }
+    }
+
     fun loadMessageDetail(id: String, folder: LibrusMessageFolder): LibrusMessagesDetailResult = synchronized(lock) {
-        if (folder == LibrusMessageFolder.ANNOUNCEMENT) return@synchronized LibrusMessagesDetailResult.InvalidResponse
-        val numericId = id.removePrefix("w-").substringAfterLast('-')
-        if (numericId.isBlank() || numericId.length > 32 || !numericId.all(Char::isDigit)) {
+        val numeric = id.removePrefix("w-").substringAfterLast('-')
+        if (numeric.isBlank() || numeric.length > 32 || !numeric.all(Char::isDigit)) {
             return@synchronized LibrusMessagesDetailResult.InvalidResponse
         }
+        val apiPath = if (folder == LibrusMessageFolder.SENT) "/api/outbox/messages/$numeric" else "/api/inbox/messages/$numeric"
         try {
-            val folderPath = if (folder == LibrusMessageFolder.SENT) "api/outbox/messages" else "api/inbox/messages"
-            val response = executeMessagesWithRecovery { requestMessageDetail(folderPath, numericId) }
-            if (response.statusCode in 200..299 && !isHtml(response) && !response.body.isNullOrBlank()) {
-                val payload = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
-                val detail = payload?.let { LibrusMessageParser.parseDetail(it, id, folder) }
-                if (detail != null && (detail.body.isNotBlank() || detail.summary.subject != "(bez tematu)")) {
-                    return@synchronized LibrusMessagesDetailResult.Success(detail)
+            val payload = wiadomosciJson(apiPath)
+            LibrusMessageParser.parseDetail(payload, id, folder)?.let {
+                if (it.body.isNotBlank() || it.summary.subject != "(bez tematu)") {
+                    return@synchronized LibrusMessagesDetailResult.Success(it)
                 }
             }
-
+        } catch (error: Exception) {
+            if (isConnectivity(error)) return@synchronized LibrusMessagesDetailResult.Unavailable
+        }
+        try {
             val legacyFolder = if (folder == LibrusMessageFolder.SENT) "6" else "5"
-            val legacyUrl = SYNERGIA_URL.newBuilder()
-                .addPathSegments("wiadomosci/1")
-                .addPathSegment(legacyFolder)
-                .addPathSegment(numericId)
-                .build()
-            val htmlResponse = runCatching { executeGet(legacyUrl, "text/html,application/xhtml+xml") }.getOrNull()
-            val html = htmlResponse?.body
-            if (htmlResponse != null && htmlResponse.statusCode in 200..299 && !html.isNullOrBlank()) {
-                val detail = LibrusMessageParser.parseHtmlDetail(html, id, folder)
-                if (detail != null) return@synchronized LibrusMessagesDetailResult.Success(detail)
+            val html = synergiaText("/wiadomosci/1/$legacyFolder/$numeric")
+            LibrusMessageParser.parseHtmlDetail(html, id, folder)?.let {
+                return@synchronized LibrusMessagesDetailResult.Success(it)
             }
+        } catch (error: Exception) {
+            if (isUnauthorized(error)) return@synchronized LibrusMessagesDetailResult.Unauthorized
+        }
+        try {
+            val payload = apiJson("/Messages/$numeric")
+            LibrusMessageParser.parseDetail(payload, id, folder)?.let {
+                return@synchronized LibrusMessagesDetailResult.Success(it)
+            }
+        } catch (error: Exception) {
+            return@synchronized if (isUnauthorized(error)) LibrusMessagesDetailResult.Unauthorized else LibrusMessagesDetailResult.Unavailable
+        }
+        LibrusMessagesDetailResult.InvalidResponse
+    }
 
-            val fallbackPayload = runCatching {
-                apiGet(selectApiRoot(), "/Messages", extraPathSegments = listOf(numericId))
-            }.getOrNull()
-            val fallbackDetail = fallbackPayload?.let {
-                runCatching { LibrusMessageParser.parseDetail(Json.parseToJsonElement(it), id, folder) }.getOrNull()
+    fun loadReceiverGroups(): List<LibrusMessageReceiverGroup> = synchronized(lock) {
+        val context = ensureReceiverContext(force = true)
+        context.types.map { LibrusMessageReceiverGroup(it.first, it.second) }
+    }
+
+    fun loadReceivers(typeId: String): List<LibrusMessageReceiver> = synchronized(lock) {
+        val context = ensureReceiverContext()
+        val type = canonicalType(typeId)
+        val label = context.types.firstOrNull { canonicalType(it.first) == type }?.second ?: labelForType(type)
+        if (needsClass(type) && receiverClassIds.isEmpty()) {
+            val probe = postGetRecipients("rodzic", "", context.csrf, context.path)
+            receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIds(probe))
+            if (receiverClassIds.isEmpty()) {
+                runCatching { receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIds(apiJson("/Me").toString())) }
             }
-            if (fallbackDetail != null && (fallbackDetail.body.isNotBlank() || fallbackDetail.summary.subject != "(bez tematu)")) {
-                LibrusMessagesDetailResult.Success(fallbackDetail)
-            } else if (response.statusCode == 401 || response.statusCode == 403 || isHtml(response)) {
-                LibrusMessagesDetailResult.Unauthorized
-            } else {
-                LibrusMessagesDetailResult.InvalidResponse
+        }
+        val classes = if (needsClass(type)) receiverClassIds.take(2) else listOf("") + receiverClassIds.take(1)
+        if (needsClass(type) && classes.isEmpty()) return@synchronized emptyList()
+        val aliases = aliasesFor(type)
+        for (alias in aliases) {
+            for (classId in classes) {
+                val html = postGetRecipients(alias, classId, context.csrf, context.path)
+                val found = LibrusMessageParser.parseRecipientsHtml(html, label, type)
+                if (found.isNotEmpty()) {
+                    found.forEach { receivers[it.id] = it }
+                    return@synchronized found
+                }
             }
-        } catch (_: IOException) {
-            LibrusMessagesDetailResult.Unavailable
-        } catch (_: IllegalArgumentException) {
-            LibrusMessagesDetailResult.InvalidResponse
+        }
+        emptyList()
+    }
+
+    fun sendMessage(input: LibrusMessageSendRequest): LibrusMessagesSendResult = synchronized(lock) {
+        val topic = input.topic.trim()
+        val body = input.body.trim()
+        if (topic.isBlank() || body.isBlank()) return@synchronized LibrusMessagesSendResult.Rejected("Wpisz temat i treść wiadomości.")
+        if (input.replyToId.isNullOrBlank() &&
+            (!input.receiverId.matches(Regex("\\d{3,12}")) || input.receiverId.all { it == '0' })
+        ) {
+            return@synchronized LibrusMessagesSendResult.Rejected("Wybierz adresata z listy.")
+        }
+        try {
+            for (round in 0..1) {
+                if (round > 0) recoverSynergiaAccess()
+                when (val result = postComposeMessage(input.copy(topic = topic, body = body))) {
+                    "ok" -> return@synchronized LibrusMessagesSendResult.Sent
+                    "denied" -> if (round == 0) continue else return@synchronized LibrusMessagesSendResult.Unauthorized
+                    else -> return@synchronized LibrusMessagesSendResult.Rejected("Librus nie przyjął wiadomości.")
+                }
+            }
+            LibrusMessagesSendResult.Unauthorized
+        } catch (error: IOException) {
+            if (isUnauthorized(error)) LibrusMessagesSendResult.Unauthorized else LibrusMessagesSendResult.Unavailable
+        } catch (error: Exception) {
+            LibrusMessagesSendResult.Rejected(error.message ?: "Nie udało się wysłać wiadomości.")
         }
     }
 
-    private fun executeMessagesWithRecovery(request: () -> LibrusAuthenticationHttpResponse): LibrusAuthenticationHttpResponse {
+    private fun ensureReceiverContext(force: Boolean = false): ReceiverContext {
+        receiverContext?.let { if (!force) return it }
+        runCatching { wiadomosciJson("/api/inbox/messages?page=1&limit=1") }
+        var context: ReceiverContext? = null
+        for (path in listOf("/wiadomosci/2/5", "/wiadomosci/2/6")) {
+            val html = runCatching { synergiaText(path) }.getOrNull() ?: continue
+            if (LibrusMessageParser.isLoginHtml(html)) continue
+            receiverClassIds.addAll(LibrusMessageParser.parseRecipientClassIds(html))
+            context = ReceiverContext(path, LibrusMessageParser.extractCsrf(html), LibrusMessageParser.parseRecipientTypes(html))
+            break
+        }
+        val resolved = context ?: ReceiverContext("/wiadomosci/2/5", null, CORE_TYPES)
+        receiverContext = resolved
+        return resolved
+    }
+
+    private fun postGetRecipients(typeId: String, classId: String, csrf: String?, refererPath: String): String {
+        val form = linkedMapOf(
+            "poprzednia" to "5",
+            "tabZaznaczonych" to "",
+            "czyWirtualneKlasy" to "false",
+            "idGrupy" to "0",
+            "typAdresata" to typeId
+        )
+        if (classId.isNotBlank() && needsClass(typeId)) {
+            form["klasa_rodzice"] = classId
+            form["klasa_opiekunowie"] = classId
+            form["klasa_rada_rodzicow"] = classId
+            form["klasa"] = classId
+        }
+        csrf?.let { form["requestkey"] = it }
+        val headers = mutableMapOf(
+            "Accept" to "text/html,application/xhtml+xml,application/json",
+            "Content-Type" to "application/x-www-form-urlencoded",
+            "X-Requested-With" to "XMLHttpRequest",
+            "Referer" to "$SYNERGIA$refererPath"
+        )
+        csrf?.let { headers["requestkey"] = it }
+        return execute(
+            "$SYNERGIA/getRecipients",
+            "POST",
+            headers,
+            encodeForm(form)
+        ).body.orEmpty()
+    }
+
+    private fun postComposeMessage(input: LibrusMessageSendRequest): String {
+        val numericReply = input.replyToId?.removePrefix("w-")?.substringAfterLast('-')?.takeIf { it.all(Char::isDigit) }
+        val paths = if (numericReply != null) {
+            listOf("/wiadomosci/3/5/$numericReply", "/wiadomosci/2/5/$numericReply", "/wiadomosci/2/5")
+        } else listOf("/wiadomosci/2/5")
+        var html = ""
+        var composePath = paths.first()
+        for (path in paths) {
+            val page = runCatching { synergiaText(path) }.getOrNull() ?: continue
+            if (LibrusMessageParser.isLoginHtml(page) || LibrusMessageParser.isAccessDeniedHtml(page)) continue
+            if (Regex("""name=["'](?:DoKogo|temat|tresc)""", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
+                html = page
+                composePath = path
+                break
+            }
+            if (html.isBlank() && Regex("csrfTokenValue|requestkey", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
+                html = page
+                composePath = path
+            }
+        }
+        if (html.isBlank() || LibrusMessageParser.isLoginHtml(html) || LibrusMessageParser.isAccessDeniedHtml(html)) return "denied"
+        val csrf = LibrusMessageParser.extractCsrf(html)
+        val hidden = LibrusMessageParser.extractHiddenInputs(html)
+        val official = if (numericReply != null) LibrusMessageParser.extractReplyAddressee(html) else null
+        val targetId = input.receiverId.ifBlank { official?.first.orEmpty() }.ifBlank { hidden["DoKogo"].orEmpty() }
+        if (targetId.isBlank()) throw IllegalArgumentException("Nie udało się ustalić adresata.")
+        val typeId = canonicalType(input.receiverTypeId.ifBlank { "nauczyciel" })
+        val classId = if (needsClass(typeId)) receiverClassIds.firstOrNull()
+            ?: LibrusMessageParser.parseRecipientClassIds(html).firstOrNull().orEmpty() else ""
+        val form = linkedMapOf<String, String>()
+        hidden.forEach { (name, value) -> if (!name.startsWith("DoKogo") && name != "wyslij") form[name] = value }
+        form["filtrUzytkownikow"] = form["filtrUzytkownikow"].orEmpty().ifBlank { "0" }
+        form["idPojemnika"] = form["idPojemnika"].orEmpty()
+        form["Rodzaj"] = form["Rodzaj"].orEmpty().ifBlank { "0" }
+        form["poprzednia"] = form["poprzednia"].orEmpty().ifBlank { "5" }
+        form["fileStorageIdentifier"] = form["fileStorageIdentifier"].orEmpty()
+        form["temat"] = input.topic
+        form["tresc"] = input.body
+        form["wyslij"] = "Wyślij"
+        form["DoKogo[]"] = targetId
+        form["typAdresata"] = typeId
+        if (classId.isNotBlank()) {
+            form["klasa_rodzice"] = classId
+            form["klasa_opiekunowie"] = classId
+            form["klasa_rada_rodzicow"] = classId
+            form["klasa"] = classId
+        }
+        csrf?.let { form["requestkey"] = it }
+        if (numericReply != null) {
+            form["Wid"] = hidden["Wid"].orEmpty().ifBlank { numericReply }
+            form["idWiadomosciOrg"] = hidden["idWiadomosciOrg"].orEmpty().ifBlank { numericReply }
+        }
+        val headers = mutableMapOf(
+            "Accept" to "text/html,application/xhtml+xml",
+            "Content-Type" to "application/x-www-form-urlencoded",
+            "Referer" to "$SYNERGIA$composePath"
+        )
+        csrf?.let { headers["requestkey"] = it }
+        val first = postMessageForm(headers, form)
+        if (first != "unknown") return first
+        form.remove("DoKogo[]")
+        form["DoKogo"] = targetId
+        return postMessageForm(headers, form)
+    }
+
+    private fun postMessageForm(headers: Map<String, String>, form: Map<String, String>): String {
+        val response = execute("$SYNERGIA/wiadomosci/5", "POST", headers, encodeForm(form))
+        val html = response.body.orEmpty()
+        if (LibrusMessageParser.isLoginHtml(html) || LibrusMessageParser.isAccessDeniedHtml(html)) return "denied"
+        val result = LibrusMessageParser.parseSendResult(html)
+        if (result.first) return "ok"
+        if (result.second.isNotBlank()) throw IOException(result.second)
+        return if (response.statusCode in 200..299) "unknown" else "rejected"
+    }
+
+    private fun wiadomosciJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {
         ensureWiadomosci(force = false)
-        var response = request()
-        if (isSessionLost(response)) {
+        val response = execute("$MESSAGES$path", "GET", mapOf(
+            "Accept" to "application/json, text/plain, */*",
+            "Referer" to "$MESSAGES/nowy/inbox"
+        ))
+        val body = response.body.orEmpty()
+        val sessionLost = response.statusCode == 401 || response.statusCode == 403 ||
+            (response.statusCode in 200..299 && LibrusMessageParser.isHtml(body, response.contentType))
+        if (sessionLost && attempt < 2) {
             wiadomosciReady = false
-            recoverWiadomosciSession()
-            ensureWiadomosci(force = true)
-            response = request()
-        }
-        if (isSessionLost(response)) {
-            wiadomosciReady = false
-            if (reauthenticate?.invoke() == true) {
-                selectedApiRoot = null
+            if (attempt == 0) {
+                refreshOauth()
+                bootstrapWiadomosciToken()
+                cookieJar.copyHost(SYNERGIA_HOST, MESSAGES_HOST)
+                cookieJar.explicitCookies = true
+                visit("$MESSAGES/nowy/inbox")
                 ensureWiadomosci(force = true)
-                response = request()
+            } else {
+                if (reauthenticate?.invoke() != true) throw IOException("Wiadomosci session unauthorized")
+                selectedApiRoot = null
+                receiverContext = null
+                ensureWiadomosci(force = true)
             }
+            return wiadomosciJson(path, attempt + 1)
         }
-        return response
-    }
-
-    private fun requestMessageDetail(path: String, id: String): LibrusAuthenticationHttpResponse {
-        val url = MESSAGES_URL.newBuilder()
-            .addPathSegments(path)
-            .addPathSegment(id)
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .get()
-            .header("Accept", "application/json, text/plain, */*")
-            .header("Referer", MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build().toString())
-            .build()
-        return transport.execute(request)
+        if (sessionLost) throw IOException("Wiadomosci session unauthorized")
+        if (response.statusCode !in 200..299) throw IOException("Wiadomosci request failed: §{response.statusCode}")
+        return Json.parseToJsonElement(body.ifBlank { "{}" })
     }
 
     private fun ensureWiadomosci(force: Boolean) {
@@ -177,156 +376,121 @@ class LibrusMessagesClient(
         selectApiRoot()
         refreshOauth()
         activateWiadomosciUser()
-        visit(SYNERGIA_URL.newBuilder().addPathSegment("wiadomosci2").build())
-        visit(SYNERGIA_URL.newBuilder().addPathSegment("wiadomosci3").build())
+        visit("$SYNERGIA/wiadomosci2")
+        visit("$SYNERGIA/wiadomosci3")
         wiadomosciReady = true
     }
 
-    /** First successful /Me wins: Gateway, API v2, then API v3. */
-    private fun selectApiRoot(): HttpUrl {
-        selectedApiRoot?.let { return it }
-        roots.forEach { root ->
-            val response = runCatching { executeGet(root.newBuilder().addPathSegment("Me").build(), JSON_ACCEPT) }
-                .getOrNull() ?: return@forEach
-            if (response.statusCode in 200..299 && !response.body.isNullOrBlank() &&
-                runCatching { Json.parseToJsonElement(response.body!!) }.isSuccess
-            ) {
-                selectedApiRoot = root
-                return root
-            }
-        }
-        throw IOException("No authenticated Librus API root responded to /Me")
+    private fun recoverSynergiaAccess() {
+        wiadomosciReady = false
+        if (reauthenticate?.invoke() != true) throw IOException("Synergia session recovery failed")
+        selectedApiRoot = null
+        receiverContext = null
+        refreshOauth()
     }
 
     private fun refreshOauth() {
-        val response = runCatching {
-            executeGet(SYNERGIA_URL.newBuilder().addPathSegment("refreshToken").build(), "application/json, text/html, */*")
-        }.getOrNull() ?: return
-        val bodyToken = response.body?.let { OAUTH_TOKEN_PATTERN.find(it)?.groupValues?.getOrNull(1) }
-        if (!bodyToken.isNullOrBlank() && bodyToken.length <= 4096 && bodyToken.none(Char::isWhitespace)) {
-            cookieJar.saveFromResponse(
-                SYNERGIA_URL,
-                listOf(
-                    okhttp3.Cookie.Builder()
-                        .name("oauth_token")
-                        .value(bodyToken)
-                        .hostOnlyDomain(SYNERGIA_URL.host)
-                        .path("/")
-                        .secure()
-                        .httpOnly()
-                        .build()
-                )
-            )
+        runCatching {
+            val response = execute("$SYNERGIA/refreshToken", "GET", mapOf("Accept" to "application/json, text/html, */*"))
+            val token = Regex("""oauth_token["']?\s*[:=]\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
+                .find(response.body.orEmpty())?.groupValues?.getOrNull(1)
+            if (!token.isNullOrBlank() && token.length <= 4096 && token.none(Char::isWhitespace)) {
+                val cookie = Cookie.Builder().name("oauth_token").value(token)
+                    .hostOnlyDomain(SYNERGIA_HOST).path("/").secure().httpOnly().build()
+                cookieJar.saveFromResponse(SYNERGIA_URL, listOf(cookie))
+            }
+        }
+    }
+
+    private fun bootstrapWiadomosciToken() {
+        runCatching {
+            val payload = apiJson("/Auth/AutoLoginToken") as? JsonObject ?: return
+            val nested = payload["AutoLoginToken"] as? JsonObject
+            val token = payload["Token"]?.jsonPrimitive?.content
+                ?: nested?.get("Token")?.jsonPrimitive?.content
+                ?: nested?.get("token")?.jsonPrimitive?.content
+            if (!token.isNullOrBlank()) visit("$MESSAGES/loguj/§{encodePath(token)}")
         }
     }
 
     private fun activateWiadomosciUser() {
         runCatching {
-            val tokenInfo = apiGet(selectApiRoot(), "/Auth/TokenInfo")
-            val identifier = (Json.parseToJsonElement(tokenInfo) as? JsonObject)
-                ?.get("UserIdentifier")?.jsonPrimitive?.content
-            if (!identifier.isNullOrBlank()) {
-                apiGet(selectApiRoot(), "/Auth/UserInfo", extraPathSegments = listOf(identifier))
+            val tokenInfo = apiJson("/Auth/TokenInfo") as? JsonObject ?: return
+            val identifier = tokenInfo["UserIdentifier"]?.jsonPrimitive?.content ?: return
+            apiJson("/Auth/UserInfo/§{encodePath(identifier)}")
+        }
+    }
+
+    private fun selectApiRoot(): HttpUrl {
+        selectedApiRoot?.let { return it }
+        for (root in roots) {
+            val probeUrl = root.newBuilder().addPathSegment("Auth").addPathSegment("TokenInfo").build()
+            val response = runCatching { execute(probeUrl.toString(), "GET", mapOf("Accept" to "application/json")) }.getOrNull() ?: continue
+            if (response.statusCode in 200..299 && !response.body.isNullOrBlank() &&
+                runCatching { Json.parseToJsonElement(response.body!!) }.isSuccess) {
+                selectedApiRoot = root
+                return root
             }
         }
+        throw IOException("No Librus API root responded to /Auth/TokenInfo")
     }
 
-    /** Recovery after a real inbox 401/403 or HTML response, in WolnaSzkola order. */
-    private fun recoverWiadomosciSession() {
-        refreshOauth()
-        val root = selectedApiRoot ?: runCatching { selectApiRoot() }.getOrNull()
-        val token = root?.let { selectedRoot ->
-            runCatching {
-                val tokenPayload = apiGet(selectedRoot, "/Auth/AutoLoginToken")
-                val tokenObject = Json.parseToJsonElement(tokenPayload) as? JsonObject
-                    ?: return@runCatching null
-                val nested = tokenObject["AutoLoginToken"] as? JsonObject
-                tokenObject["Token"]?.jsonPrimitive?.content
-                    ?: nested?.get("Token")?.jsonPrimitive?.content
-                    ?: nested?.get("token")?.jsonPrimitive?.content
-            }.getOrNull()
-        }
-
-        // The reference treats AutoLoginToken as best-effort: a failed token request
-        // must not skip the following inbox retry or the later full-login recovery.
-        if (!token.isNullOrBlank()) {
-            val handoffUrl = MESSAGES_URL.newBuilder()
-                .addPathSegment("loguj")
-                .addPathSegment(token)
-                .build()
-            visit(handoffUrl)
-        }
-
-        // WolnaSzkola copies every unexpired Synergia cookie only after attempting /loguj/{token}.
-        val sourceNames = cookieJar.cookieNamesForHost(SYNERGIA_URL)
-        cookieJar.copyCookiesToHost(SYNERGIA_URL, MESSAGES_URL, sourceNames)
-        visit(MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build())
-    }
-
-    private fun apiGet(root: HttpUrl, path: String, attempt: Int = 0, extraPathSegments: List<String> = emptyList()): String {
-        val segments = path.removePrefix("/").split('/') + extraPathSegments
-        if (segments.any { it.isBlank() || it == "." || it == ".." }) throw CatalogValidationException("Invalid Librus API path")
-        val urlBuilder = root.newBuilder()
-        segments.forEach { segment -> urlBuilder.addPathSegment(segment) }
-        val response = executeGet(urlBuilder.build(), JSON_ACCEPT)
+    private fun apiJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {
+        val root = selectedApiRoot ?: selectApiRoot()
+        val url = root.resolve(path) ?: throw IOException("Invalid Librus API path")
+        if (url.host != root.host || url.scheme != "https") throw IOException("Untrusted Librus API path")
+        val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
         if (response.statusCode == 401 && attempt < 2) {
             if (attempt == 1) {
                 if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
                 selectedApiRoot = null
-                wiadomosciReady = false
-                val newRoot = selectApiRoot()
-                return apiGet(newRoot, path, attempt + 1, extraPathSegments)
             }
-            return apiGet(root, path, attempt + 1, extraPathSegments)
+            return apiJson(path, attempt + 1)
         }
-        if (response.statusCode !in 200..299) throw IOException("Librus API request failed: ${response.statusCode}")
-        return response.body ?: "{}"
+        if (response.statusCode !in 200..299) throw IOException("Librus API request failed: §{response.statusCode}")
+        return Json.parseToJsonElement(response.body.orEmpty().ifBlank { "{}" })
     }
 
-    private fun requestMessages(path: String): LibrusAuthenticationHttpResponse {
-        val url = MESSAGES_URL.newBuilder()
-            .addPathSegments(path)
-            .addQueryParameter("page", "1")
-            .addQueryParameter("limit", "80")
-            .addQueryParameter("sort", "date:DESC")
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .get()
-            .header("Accept", "application/json, text/plain, */*")
-            .header("Referer", MESSAGES_URL.newBuilder().addPathSegments("nowy/inbox").build().toString())
-            .build()
-        return transport.execute(request)
+    private fun synergiaText(path: String, retry: Boolean = true): String {
+        val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
+        val html = response.body.orEmpty()
+        val expired = response.statusCode == 401 || response.statusCode == 403 ||
+            LibrusMessageParser.isLoginHtml(html) || LibrusMessageParser.isAccessDeniedHtml(html)
+        if (expired && retry) {
+            recoverSynergiaAccess()
+            return synergiaText(path, retry = false)
+        }
+        if (response.statusCode !in 200..299 || expired) throw IOException("Synergia page unavailable")
+        return html
     }
 
-    private fun executeGet(url: HttpUrl, accept: String): LibrusAuthenticationHttpResponse {
-        val request = Request.Builder().url(url).get().header("Accept", accept).build()
-        return transport.execute(request)
+    private fun visit(url: String) {
+        runCatching { execute(url, "GET", mapOf("Accept" to "text/html,application/xhtml+xml")) }
     }
 
-    private fun visit(url: HttpUrl) {
-        val request = Request.Builder()
-            .url(url)
-            .get()
-            .header("Accept", "text/html,application/xhtml+xml")
-            .build()
-        runCatching { transport.execute(request) }
+    private fun execute(
+        url: String,
+        method: String,
+        headers: Map<String, String> = emptyMap(),
+        body: String? = null
+    ): LibrusAuthenticationHttpResponse {
+        val builder = Request.Builder().url(url)
+        headers.forEach { (name, value) -> builder.header(name, value) }
+        if (method == "POST") {
+            builder.post((body ?: "").toRequestBody(FORM_MEDIA_TYPE))
+        } else builder.get()
+        return transport.execute(builder.build())
     }
 
-    private fun isSessionLost(response: LibrusAuthenticationHttpResponse): Boolean =
-        response.statusCode == 401 || response.statusCode == 403 ||
-            (response.statusCode in 200..299 && isHtml(response))
+    private fun encodeForm(fields: Map<String, String>): String =
+        fields.entries.joinToString("&") { "§{encodeFormPart(it.key)}=§{encodeFormPart(it.value)}" }
 
-    private fun isHtml(response: LibrusAuthenticationHttpResponse): Boolean {
-        val type = response.contentType.orEmpty().lowercase()
-        val body = response.body.orEmpty().trimStart().lowercase()
-        return "text/html" in type || body.startsWith("<!doctype html") ||
-            body.startsWith("<html") || body.startsWith("<form") || body.startsWith("<head")
-    }
+    private fun encodeFormPart(value: String): String =
+        URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
     private fun validateApiRoot(url: HttpUrl) {
         val valid = url.scheme == "https" && url.port == 443 && when {
-            url.host == "synergia.librus.pl" && url.encodedPath.trimEnd('/') == "/gateway/api/2.0" -> true
+            url.host == SYNERGIA_HOST && url.encodedPath.trimEnd('/') == "/gateway/api/2.0" -> true
             url.host == "api.librus.pl" && url.encodedPath.trimEnd('/') in setOf("/2.0", "/3.0") -> true
             else -> false
         }
@@ -335,10 +499,71 @@ class LibrusMessagesClient(
         }
     }
 
+    private fun isConnectivity(error: Throwable): Boolean {
+        if (error !is IOException || isUnauthorized(error)) return false
+        val message = error.message.orEmpty().lowercase()
+        if (Regex("""\\b(?:http|status|request failed):?\\s*\\d{3}\\b""").containsMatchIn(message)) return false
+        return listOf("timeout", "timed out", "connect", "connection", "network", "resolve host", "socket", "offline")
+            .any { it in message }
+    }
+    private fun isUnauthorized(error: Throwable): Boolean =
+        error.message.orEmpty().let { it.contains("unauthorized", true) || it.contains("401") || it.contains("403") }
+    private fun canonicalType(raw: String): String = when (raw.trim().lowercase()) {
+        "wychowawcy" -> "wychowawca"
+        "nauczyciele" -> "nauczyciel"
+        "rodzice" -> "rodzic"
+        "opiekunowie" -> "opiekun"
+        "rada_klasowa", "rada_rodzicow" -> "rada"
+        "szkolnarada" -> "szkolna_rada"
+        "biblioteka" -> "bibliotekarz"
+        "administrator", "administracja" -> "admin"
+        else -> raw.trim().lowercase()
+    }
+    private fun needsClass(type: String): Boolean = !type.startsWith("szkolna") &&
+        (type.startsWith("rodzic") || type.startsWith("opiekun") || type.startsWith("rada"))
+    private fun aliasesFor(type: String): List<String> = when (type) {
+        "wychowawca" -> listOf("wychowawca", "wychowawcy")
+        "nauczyciel" -> listOf("nauczyciel", "nauczyciele")
+        "rodzic" -> listOf("rodzic", "rodzice")
+        "opiekun" -> listOf("opiekun", "opiekunowie")
+        "rada" -> listOf("rada", "rada_klasowa", "rada_rodzicow")
+        "szkolna_rada" -> listOf("szkolna_rada", "szkolnaRada")
+        "bibliotekarz" -> listOf("bibliotekarz", "biblioteka")
+        "admin" -> listOf("admin", "administrator")
+        else -> listOf(type)
+    }
+    private fun labelForType(type: String): String = when (type) {
+        "wychowawca" -> "Wychowawcy"
+        "nauczyciel" -> "Nauczyciele"
+        "rodzic" -> "Rodzice"
+        "opiekun" -> "Opiekunowie"
+        "rada" -> "Rady klasowe rodziców"
+        "szkolna_rada" -> "Szkolna rada rodziców"
+        "bibliotekarz" -> "Pracownik biblioteki"
+        "admin" -> "Administrator Szkoły"
+        "sekretariat" -> "Sekretariat"
+        else -> type
+    }
+
+    private data class ReceiverContext(
+        val path: String,
+        val csrf: String?,
+        val types: List<Pair<String, String>>
+    )
+
     companion object {
-        private const val JSON_ACCEPT = "application/json"
+        private const val SYNERGIA_HOST = "synergia.librus.pl"
+        private const val MESSAGES_HOST = "wiadomosci.librus.pl"
+        private const val SYNERGIA = "https://synergia.librus.pl"
+        private const val MESSAGES = "https://wiadomosci.librus.pl"
         private val SYNERGIA_URL = "https://synergia.librus.pl/".toHttpUrlOrNull()!!
-        private val MESSAGES_URL = "https://wiadomosci.librus.pl/".toHttpUrlOrNull()!!
-        private val OAUTH_TOKEN_PATTERN = Regex("""oauth_token["']?\s*[:=]\s*["']([^"']+)""", RegexOption.IGNORE_CASE)
+        private val FORM_MEDIA_TYPE = "application/x-www-form-urlencoded; charset=utf-8".toMediaType()
+        private val CORE_TYPES = listOf(
+            "wychowawca" to "Wychowawcy", "rodzic" to "Rodzice", "opiekun" to "Opiekunowie",
+            "rada" to "Rady klasowe rodziców", "szkolna_rada" to "Szkolna rada rodziców",
+            "nauczyciel" to "Nauczyciele", "bibliotekarz" to "Pracownik biblioteki",
+            "admin" to "Administrator Szkoły", "sekretariat" to "Sekretariat"
+        )
+        private fun encodePath(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
     }
 }

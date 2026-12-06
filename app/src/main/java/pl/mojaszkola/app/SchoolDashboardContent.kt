@@ -107,6 +107,9 @@ internal fun SchoolDashboardContent(
     onLoadMessagesInbox: suspend (String) -> pl.mojaszkola.app.protocol.LibrusMessagesInboxResult,
     onLoadMessagesSent: suspend (String) -> pl.mojaszkola.app.protocol.LibrusMessagesInboxResult,
     onLoadMessageDetail: suspend (String, String, Boolean) -> pl.mojaszkola.app.protocol.LibrusMessagesDetailResult,
+    onLoadMessageReceiverGroups: suspend (String) -> List<pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup>,
+    onLoadMessageReceivers: suspend (String, String) -> List<pl.mojaszkola.app.protocol.LibrusMessageReceiver>,
+    onSendMessage: suspend (String, pl.mojaszkola.app.protocol.LibrusMessageSendRequest) -> pl.mojaszkola.app.protocol.LibrusMessagesSendResult,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
     childThemeColorId: String,
@@ -124,7 +127,7 @@ internal fun SchoolDashboardContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
-            5 -> MailboxContent(activeAccountId, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail)
+            5 -> MailboxContent(activeAccountId, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
         }
     }
 }

@@ -47,6 +47,10 @@ import pl.mojaszkola.app.protocol.LibrusMessagesClient
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
 import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessageFolder
+import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
+import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
+import pl.mojaszkola.app.protocol.LibrusMessageReceiver
+import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -337,18 +341,18 @@ class AppContainer(
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
 
-    /** Loads the real Wiadomości SPA inbox using the account-scoped session and recovery client. */
-    fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult {
+    /** One account-scoped mailbox client owns the complete WolnaSzkola session lifecycle. */
+    private fun messagesClient(accountId: String): LibrusMessagesClient? {
         val id = LibrusAccountId.fromValue(accountId)
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
             is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
             is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
             is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusMessagesInboxResult.Unavailable
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return null
         }
         val roots = listOf("gateway", "api-v2", "api-v3").mapNotNull { catalog.baseUrls[it] }
-        if (roots.isEmpty()) return LibrusMessagesInboxResult.InvalidResponse
-        val client = accountMessagesClients.computeIfAbsent(id) {
+        if (roots.isEmpty()) return null
+        return accountMessagesClients.computeIfAbsent(id) {
             LibrusMessagesClient(
                 cookieJar = accountRuntime(id).cookieJar,
                 transport = accountTransport(id),
@@ -356,52 +360,28 @@ class AppContainer(
                 reauthenticate = { tryAutomaticLibrusReauthentication(id) }
             )
         }
-        return client.loadInbox()
     }
 
-    /** Loads the sent folder with the same account-scoped Wiadomości session. */
-    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val catalog = when (val result = protocolCatalogRepository.refresh()) {
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusMessagesInboxResult.Unavailable
-        }
-        val roots = listOf("gateway", "api-v2", "api-v3").mapNotNull { catalog.baseUrls[it] }
-        if (roots.isEmpty()) return LibrusMessagesInboxResult.InvalidResponse
-        val client = accountMessagesClients.computeIfAbsent(id) {
-            LibrusMessagesClient(
-                cookieJar = accountRuntime(id).cookieJar,
-                transport = accountTransport(id),
-                apiRoots = roots,
-                reauthenticate = { tryAutomaticLibrusReauthentication(id) }
-            )
-        }
-        return client.loadSent()
-    }
+    fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult =
+        messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
 
-    /** Opens an inbox or sent message through the Wiadomości detail API and observed fallbacks. */
-    fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val catalog = when (val result = protocolCatalogRepository.refresh()) {
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusMessagesDetailResult.Unavailable
-        }
-        val roots = listOf("gateway", "api-v2", "api-v3").mapNotNull { catalog.baseUrls[it] }
-        if (roots.isEmpty()) return LibrusMessagesDetailResult.InvalidResponse
-        val client = accountMessagesClients.computeIfAbsent(id) {
-            LibrusMessagesClient(
-                cookieJar = accountRuntime(id).cookieJar,
-                transport = accountTransport(id),
-                apiRoots = roots,
-                reauthenticate = { tryAutomaticLibrusReauthentication(id) }
-            )
-        }
-        return client.loadMessageDetail(messageId, if (sent) LibrusMessageFolder.SENT else LibrusMessageFolder.INBOX)
-    }
+    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult =
+        messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
+
+    fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult =
+        messagesClient(accountId)?.loadMessageDetail(
+            messageId,
+            if (sent) LibrusMessageFolder.SENT else LibrusMessageFolder.INBOX
+        ) ?: LibrusMessagesDetailResult.Unavailable
+
+    fun loadLibrusMessageReceiverGroups(accountId: String): List<LibrusMessageReceiverGroup> =
+        messagesClient(accountId)?.loadReceiverGroups() ?: emptyList()
+
+    fun loadLibrusMessageReceivers(accountId: String, typeId: String): List<LibrusMessageReceiver> =
+        messagesClient(accountId)?.loadReceivers(typeId) ?: emptyList()
+
+    fun sendLibrusMessage(accountId: String, request: LibrusMessageSendRequest): LibrusMessagesSendResult =
+        messagesClient(accountId)?.sendMessage(request) ?: LibrusMessagesSendResult.Unavailable
 
     /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
     private fun accountTransport(accountId: LibrusAccountId): LibrusAuthenticationTransport {
