@@ -23,4 +23,12 @@ object LibrusMailboxRingBuffer {
     fun dump(): List<String> = synchronized(buffer) { buffer.toList() }
 
     fun totalCount(): Int = size.get()
+
+    /** Clears diagnostic history and its lifetime counter. */
+    fun clear() {
+        synchronized(buffer) {
+            buffer.clear()
+            size.set(0)
+        }
+    }
 }
