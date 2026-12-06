@@ -3,9 +3,15 @@ package pl.mojaszkola.app.protocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class LibrusMailboxRingBufferTest {
+
+    @Before
+    fun resetBuffer() {
+        LibrusMailboxRingBuffer.clear()
+    }
 
     @Test
     fun ringBufferStoresMaskedLinesOnly() {
