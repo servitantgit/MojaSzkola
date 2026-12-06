@@ -74,6 +74,12 @@ class LibrusLoginClient(
             throw LibrusSessionNotEstablishedException(twoFactorResponse.statusCode)
         }
 
+        // The official OAuth sequence performs this step before the optional grant.
+        val performLoginResponse = transport.execute(requestFactory.createPerformLoginRequest())
+        if (performLoginResponse.statusCode !in SUCCESS_STATUS_RANGE) {
+            throw LibrusSessionNotEstablishedException(performLoginResponse.statusCode)
+        }
+
         // Grant is optional because not every deployment requires it.
         runCatching {
             transport.execute(requestFactory.createGrantRequest())
