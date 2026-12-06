@@ -618,7 +618,7 @@ class LibrusMessagesClient internal constructor(
                 )
             }
             .onFailure { error ->
-                diagnostics.logEvent("visit", "outcome=error type=${error::class.simpleName ?: "Unknown"} message=${error.message?.take(120) ?: "none"}")
+                diagnostics.logEvent("visit", "outcome=error type=${error::class.simpleName ?: "Unknown"}")
             }
     }
 
