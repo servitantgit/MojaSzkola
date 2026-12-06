@@ -5,6 +5,7 @@ import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -284,6 +285,73 @@ class LibrusMessagesClientTest {
             LibrusMessagesClient(sessionJar(), LibrusAuthenticationExecutor { throw IOException() }, listOf("https://example.com/api"))
         }.exceptionOrNull()
         assertTrue(error is CatalogValidationException)
+    }
+
+
+    @Test
+    fun sendsNewMessageThroughSynergiaComposeFormWithCsrf() {
+        val jar = sessionJar()
+        val requests = mutableListOf<Request>()
+        val compose = """<form><input type="hidden" name="requestkey" value="csrf-new"><input type="hidden" name="poprzednia" value="5"><input type="radio" name="typAdresata" value="nauczyciel" checked><input name="temat"><textarea name="tresc"></textarea></form>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            requests += request
+            when {
+                request.url.encodedPath == "/wiadomosci/2/5" ->
+                    response(request, 200, compose, "text/html")
+                request.url.encodedPath == "/wiadomosci/5" && request.method == "POST" ->
+                    response(request, 200, """<div class="container-background"><p>Wiadomość została wysłana.</p></div>""", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(jar, executor, roots).sendMessage(
+            LibrusMessageSendRequest("12345", "nauczyciel", "Test", "Treść testowa")
+        )
+
+        assertEquals(LibrusMessagesSendResult.Sent, result)
+        val post = requests.single { it.method == "POST" }
+        assertEquals("/wiadomosci/5", post.url.encodedPath)
+        assertEquals("csrf-new", post.header("requestkey"))
+        val buffer = Buffer()
+        post.body!!.writeTo(buffer)
+        val form = buffer.readUtf8()
+        assertTrue(form.contains("DoKogo%5B%5D=12345"))
+        assertTrue(form.contains("typAdresata=nauczyciel"))
+        assertTrue(form.contains("temat=Test"))
+        assertTrue(form.contains("tresc=Tre%C5%9B%C4%87+testowa"))
+    }
+
+    @Test
+    fun repliesUsingLibrusGeneratedAddresseeAndOriginalMessageFields() {
+        val jar = sessionJar()
+        val requests = mutableListOf<Request>()
+        val compose = """<table><tr><td>Nadawca</td><td>Jan Kowalski</td></tr></table><form><input type="hidden" name="idOdpowiadajacego" value="54321"><input type="hidden" name="typAdresata" value="rodzic"><input type="hidden" name="klasa_rodzice" value="456"><input type="hidden" name="Wid" value="88"><input type="hidden" name="idWiadomosciOrg" value="88"><input type="hidden" name="requestkey" value="csrf-reply"><input name="temat"><textarea name="tresc"></textarea></form>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            requests += request
+            when {
+                request.url.encodedPath == "/wiadomosci/3/5/88" ->
+                    response(request, 200, compose, "text/html")
+                request.url.encodedPath == "/wiadomosci/5" && request.method == "POST" ->
+                    response(request, 200, """<div class="container-background"><p>Wiadomość została wysłana.</p></div>""", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(jar, executor, roots).sendMessage(
+            LibrusMessageSendRequest("", "", "Re: Plan", "Dziękuję", replyToId = "w-5-88")
+        )
+
+        assertEquals(LibrusMessagesSendResult.Sent, result)
+        val post = requests.single { it.method == "POST" }
+        val buffer = Buffer()
+        post.body!!.writeTo(buffer)
+        val form = buffer.readUtf8()
+        assertTrue(requests.any { it.url.encodedPath == "/wiadomosci/3/5/88" })
+        assertTrue(form.contains("DoKogo%5B%5D=54321"))
+        assertTrue(form.contains("typAdresata=rodzic"))
+        assertTrue(form.contains("klasa_rodzice=456"))
+        assertTrue(form.contains("Wid=88"))
+        assertTrue(form.contains("idWiadomosciOrg=88"))
     }
 
     private fun response(request: Request, status: Int, body: String, type: String) =

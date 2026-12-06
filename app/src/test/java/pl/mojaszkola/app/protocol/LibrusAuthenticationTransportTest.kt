@@ -218,6 +218,42 @@ class LibrusAuthenticationTransportTest {
         }
     }
 
+
+    @Test
+    fun allowsOnlyTheTwoWiadomosciFormPostEndpointsWithCsrf() {
+        server.enqueue(MockResponse(code = 200, body = "recipients"))
+        server.enqueue(MockResponse(code = 200, body = "sent"))
+
+        val recipientRequest = Request.Builder()
+            .url("https://synergia.librus.pl/getRecipients")
+            .header("Accept", "text/html,application/xhtml+xml,application/json")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", "https://synergia.librus.pl/wiadomosci/2/5")
+            .header("requestkey", "csrf-recipient")
+            .post(FormBody.Builder().add("typAdresata", "nauczyciel").build())
+            .build()
+        val sendRequest = Request.Builder()
+            .url("https://synergia.librus.pl/wiadomosci/5")
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .header("Referer", "https://synergia.librus.pl/wiadomosci/2/5")
+            .header("requestkey", "csrf-send")
+            .post(FormBody.Builder().add("temat", "Test").build())
+            .build()
+
+        assertEquals(200, transport.execute(recipientRequest).statusCode)
+        assertEquals(200, transport.execute(sendRequest).statusCode)
+        val recipientRecorded = server.takeRequest()
+        val sendRecorded = server.takeRequest()
+        assertEquals("POST", recipientRecorded.method)
+        assertEquals("/getRecipients", recipientRecorded.target)
+        assertEquals("csrf-recipient", recipientRecorded.headers["requestkey"])
+        assertEquals("POST", sendRecorded.method)
+        assertEquals("/wiadomosci/5", sendRecorded.target)
+        assertEquals("csrf-send", sendRecorded.headers["requestkey"])
+    }
+
     @Test
     fun rejectsCredentialAndCookieHeadersBeforeNetworkAccess() {
         val request = Request.Builder()
