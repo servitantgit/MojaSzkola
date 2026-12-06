@@ -272,6 +272,7 @@ class LibrusAuthenticationTransportTest {
             .header("Accept", "text/html,application/xhtml+xml")
             .header("Referer", "https://api.librus.pl/OAuth/Authorization?client_id=46")
             .header("X-Requested-With", "XMLHttpRequest")
+            .header("X-Baner", "synthetic-baner")
             .header("Content-Type", "application/x-www-form-urlencoded")
             .post(FormBody.Builder().add("action", "login").build())
             .build()
@@ -287,6 +288,7 @@ class LibrusAuthenticationTransportTest {
         assertEquals("text/html,application/xhtml+xml", redirected.header("Accept"))
         assertEquals("https://api.librus.pl/OAuth/Authorization?client_id=46", redirected.header("Referer"))
         assertEquals("XMLHttpRequest", redirected.header("X-Requested-With"))
+        assertEquals(null, redirected.header("X-Baner"))
         assertEquals(null, redirected.header("Content-Type"))
     }
 
@@ -392,6 +394,7 @@ class LibrusAuthenticationTransportTest {
         .header("Origin", "https://api.librus.pl")
         .header("Referer", "https://portal.librus.pl/")
         .header("X-Requested-With", "XMLHttpRequest")
+        .header("X-Baner", "synthetic-baner")
         .post(
             FormBody.Builder()
                 .add("action", "login")
