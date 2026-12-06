@@ -59,10 +59,15 @@ class LibrusMessagesSessionBootstrapTest {
         )
     }
 
-    private fun successfulExecutor(jar: LibrusCookieJar, onRequest: (String) -> Unit = {}): LibrusAuthenticationExecutor =
+    private fun successfulExecutor(
+        jar: LibrusCookieJar,
+        onRequest: (String) -> Unit = {},
+        onHeaders: (okhttp3.Request) -> Unit = {}
+    ): LibrusAuthenticationExecutor =
         LibrusAuthenticationExecutor { request ->
             val path = request.url.encodedPath
             onRequest(path)
+            onHeaders(request)
             when (path) {
                 "/refreshToken" -> {
                     jar.saveFromResponse(request.url, listOf(
@@ -517,6 +522,22 @@ class LibrusMessagesSessionBootstrapTest {
         assertEquals(1, reauthenticationAttempts)
         assertTrue(visited.contains("/loguj/synthetic-token"))
         assertTrue(recovery.diagnostic.contains("messages_auto_login_token=present"))
+    }
+
+
+    @Test
+    fun usesReferenceAcceptHeadersForRefreshAndSynergiaActivationPages() {
+        val jar = LibrusCookieJar()
+        val acceptByPath = mutableMapOf<String, String?>()
+        val executor = successfulExecutor(jar, onHeaders = { request ->
+            acceptByPath[request.url.encodedPath] = request.header("Accept")
+        })
+        val result = LibrusMessagesSessionBootstrap(executor, jar, requestFactory).establishWithDiagnostics()
+
+        assertTrue(result.ready)
+        assertEquals("application/json, text/html, */*", acceptByPath["/refreshToken"])
+        assertEquals("text/html,application/xhtml+xml", acceptByPath["/wiadomosci2"])
+        assertEquals("text/html,application/xhtml+xml", acceptByPath["/wiadomosci3"])
     }
 
 }
