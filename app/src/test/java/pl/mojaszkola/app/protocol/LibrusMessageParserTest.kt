@@ -27,6 +27,33 @@ class LibrusMessageParserTest {
     }
 
     @Test
+    fun parsesMessageDetailAndDecodesBase64HtmlBody() {
+        val body = java.util.Base64.getEncoder().encodeToString("<Content><p>Dziękuję za wiadomość.</p><p>Do zobaczenia.</p></Content>".toByteArray())
+        val payload = Json.parseToJsonElement(
+            """{"data":{"messageId":"77","Subject":"Odpowiedź","Sender":{"Name":"Anna"},"SendDate":"2026-12-05","Body":"$body","ReadDate":"2026-12-05"}}"""
+        )
+
+        val detail = LibrusMessageParser.parseDetail(payload, "w-77", LibrusMessageFolder.INBOX)
+
+        assertEquals("w-77", detail?.summary?.id)
+        assertEquals("Anna", detail?.summary?.sender)
+        assertTrue(detail?.summary?.isRead == true)
+        assertTrue(detail?.body?.contains("Dziękuję za wiadomość.") == true)
+        assertTrue(detail?.body?.contains("Do zobaczenia.") == true)
+    }
+
+    @Test
+    fun parsesLegacyHtmlMessageDetailWithoutLeakingMarkup() {
+        val html = """<table><tr><td>Nadawca</td><td>Anna Nowak</td></tr><tr><td>Temat</td><td>Plan</td></tr><tr><td>Wysłano</td><td>2026-12-05</td></tr></table><div class="container-message-content"><p>Treść &amp; szczegóły</p></div>"""
+        val detail = LibrusMessageParser.parseHtmlDetail(html, "55", LibrusMessageFolder.INBOX)
+        assertEquals("Anna Nowak", detail?.summary?.sender)
+        assertEquals("Plan", detail?.summary?.subject)
+        assertEquals("2026-12-05", detail?.summary?.sentAt)
+        assertEquals("Treść & szczegóły", detail?.body)
+        assertFalse(detail?.body?.contains("<p>") == true)
+    }
+
+    @Test
     fun validEmptyArrayRemainsEmptyAndDoesNotInventMessages() {
         val payload = Json.parseToJsonElement("""{"data":[]}""")
         assertTrue(LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX).isEmpty())
