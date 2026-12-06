@@ -222,7 +222,7 @@ class LibrusMessagesSessionBootstrapTest {
 
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { false },
-            validateInbox = { LibrusMessagesResult.Success(emptyList(), null) }
+            validateInbox = { _ -> LibrusMessagesResult.Success(emptyList(), null) }
         )
 
         assertTrue(recovery.ready)
@@ -276,7 +276,7 @@ class LibrusMessagesSessionBootstrapTest {
 
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { false },
-            validateInbox = { LibrusMessagesResult.Success(emptyList(), null) },
+            validateInbox = { _ -> LibrusMessagesResult.Success(emptyList(), null) },
             selectedApiRoot = initial.selectedApiRoot
         )
 
@@ -333,7 +333,7 @@ class LibrusMessagesSessionBootstrapTest {
         var reauthenticationAttempts = 0
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { reauthenticationAttempts++; true },
-            validateInbox = {
+            validateInbox = { _ ->
                 validationAttempts++
                 if (validationAttempts == 1) LibrusMessagesResult.Unauthorized
                 else LibrusMessagesResult.Success(emptyList(), null)
@@ -381,7 +381,7 @@ class LibrusMessagesSessionBootstrapTest {
         var reauthenticationAttempts = 0
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { reauthenticationAttempts++; true },
-            validateInbox = {
+            validateInbox = { _ ->
                 LibrusMessagesResult.Success(
                     emptyList(), null, diagnostic = "inbox_source=synergia_html"
                 )
@@ -431,7 +431,7 @@ class LibrusMessagesSessionBootstrapTest {
 
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { false },
-            validateInbox = { LibrusMessagesResult.Success(emptyList(), null) }
+            validateInbox = { _ -> LibrusMessagesResult.Success(emptyList(), null) }
         )
 
         assertTrue(recovery.ready)
@@ -514,7 +514,7 @@ class LibrusMessagesSessionBootstrapTest {
 
         val recovery = bootstrap.recoverAfterApiUnauthorized(
             reauthenticate = { reauthenticationAttempts++; true },
-            validateInbox = { LibrusMessagesResult.Success(emptyList(), null) }
+            validateInbox = { _ -> LibrusMessagesResult.Success(emptyList(), null) }
         )
 
         assertTrue(recovery.ready)
@@ -538,6 +538,62 @@ class LibrusMessagesSessionBootstrapTest {
         assertEquals("application/json, text/html, */*", acceptByPath["/refreshToken"])
         assertEquals("text/html,application/xhtml+xml", acceptByPath["/wiadomosci2"])
         assertEquals("text/html,application/xhtml+xml", acceptByPath["/wiadomosci3"])
+    }
+
+
+    @Test
+    fun retriesInboxUsingApiRootSelectedAfterAutomaticReauthentication() {
+        val jar = LibrusCookieJar()
+        val visited = mutableListOf<String>()
+        var tokenCalls = 0
+        var validatedRoot: String? = null
+        val executor = LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath
+            visited += path
+            when (path) {
+                "/gateway/api/2.0/Me" -> LibrusAuthenticationHttpResponse(
+                    401, "unauthorized", "application/json", null, request.url
+                )
+                "/2.0/Me" -> LibrusAuthenticationHttpResponse(
+                    200, """{"Me":{"User":{"Id":1}}}""", "application/json", null, request.url
+                )
+                "/2.0/Auth/AutoLoginToken" -> {
+                    tokenCalls++
+                    if (tokenCalls == 1) LibrusAuthenticationHttpResponse(
+                        401, "unauthorized", "application/json", null, request.url
+                    ) else LibrusAuthenticationHttpResponse(
+                        200, """{"Token":"new-root-token"}""", "application/json", null, request.url
+                    )
+                }
+                "/refreshToken" -> LibrusAuthenticationHttpResponse(200, "", "text/html", null, request.url)
+                "/loguj/new-root-token", "/nowy/inbox" ->
+                    LibrusAuthenticationHttpResponse(200, "<html>ok</html>", "text/html", null, request.url)
+                "/2.0/Auth/TokenInfo/" ->
+                    LibrusAuthenticationHttpResponse(200, """{"UserIdentifier":"TEST-USER"}""", "application/json", null, request.url)
+                "/2.0/Auth/UserInfo/TEST-USER" ->
+                    LibrusAuthenticationHttpResponse(200, "{}", "application/json", null, request.url)
+                "/wiadomosci2", "/wiadomosci3" ->
+                    LibrusAuthenticationHttpResponse(200, "<html>handoff</html>", "text/html", null, request.url)
+                else -> error("Unexpected endpoint: ${request.url}")
+            }
+        }
+        val bootstrap = LibrusMessagesSessionBootstrap(executor, jar, requestFactory)
+
+        val recovery = bootstrap.recoverAfterApiUnauthorized(
+            reauthenticate = { true },
+            validateInbox = { root ->
+                validatedRoot = root
+                LibrusMessagesResult.Success(emptyList(), null)
+            },
+            selectedApiRoot = "api-v2"
+        )
+
+        assertTrue(recovery.ready)
+        assertEquals("api-v2", validatedRoot)
+        assertEquals("api-v2", recovery.selectedApiRoot)
+        assertEquals(2, tokenCalls)
+        assertTrue(visited.contains("/2.0/Auth/AutoLoginToken"))
+        assertFalse(visited.contains("/gateway/api/2.0/Auth/AutoLoginToken"))
     }
 
 }
