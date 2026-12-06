@@ -54,6 +54,18 @@ class LibrusMessageParserTest {
     }
 
     @Test
+    fun falseReadDateDoesNotMarkMessageAsRead() {
+        val payload = Json.parseToJsonElement(
+            """{"data":[{"Id":"12","Subject":"Nowa wiadomość","ReadDate":false}]}"""
+        )
+
+        val messages = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
+
+        assertEquals(1, messages.size)
+        assertFalse(messages.single().isRead)
+    }
+
+    @Test
     fun validEmptyArrayRemainsEmptyAndDoesNotInventMessages() {
         val payload = Json.parseToJsonElement("""{"data":[]}""")
         assertTrue(LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX).isEmpty())
