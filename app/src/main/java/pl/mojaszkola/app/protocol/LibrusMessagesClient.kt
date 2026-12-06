@@ -446,7 +446,6 @@ class LibrusMessagesClient internal constructor(
                 ensureWiadomosci(force = true)
             } else {
                 if (reauthenticate?.invoke() != true) throw IOException("Wiadomosci session unauthorized")
-                selectedApiRoot = null
                 receiverContext = null
                 ensureWiadomosci(force = true)
             }
@@ -471,7 +470,6 @@ class LibrusMessagesClient internal constructor(
     private fun recoverSynergiaAccess() {
         wiadomosciReady = false
         if (reauthenticate?.invoke() != true) throw IOException("Synergia session recovery failed")
-        selectedApiRoot = null
         receiverContext = null
         refreshOauth()
     }
@@ -572,7 +570,6 @@ class LibrusMessagesClient internal constructor(
         val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
         if (response.statusCode == 401 && attempt < 2) {
             if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
-            selectedApiRoot = null
             return apiJson(path, attempt + 1)
         }
         if (response.statusCode !in 200..299) throw IOException("Librus API request failed: ${response.statusCode}")
