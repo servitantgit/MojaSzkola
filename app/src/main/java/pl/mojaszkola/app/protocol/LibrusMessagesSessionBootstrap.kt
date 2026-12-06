@@ -78,7 +78,7 @@ class LibrusMessagesSessionBootstrap(
      */
     fun recoverAfterApiUnauthorized(
         reauthenticate: () -> Boolean,
-        validateInbox: () -> LibrusMessagesResult,
+        validateInbox: (selectedApiRoot: String?) -> LibrusMessagesResult,
         selectedApiRoot: String? = null
     ): Result {
         // Keep the API root selected by the initial successful bootstrap. The
@@ -86,7 +86,7 @@ class LibrusMessagesSessionBootstrap(
         // silently switch from the working gateway to api-v2/api-v3 on an idle session.
         val tokenRecovery = establishWithAutoLoginToken(selectedApiRoot, reauthenticate)
         if (tokenRecovery.ready) {
-            val firstResult = runCatching(validateInbox).getOrNull()
+            val firstResult = runCatching { validateInbox(tokenRecovery.selectedApiRoot ?: selectedApiRoot) }.getOrNull()
             if (firstResult.isLiveMailboxSuccess()) {
                 return tokenRecovery.copy(
                     ready = true,
@@ -123,7 +123,7 @@ class LibrusMessagesSessionBootstrap(
                 diagnostic = "${retry.diagnostic}; recovery_stage=full_reauthentication; inbox_retry=handoff_failed"
             )
         }
-        val secondResult = runCatching(validateInbox).getOrNull()
+        val secondResult = runCatching { validateInbox(retry.selectedApiRoot ?: tokenRecovery.selectedApiRoot ?: selectedApiRoot) }.getOrNull()
         val inboxReady = secondResult.isLiveMailboxSuccess()
         return retry.copy(
             ready = inboxReady,
