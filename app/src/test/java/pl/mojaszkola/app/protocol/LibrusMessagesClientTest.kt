@@ -148,6 +148,44 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun fullSavedCredentialLoginRunsOnlyAfterTheRecoveredInboxRetryFails() {
+        val jar = sessionJar()
+        var inboxCalls = 0
+        var relogins = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/refreshToken") ->
+                    response(request, 200, "{}", "text/plain")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"Token":"one-time-token"}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                    inboxCalls++
+                    if (inboxCalls < 3) response(request, 401, "unauthorized", "application/json")
+                    else response(request, 200, """{"data":[]}""", "application/json")
+                }
+                else -> response(request, 200, "<html>ok</html>", "text/html")
+            }
+        }
+        val client = LibrusMessagesClient(jar, executor, roots) {
+            relogins++
+            true
+        }
+
+        val result = client.loadInbox()
+
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(3, inboxCalls)
+        assertEquals(1, relogins)
+        assertEquals(roots[0], client.selectedApiRootForDiagnostics())
+    }
+
+    @Test
     fun rejectsUntrustedApiRoot() {
         val error = runCatching {
             LibrusMessagesClient(sessionJar(), LibrusAuthenticationExecutor { throw IOException() }, listOf("https://example.com/api"))

@@ -78,9 +78,9 @@ class LibrusMessagesClient(
 
     private fun ensureWiadomosci(force: Boolean) {
         if (wiadomosciReady && !force) return
-        val root = selectApiRoot()
+        selectApiRoot()
         refreshOauth()
-        activateWiadomosciUser(root)
+        activateWiadomosciUser()
         visit(SYNERGIA_URL.newBuilder().addPathSegment("wiadomosci2").build())
         visit(SYNERGIA_URL.newBuilder().addPathSegment("wiadomosci3").build())
         wiadomosciReady = true
@@ -124,13 +124,13 @@ class LibrusMessagesClient(
         }
     }
 
-    private fun activateWiadomosciUser(root: HttpUrl) {
+    private fun activateWiadomosciUser() {
         runCatching {
-            val tokenInfo = apiGet(root, "/Auth/TokenInfo")
+            val tokenInfo = apiGet(selectApiRoot(), "/Auth/TokenInfo")
             val identifier = (Json.parseToJsonElement(tokenInfo) as? JsonObject)
                 ?.get("UserIdentifier")?.jsonPrimitive?.content
             if (!identifier.isNullOrBlank()) {
-                apiGet(root, "/Auth/UserInfo", extraPathSegments = listOf(identifier))
+                apiGet(selectApiRoot(), "/Auth/UserInfo", extraPathSegments = listOf(identifier))
             }
         }
     }
