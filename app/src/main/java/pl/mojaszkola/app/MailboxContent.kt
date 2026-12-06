@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -20,12 +18,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import pl.mojaszkola.app.protocol.LibrusMessageDetail
-import pl.mojaszkola.app.protocol.LibrusMessageFolder
 import pl.mojaszkola.app.protocol.LibrusMessageSummary
 import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
@@ -46,9 +45,11 @@ internal fun MailboxContent(
     var messages by remember(accountId, sent) { mutableStateOf<List<LibrusMessageSummary>>(emptyList()) }
     var loading by remember(accountId, sent) { mutableStateOf(false) }
     var status by remember(accountId, sent) { mutableStateOf<String?>(null) }
-    var selected by remember(accountId) { mutableStateOf<LibrusMessageDetail?>(null) }
+    var selected by remember(accountId) { mutableStateOf<LibrusMessageSummary?>(null) }
+    var detail by remember(accountId) { mutableStateOf<LibrusMessageDetail?>(null) }
     var detailLoading by remember { mutableStateOf(false) }
     var detailStatus by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     suspend fun loadMessages() {
         val id = accountId
@@ -60,6 +61,7 @@ internal fun MailboxContent(
         loading = true
         status = null
         selected = null
+        detail = null
         try {
             when (val result = if (sent) onLoadSent(id) else onLoadInbox(id)) {
                 is LibrusMessagesInboxResult.Success -> {
@@ -92,13 +94,13 @@ internal fun MailboxContent(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !sent, onClick = {
-                if (sent) { sent = false; selected = null }
+                if (sent) { sent = false; selected = null; detail = null }
             }, label = { Text("Odebrane") })
             FilterChip(selected = sent, onClick = {
-                if (!sent) { sent = true; selected = null }
+                if (!sent) { sent = true; selected = null; detail = null }
             }, label = { Text("Wysłane") })
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { /* refresh is driven by the same loader below */ }) {
+            OutlinedButton(onClick = { if (!loading) scope.launch { loadMessages() } }, enabled = !loading) {
                 Text("Odśwież")
             }
         }
@@ -117,9 +119,25 @@ internal fun MailboxContent(
                 }
             }
             messages.forEach { message ->
-                Card(Modifier.fillMaxWidth().clickable(enabled = !loading) {
-                    // The selected summary is shown immediately; the detail request is started below.
-                    selected = LibrusMessageDetail(message, "")
+                Card(Modifier.fillMaxWidth().clickable(enabled = !loading && !detailLoading) {
+                    selected = message
+                    detail = null
+                    detailStatus = null
+                    detailLoading = true
+                    scope.launch {
+                        try {
+                            when (val result = onLoadDetail(accountId.orEmpty(), message.id, sent)) {
+                                is LibrusMessagesDetailResult.Success -> detail = result.detail
+                                LibrusMessagesDetailResult.Unauthorized -> detailStatus = "Librus odrzucił dostęp do treści wiadomości."
+                                LibrusMessagesDetailResult.Unavailable -> detailStatus = "Nie udało się pobrać treści wiadomości."
+                                LibrusMessagesDetailResult.InvalidResponse -> detailStatus = "Treść wiadomości ma nieprawidłowy format."
+                            }
+                        } catch (_: Exception) {
+                            detailStatus = "Nie udało się otworzyć wiadomości."
+                        } finally {
+                            detailLoading = false
+                        }
+                    }
                 }) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -139,24 +157,19 @@ internal fun MailboxContent(
                     }
                 }
             }
-            // Refresh uses a changing key so it runs through the exact same request path.
-            if (!loading && messages.isNotEmpty()) {
-                Button(onClick = { status = "Aby odświeżyć, przełącz folder i wróć." }) {
-                    Text(" ")
-                }
-            }
         } else {
             val current = selected!!
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                OutlinedButton(onClick = { selected = null; detailStatus = null }) { Text("Wróć") }
+                OutlinedButton(onClick = { selected = null; detail = null; detailStatus = null }) { Text("Wróć") }
                 if (detailLoading) CircularProgressIndicator()
             }
-            Text(current.summary.subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Od: ${current.summary.sender}", style = MaterialTheme.typography.bodyMedium)
-            Text(formatMailboxDate(current.summary.sentAt), style = MaterialTheme.typography.bodySmall,
+            Text(current.subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Od: ${current.sender}", style = MaterialTheme.typography.bodyMedium)
+            Text(formatMailboxDate(current.sentAt), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Card(Modifier.fillMaxWidth()) {
-                Text(current.body.ifBlank { "Treść wiadomości nie jest dostępna." },
+                Text(detail?.body?.ifBlank { "Treść wiadomości nie jest dostępna." }
+                    ?: if (detailLoading) "Ładowanie treści…" else "Treść wiadomości niedostępna.",
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
             }
             detailStatus?.let { Text(it, color = MaterialTheme.colorScheme.error) }
