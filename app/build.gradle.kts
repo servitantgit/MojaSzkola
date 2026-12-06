@@ -13,8 +13,8 @@ android {
         applicationId = "pl.mojaszkola.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 71
-        versionName = "0.1.69"
+        versionCode = 72
+        versionName = "0.1.70"
     }
 
     signingConfigs {
