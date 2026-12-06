@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -93,6 +95,7 @@ internal fun MailboxContent(
         }
         loading = true
         status = null
+        diagnosticsText = null
         LibrusMailboxRingBuffer.clear()
         selected = null
         detail = null
@@ -109,9 +112,9 @@ internal fun MailboxContent(
                     diagnosticsText = buildString {
                         appendLine("MojaSzkola: diagnostyka dostępu do skrzynki Librus")
                         appendLine("Liczba zapisanych zdarzeń: ${LibrusMailboxRingBuffer.totalCount()}")
-                        appendLine("Wynik: Librus відхилив доступ до скриньки (Unauthorized)")
+                        appendLine("Wynik: Librus odrzucił dostęp do skrzynki (Unauthorized)")
                         appendLine()
-                        if (events.isEmpty()) appendLine("Журнал подій порожній.") else events.forEach(::appendLine)
+                        if (events.isEmpty()) appendLine("Brak zapisanych zdarzeń.") else events.forEach { appendLine(it) }
                     }
                 }
                 LibrusMessagesInboxResult.Unavailable -> {
@@ -253,16 +256,16 @@ internal fun MailboxContent(
     diagnosticsText?.let { text ->
         AlertDialog(
             onDismissRequest = { diagnosticsText = null },
-            title = { Text("Діагностика доступу до пошти") },
-            text = { Text(text, style = MaterialTheme.typography.bodySmall) },
+            title = { Text("Diagnostyka dostępu do poczty") },
+            text = { Text(text, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall) },
             confirmButton = {
                 TextButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("mojaszkola-mailbox-diagnostics", text))
-                    Toast.makeText(context, "Діагностику скопійовано", Toast.LENGTH_SHORT).show()
-                }) { Text("Скопіювати") }
+                    Toast.makeText(context, "Diagnostyka skopiowana", Toast.LENGTH_SHORT).show()
+                }) { Text("Kopiuj") }
             },
-            dismissButton = { TextButton(onClick = { diagnosticsText = null }) { Text("Закрити") } }
+            dismissButton = { TextButton(onClick = { diagnosticsText = null }) { Text("Zamknij") } }
         )
     }
 
