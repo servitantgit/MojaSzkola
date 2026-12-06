@@ -283,12 +283,23 @@ object LibrusMessageParser {
             val texts = cells.map(::htmlToText).filter(String::isNotBlank)
             val date = texts.firstOrNull { Regex("""\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}""").containsMatchIn(it) }
                 ?: texts.lastOrNull().orEmpty()
-            val linked = Regex("""<td[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE).findAll(row)
+            val cellMatches = Regex("""<td[^>]*>([\s\S]*?)</td>""", RegexOption.IGNORE_CASE).findAll(row).toList()
+            val linked = cellMatches
                 .filter { Regex("""wiadomosci/1/""", RegexOption.IGNORE_CASE).containsMatchIn(it.value) }
                 .map { htmlToText(it.groupValues[1]) }
-                .filter { it.isNotBlank() && it != date && !isMessageFieldLabel(it) }.toList()
-            val topic = linked.getOrNull(1) ?: texts.firstOrNull { it != date && !isMessageFieldLabel(it) }.orEmpty()
-            val sender = linked.firstOrNull() ?: texts.firstOrNull { it != date && it != topic && !isMessageFieldLabel(it) }.orEmpty()
+                .filter { it.isNotBlank() && it != date && !isMessageFieldLabel(it) }
+            val singleLinkCellIndex = cellMatches.indexOfFirst {
+                Regex("""wiadomosci/1/""", RegexOption.IGNORE_CASE).containsMatchIn(it.value)
+            }
+            val singleLinkSender = if (linked.size == 1 && singleLinkCellIndex > 0) {
+                htmlToText(cellMatches[singleLinkCellIndex - 1].groupValues[1])
+            } else ""
+            val topic = linked.getOrNull(1)
+                ?: linked.singleOrNull()
+                ?: texts.firstOrNull { it != date && !isMessageFieldLabel(it) }.orEmpty()
+            val sender = linked.firstOrNull().takeIf { linked.size >= 2 }
+                ?: singleLinkSender.takeIf(String::isNotBlank)
+                ?: texts.firstOrNull { it != date && it != topic && !isMessageFieldLabel(it) }.orEmpty()
             val id = "${folderId}-${link.groupValues[2]}"
             result[id] = LibrusMessageSummary(
                 id, topic.ifBlank { "(bez tematu)" }, sender.ifBlank { "Szkoła" }, null, date,
