@@ -46,6 +46,7 @@ import pl.mojaszkola.app.protocol.LibrusSessionRefreshResult
 import pl.mojaszkola.app.protocol.LibrusMessagesClient
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
 import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
+import pl.mojaszkola.app.protocol.LibrusMessageFolder
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
