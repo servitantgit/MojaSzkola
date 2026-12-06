@@ -36,7 +36,7 @@ object LibrusMessageParser {
         val bodyValue = listOf("Body", "body", "Message", "message", "content", "originalMessage", "Content")
             .firstNotNullOfOrNull { key -> (raw[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
             .orEmpty()
-        return LibrusMessageDetail(summary, decodeBody(bodyValue))
+        return LibrusMessageDetail(summary.copy(id = id), decodeBody(bodyValue))
     }
 
     fun parseHtmlDetail(html: String, id: String, folder: LibrusMessageFolder): LibrusMessageDetail? {
