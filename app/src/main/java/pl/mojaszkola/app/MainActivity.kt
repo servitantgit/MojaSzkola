@@ -205,9 +205,6 @@ class MainActivity : ComponentActivity() {
                 onSendMessage = { accountId, request ->
                     withContext(Dispatchers.IO) { container.sendLibrusMessage(accountId, request) }
                 },
-                onRunMailboxAuthExperiment = { accountId, method ->
-                    withContext(Dispatchers.IO) { container.runLibrusMailboxAuthExperiment(accountId, method) }
-                },
                 onLoadAdditionalLessons = { accountId ->
                     withContext(Dispatchers.IO) { container.loadAdditionalLessons(accountId) }
                 },
@@ -263,7 +260,6 @@ private fun MojaSzkolaApp(
     onLoadMessageReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
     onLoadMessageReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
     onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult,
-    onRunMailboxAuthExperiment: suspend (String, String) -> String,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
@@ -699,7 +695,9 @@ private fun MojaSzkolaApp(
                         onLoadMessageReceiverGroups = onLoadMessageReceiverGroups,
                         onLoadMessageReceivers = onLoadMessageReceivers,
                         onSendMessage = onSendMessage,
-                        onRunMailboxAuthExperiment = onRunMailboxAuthExperiment,
+                        onRunMailboxAuthExperiment = { accountId, method ->
+                            withContext(Dispatchers.IO) { container.runLibrusMailboxAuthExperiment(accountId, method) }
+                        },
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
