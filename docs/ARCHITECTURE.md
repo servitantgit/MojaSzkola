@@ -316,3 +316,6 @@ All mailbox UI labels, actions, empty states, and errors must use the app's loca
 - Documentation commits: `cd4f731d87d2d1d7b0143c3aca7b6277e751649e` (`AGENTS.md`) and `1052d82a2b3db8a359b6028a9c28d38c71f0c1c2` (`docs/ARCHITECTURE.md`).
 - Resource consistency check: every `R.string` referenced by `AppText.kt` exists in both Polish and Ukrainian resource sets. Mailbox UI no longer imports Material3 `Text` directly.
 - CI for these localization/documentation commits is pending. No new release or device test of the translated UI has been performed.
+
+
+Mailbox roadmap retirement: `future_mailbox.md` was deleted in commit `ccd4d9652e5332b2091ebfa752b945726c175752`. The verified architecture and ongoing maintenance rules now live in this file and `docs/ARCHITECTURE.md`; do not recreate the roadmap.
