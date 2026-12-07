@@ -98,7 +98,6 @@ The working community client at https://github.com/adrbogacz/WolnaSzkola additio
 - POST /wiadomosci/5 — new-message/reply submission. The form carries Librus-generated hidden fields, recipient ID, subject, body, and CSRF/request key where present. A positive Librus success notice is the confirmation; a generic 2xx response is ambiguous and must not trigger an automatic duplicate send.
 
 The exact form shape is account/page dependent. Treat the current compose page as the source of hidden fields and CSRF values. Never guess recipient IDs or tokens. The source reference is https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts and its parser helpers in https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/scrape.ts.Porting reference snapshot (2026-12-06): WolnaSzkola `main` at commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`. The reference selects and retains its API root during OAuth login by probing `/Me` in Gateway → API v2 → API v3 order. `/Me` selects the Synergia API root; it is not a check of the separate messages-domain session. TokenInfo/UserInfo activate the messages user on that selected root, while the actual inbox/outbox endpoint response validates the messages session. CookieJar.copyHost copies the source host's full applicable cookie set to the destination host; the Android port mirrors that behavior with its account-scoped OkHttp cookie jar.
-
 ## Current reference update — 2026-12-07
 
 The current primary community reference is librus-synergia 0.3.33, published 2026-11-18. PyPI provenance ties that release to upstream commit 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c.
@@ -155,3 +154,17 @@ The current Kotlin implementation is documented in future_mailbox.md. CI #951 fo
 The implementation now uses the current portal → Authorization warm-up → credential POST → manual goTo/Location chain, preserves DeviceCookie across login, validates oauth_token from cookies, and checks /Me separately. The messages client uses /wiadomosci3 bootstrap and bounded recovery; it no longer uses the old AutoLoginToken hand-off. A persistent per-account refresh state applies an 8-minute idle threshold and 30-minute failed-refresh cooldown, with activity updated by account transport responses.
 
 CI green is synthetic verification only. The new flow has not yet been tested on the user's real Librus account, and no new signed release has been published for this code. Live mailbox access remains unconfirmed.
+ 
+## Librus protocol update — 2026-12-07
+
+The current Kotlin implementation is on main and passed CI #972 (Android compile, unit tests, debug APK build/upload): https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
+
+Confirmed source rules now implemented:
+- Login preserves API-domain DeviceCookie, DZIENNIKSID and SDZIENNIKSID with their original paths, while clearing old Synergia and messages-domain sessions before a new login.
+- Captcha detection runs on the credential POST and OAuth redirect responses, not on the authorization warm-up page.
+- Session refresh is triggered after 8 minutes idle OR 2 hours since the last successful login/refresh. Failed refreshes have a 30-minute cooldown. A protected API 401 can force refresh immediately, but cannot bypass that cooldown.
+- The response must set oauth_token in Set-Cookie and the jar must contain it; a token-like response body is never accepted.
+- The same refresh state is shared per account and activity is updated by completed account transport responses.
+- Mailbox bootstrap is GET /wiadomosci3 followed by parsed JSON from the mail API. 404/429/5xx/network errors do not cause password-login loops; repeated 401 permits one full login and final retry. Brak dostępu is treated as possible missing school module.
+
+CI does not prove live Librus access. The current code still needs a signed release and on-device test of login, refresh, bootstrap and parsed inbox messages. No release for this implementation has yet been published.
