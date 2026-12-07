@@ -109,6 +109,7 @@
     <string name="grades_not_found">Nie znaleziono ocen.</string>
     <string name="grades_oldest_first">Oceny · od najstarszych do najnowszych</string>
     <string name="homework_title">Prace domowe</string>
+    <string name="homework_tab_title">Domowe</string>
     <string name="exams_title">Sprawdziany</string>
     <string name="homework_and_exams">Prace domowe i sprawdziany</string>
     <string name="loading">Ładowanie…</string>
