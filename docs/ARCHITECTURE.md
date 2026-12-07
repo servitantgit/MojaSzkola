@@ -344,3 +344,10 @@ Implementation: `5e416f97a2740bed3caa807736fafe9a41a0d4c8`. Version `0.1.76` / v
 ### Release verification: 0.1.76 (2026-12-07)
 
 MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was successfully built and published by Android workflow #1022 (run ID `47788588979`), triggered by commit `afae07ae719298e373d7b2f9480f9049bf929a45`. The workflow passed `assembleDebug`, `testDebugUnitTest`, `assembleRelease`, and `jarsigner -verify`. The public release contains `mojaszkola-0.1.76.apk` and its SHA-256 file at https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.76. The UI label fix is build-verified but has not yet been confirmed on a real device.
+
+
+### Compact mailbox toolbar (2026-12-07)
+
+The inbox/outbox list screen no longer renders a second heading that repeats the selected folder name. Its toolbar is a single row containing four controls in order: received tab, sent tab, icon-only refresh, and icon-only new-message action (with a spacer pushing the actions to the right). The refresh and compose actions use Material 3 `IconButton` and core Material icons (`Refresh`, `Edit`); the existing localized resources `mail_refresh` and `mail_new_message` provide accessibility descriptions in Polish and Ukrainian. No new strings or protocol behavior were added.
+
+Implementation commits: `860fb555e075d200e4ed6fc8d4bfa11413a0219f`, `be9913dccc77f652614344b0ed9cf52f3b051911`. Changelog: `be7c1cac5aca35f9e64176441aeae4f89d0f98a7`. No version bump/release was requested. CI and device verification pending.
