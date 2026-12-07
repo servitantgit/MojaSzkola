@@ -109,11 +109,11 @@ internal fun MailboxContent(
                     status = "Librus odrzucił dostęp do skrzynki pocztowej. Dotknij komunikatu, aby zobaczyć szczegóły i skopiować diagnostykę."
                     val events = LibrusMailboxRingBuffer.dump()
                     diagnosticsText = buildString {
-                        appendLine("MojaSzkola: diagnostyka dostępu do skrzynki Librus")
-                        appendLine("Liczba zapisanych zdarzeń: ${LibrusMailboxRingBuffer.totalCount()}")
-                        appendLine("Wynik: Librus odrzucił dostęp do skrzynki (Unauthorized)")
+                        appendLine(context.getString(R.string.mail_diagnostics_header))
+                        appendLine(context.getString(R.string.mail_diagnostics_count, LibrusMailboxRingBuffer.totalCount()))
+                        appendLine(context.getString(R.string.mail_diagnostics_result) + context.getString(R.string.mail_diagnostics_unauthorized))
                         appendLine()
-                        if (events.isEmpty()) appendLine("Brak zapisanych zdarzeń.") else events.forEach { appendLine(it) }
+                        if (events.isEmpty()) appendLine(context.getString(R.string.mail_diagnostics_empty)) else events.forEach { appendLine(it) }
                     }
                 }
                 LibrusMessagesInboxResult.Unavailable -> {
@@ -184,7 +184,7 @@ internal fun MailboxContent(
             status?.let { message ->
                 val canOpenDiagnostics = message.startsWith("Librus odrzucił dostęp do skrzynki pocztowej")
                 Card(Modifier.fillMaxWidth().then(
-                    if (canOpenDiagnostics) Modifier.clickable { diagnosticsText = diagnosticsText ?: "Журнал діагностики порожній." }
+                    if (canOpenDiagnostics) Modifier.clickable { diagnosticsText = diagnosticsText ?: context.getString(R.string.mail_diagnostics_empty) }
                     else Modifier
                 )) {
                     Text(
@@ -261,7 +261,7 @@ internal fun MailboxContent(
                 TextButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("mojaszkola-mailbox-diagnostics", text))
-                    Toast.makeText(context, "Diagnostyka skopiowana", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.mail_diagnostics_copied), Toast.LENGTH_SHORT).show()
                 }) { Text("Kopiuj") }
             },
             dismissButton = { TextButton(onClick = { diagnosticsText = null }) { Text("Zamknij") } }
