@@ -254,3 +254,8 @@ Device testing showed that tapping Profile refresh could refresh all data module
 - Implementation commits: `235d1abebfd091ceeef46d1c3429986219f49fe2` (client fallback) and `e5c33b050e509237a0c3e52521bb2175ed1990bf` (regression test). Changelog commit: `d64b6613adeae1181d957e38de40178aedf0e2d2`.
 - The 0.1.81 release was already published before this report and does not contain this correction. Do not recommend installing it as a fix for the mailbox issue. Partial module-refresh work is frozen pending mailbox regression verification; this correction does not change module-refresh behavior.
 - CI and real-device verification for this mailbox correction are pending. Do not claim the mailbox is fixed until a signed build is tested on-device.
+
+
+## Mailbox detail fallback covers both folders (2026-12-07)
+
+The metadata-only JSON detail response can affect both Inbox and Sent. The client must accept a JSON detail only when its parsed body is nonblank; otherwise it continues to the matching legacy Synergia detail page (`/wiadomosci/1/5/{id}` for Inbox and `/wiadomosci/1/6/{id}` for Sent). A manual mailbox refresh may reload the list but is not a guaranteed remedy for a detail response that contains only the header. Regression coverage includes both folders. The inbox test addition is pending CI and real-device verification. Partial module-refresh work remains frozen.
