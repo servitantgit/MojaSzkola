@@ -1,8 +1,13 @@
 # Changelog
 
+## [0.1.81] - 2026-12-07
+
+- Preserve the selected module during automatic reauthentication retries in individual refresh actions, preventing an unintended full synchronization.
+- Bump Android `versionName` to `0.1.81` and `versionCode` to `83`.
+
 ## [Unreleased]
 
-- Preserve the selected module when automatic reauthentication retries an individual refresh, preventing fallback to full synchronization.
+## [Unreleased]
 
 ## [0.1.80] - 2026-12-07
 
