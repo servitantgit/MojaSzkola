@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Fixed mailbox detail loading: a successful JSON response containing only message metadata no longer blocks fallback retrieval of the actual message body from the legacy Librus page. Added a regression test for sent messages.
+
 ## [0.1.81] - 2026-12-07
 
 - Preserve the selected module during automatic reauthentication retries in individual refresh actions, preventing an unintended full synchronization.
