@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.77] - 2026-12-07
+
+- Shorten the homework filter tab to “Domowe” / “Домашні”.
+- Replace timetable week download/refresh text with state-dependent download/refresh icons and localized accessibility descriptions.
+- Bump Android versionName to 0.1.77 and versionCode to 79.
+
 ## [Unreleased]
 
 - Shorten the homework filter tab to “Domowe” / “Домашні”, keeping the full homework title elsewhere.
