@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Preserve the selected module when automatic reauthentication retries an individual refresh, preventing fallback to full synchronization.
+
 ## [0.1.80] - 2026-12-07
 
 - Fix individual profile, class, timetable, grades, and homework refresh actions to restore and refresh the selected account's Librus session before requesting the chosen module. Keep each action limited to that one data module and preserve the mailbox client/session isolation.
