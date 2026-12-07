@@ -177,7 +177,7 @@ class LibrusSessionPersistenceTest {
             .hostOnlyDomain("api.librus.pl").path("/OAuth")
             .secure().httpOnly().expiresAt(System.currentTimeMillis() + 31_536_000_000L)
             .build()
-        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies() + deviceCookie) }
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies() + apiSessionCookies() + deviceCookie) }
         val store = memoryStore()
         val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
         persistence.persistEstablishedSession(gateway)
@@ -190,6 +190,8 @@ class LibrusSessionPersistenceTest {
         val restoredDeviceCookie = jar.loadForRequest(authorizationUrl).single { it.name == "DeviceCookie" }
         assertEquals("/OAuth", restoredDeviceCookie.path)
         assertTrue(restoredDeviceCookie.hostOnly)
+        assertTrue(jar.loadForRequest(authorizationUrl).any { it.name == "DZIENNIKSID" })
+        assertTrue(jar.loadForRequest(authorizationUrl).any { it.name == "SDZIENNIKSID" })
         assertFalse(jar.loadForRequest(apiRootUrl).any { it.name == "DeviceCookie" })
     }
 
@@ -205,6 +207,13 @@ class LibrusSessionPersistenceTest {
         assertEquals(0, jar.storedCookieCount())
         assertEquals(null, store.load())
     }
+
+    private fun apiSessionCookies(): List<Cookie> = listOf(
+        Cookie.Builder().name("DZIENNIKSID").value("api-session-a")
+            .hostOnlyDomain("api.librus.pl").path("/OAuth").secure().build(),
+        Cookie.Builder().name("SDZIENNIKSID").value("api-session-b")
+            .hostOnlyDomain("api.librus.pl").path("/OAuth").secure().build()
+    )
 
     private fun requiredCookies(): List<Cookie> =
         listOf(sessionCookie("DZIENNIKSID", "session-a"), sessionCookie("SDZIENNIKSID", "session-b"))
