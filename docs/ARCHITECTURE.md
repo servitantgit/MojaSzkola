@@ -401,3 +401,8 @@ Release workflow #1077 (run ID `47843801300`) completed successfully for trigger
 ## Release 0.1.80 preparation (2026-12-07)
 
 The user approved a production release after the individual-module session-preflight correction passed CI. Target version: `0.1.80`, Android `versionCode 82`. The release includes the shared account-scoped session restore/refresh/authorization preflight for individual profile, class, timetable, grades, and homework refresh actions; each action still fetches only its selected module and does not invoke the mailbox client. Mailbox transport/authentication is unchanged. Final source commit `eaf2ff8341a410b1c594b59dfd609e1a6678ddae` passed Android workflow #1084 (run ID `47848097271`). The signed release workflow must independently pass build, unit tests, release assembly, signature verification, and publication before the release is considered available. Real-device verification is pending.
+
+
+## Independent refresh retry isolation correction (2026-12-07)
+
+A device test found that an individual Profile refresh could fall through to full synchronization when the shared `markRequiresLogin()` branch performed automatic reauthentication. The retry call omitted `moduleOnly`, unlike the other retry branches. The fix forwards `moduleOnly` through this reauthentication retry, so the selected module remains isolated after recovery. Source fix commit: `c65f59696d3a1ef840ffcece59d269347e4b9b7c`. The 0.1.80 release workflow had already started from the earlier source commit and therefore does not contain this correction; verify the corrected source with CI before publishing a corrected signed release. Real-device verification of the corrected build is pending.
