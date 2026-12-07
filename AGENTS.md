@@ -177,3 +177,10 @@ Release workflow #979 succeeded: https://github.com/servitantgit/MojaSzkola/acti
 This release contains the new current Librus OAuth, API cookie preservation, 8-minute idle / 2-hour age refresh, 30-minute cooldown, forced refresh after protected 401, and Wiadomosci bootstrap/recovery.
 
 The mailbox is not yet confirmed on a real account. Next gate is the user's in-app update and real-device test; only a parsed inbox JSON response proves mailbox API access. Do not treat successful Synergia login, HTTP 200 HTML, or green unit tests as live mailbox success.
+
+
+## Mailbox status and diagnostic UI policy — 2026-12-07
+
+The user has confirmed live mailbox operation on their account: both received (inbox) and sent (outbox) messages work. Treat earlier roadmap entries saying mailbox access is unconfirmed as historical.
+
+The temporary three-method mailbox authentication experiment UI and its callback/service implementation have been removed. Do not reintroduce these controls unless the user explicitly requests diagnostics. Keep the production mailbox client, authentication/session lifecycle, inbox, outbox, detail, reply and send flows unchanged when making unrelated UI changes.
