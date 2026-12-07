@@ -394,6 +394,42 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun fallsBackToLegacyHtmlWhenInboxDetailJsonContainsOnlyMessageHeader() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.url.encodedPath
+            when {
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath == "/api/inbox/messages/89" ->
+                    response(
+                        request, 200,
+                        """{"data":{"messageId":"89","Subject":"Wiadomość otrzymana","senderName":"Anna"}}""",
+                        "application/json"
+                    )
+                request.url.encodedPath == "/wiadomosci/1/5/89" ->
+                    response(
+                        request, 200,
+                        """<table><tr><td>Nadawca</td><td>Anna</td></tr><tr><td>Temat</td><td>Wiadomość otrzymana</td></tr></table><div class="container-message-content"><p>Pełна treść otrzymanej wiadomości</p></div>""",
+                        "text/html"
+                    )
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(jar, executor, roots)
+            .loadMessageDetail("w-89", LibrusMessageFolder.INBOX)
+
+        assertTrue(result is LibrusMessagesDetailResult.Success)
+        val detail = (result as LibrusMessagesDetailResult.Success).detail
+        assertEquals("Wiadomość otrzymana", detail.summary.subject)
+        assertEquals("Pełна treść otrzymanej wiadomości", detail.body)
+        assertTrue(hits.contains("/wiadomosci/1/5/89"))
+    }
+
+    @Test
     fun fallsBackToLegacyHtmlWhenMessagesDetailApiIsUnavailable() {
         val jar = sessionJar()
         val executor = LibrusAuthenticationExecutor { request ->
