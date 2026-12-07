@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,18 +13,40 @@ class ProtocolAuthenticationRequestFactoryTest {
     private val validator = ProtocolCatalogValidator()
 
     @Test
-    fun createsSeparateAuthorizationPageWarmupRequest() {
-        val request = factory(catalogJson()).createAuthorizationWarmupRequest()
+    fun createsManualPortalWarmupWithoutInventedQueryParameters() {
+        val request = factory(catalogJson()).createPortalWarmupRequest()
         assertEquals("GET", request.method)
-        assertEquals("https://api.librus.pl/OAuth/Authorization?client_id=46", request.url.toString())
-        assertEquals("text/html,application/xhtml+xml", request.header("Accept"))
-        assertEquals("https://portal.librus.pl/", request.header("Referer"))
+        assertEquals("https://synergia.librus.pl/loguj/portalRodzina", request.url.toString())
+        assertEquals(LibrusManualRedirectRequest, request.tag(LibrusManualRedirectRequest::class.java))
     }
 
     @Test
-    fun createsOnlyTheExplicitLibrusLoginFormRequest() {
+    fun createsManualAuthorizationWarmupFromPortalLocation() {
+        val authorizationUrl = "https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata&state=synthetic".toHttpUrl()
+        val request = factory(catalogJson()).createAuthorizationWarmupRequest(authorizationUrl)
+        assertEquals("GET", request.method)
+        assertEquals(authorizationUrl, request.url)
+        assertEquals(LibrusManualRedirectRequest, request.tag(LibrusManualRedirectRequest::class.java))
+    }
+
+    @Test
+    fun rejectsAuthorizationWarmupOutsideTheCurrentContract() {
         val factory = factory(catalogJson())
-        val request = factory.createLoginRequest("student@example.test", "synthetic password")
+        assertThrows(CatalogValidationException::class.java) {
+            factory.createAuthorizationWarmupRequest(
+                "https://example.com/OAuth/Authorization?client_id=46&response_type=code&scope=mydata".toHttpUrl()
+            )
+        }
+        assertThrows(CatalogValidationException::class.java) {
+            factory.createAuthorizationWarmupRequest(
+                "https://api.librus.pl/OAuth/Authorization?client_id=28&response_type=code&scope=mydata".toHttpUrl()
+            )
+        }
+    }
+
+    @Test
+    fun createsLoginFormWithTheCurrentBrowserXhrHeaders() {
+        val request = factory(catalogJson()).createLoginRequest("student@example.test", "synthetic password")
 
         assertEquals("POST", request.method)
         assertEquals(
@@ -31,12 +54,18 @@ class ProtocolAuthenticationRequestFactoryTest {
             request.url.toString()
         )
         assertEquals("application/x-www-form-urlencoded", request.body?.contentType().toString())
-        assertEquals("application/json, text/javascript, */*; q=0.01", request.header("Accept"))
-        assertEquals("XMLHttpRequest", request.header("X-Requested-With"))
-        assertTrue(request.header("X-Baner").orEmpty().contains("_"))
-        assertEquals(LibrusManualRedirectRequest, request.tag(LibrusManualRedirectRequest::class.java))
+        assertEquals("*/*", request.header("Accept"))
+        assertEquals("en-US,en;q=0.9,pl;q=0.8", request.header("Accept-Language"))
+        assertEquals("no-cache", request.header("Cache-Control"))
         assertEquals("https://api.librus.pl", request.header("Origin"))
-        assertEquals(request.url.toString(), request.header("Referer"))
+        assertEquals("no-cache", request.header("Pragma"))
+        assertEquals("https://api.librus.pl/OAuth/Authorization?client_id=46", request.header("Referer"))
+        assertEquals("empty", request.header("Sec-Fetch-Dest"))
+        assertEquals("cors", request.header("Sec-Fetch-Mode"))
+        assertEquals("same-origin", request.header("Sec-Fetch-Site"))
+        assertEquals("XMLHttpRequest", request.header("X-Requested-With"))
+        assertNull(request.header("X-Baner"))
+        assertEquals(LibrusManualRedirectRequest, request.tag(LibrusManualRedirectRequest::class.java))
         assertNull(request.header("Authorization"))
         assertNull(request.header("Cookie"))
         assertNull(request.header("Proxy-Authorization"))
@@ -54,29 +83,6 @@ class ProtocolAuthenticationRequestFactoryTest {
     }
 
     @Test
-    fun createsPerformLoginAndGrantRequestsInProtocolOrder() {
-        val factory = factory(catalogJson())
-        val performLogin = factory.createPerformLoginRequest()
-        val grant = factory.createGrantRequest()
-
-        assertEquals("GET", performLogin.method)
-        assertEquals(
-            "https://api.librus.pl/OAuth/Authorization/PerformLogin?client_id=46",
-            performLogin.url.toString()
-        )
-        assertEquals(
-            "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46",
-            performLogin.header("Referer")
-        )
-        assertEquals("GET", grant.method)
-        assertEquals(
-            "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46",
-            grant.url.toString()
-        )
-        assertEquals(performLogin.url.toString(), grant.header("Referer"))
-    }
-
-    @Test
     fun encodesCredentialsAsFormValues() {
         val request = factory(catalogJson()).createLoginRequest("user+test@example.test", "p&ss=word")
         val body = request.body as FormBody
@@ -90,7 +96,6 @@ class ProtocolAuthenticationRequestFactoryTest {
     @Test
     fun rejectsEmptyCredentials() {
         val factory = factory(catalogJson())
-
         assertThrows(CatalogValidationException::class.java) {
             factory.createLoginRequest("", "password")
         }
@@ -105,7 +110,6 @@ class ProtocolAuthenticationRequestFactoryTest {
             "https://api.librus.pl/OAuth/Authorization?client_id=46",
             "https://synergia.librus.pl/OAuth/Authorization?client_id=46"
         )
-
         assertThrows(CatalogValidationException::class.java) {
             factory(altered).createLoginRequest("student", "password")
         }
