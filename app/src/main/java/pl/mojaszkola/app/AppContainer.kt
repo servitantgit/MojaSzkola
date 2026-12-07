@@ -744,6 +744,7 @@ class AppContainer(
         }
         return try {
             accountCoordinator(accountId).login(credentials.login, credentials.password)
+            accountSessionRefresher(accountId).recordSuccessfulLogin()
             librusAccountRegistry.add(credentials.login)
             true
         } catch (_: pl.mojaszkola.app.protocol.LibrusLoginRejectedException) {
