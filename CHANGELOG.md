@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+- Strengthen mailbox authentication regression coverage: verify that a successful OAuth refresh forces a fresh messages-domain bootstrap, and that unauthorized Sent message-detail requests use the full AutoLoginToken/cookie-handoff/retry chain. Document the required mailbox auth contract for future changes. User device check confirms Inbox, Sent, and message details work with the current session; expired-session recovery remains unverified.
+
 - Restored Librus OAuth refresh handling when `/refreshToken` returns `oauth_token` in its response body instead of a Set-Cookie header; validate and store it as a host-only Synergia cookie, with regression coverage.
 - Restored the removed Wiadomości session handoff: AutoLoginToken, `/loguj/{token}`, Synergia-to-messages cookie transfer, `/nowy/inbox`, and `/wiadomosci2`/`wiadomosci3` warm-up before retrying the real mailbox API.
 - Fixed mailbox detail loading: a successful JSON response containing only message metadata no longer blocks fallback retrieval of the actual message body from the legacy Librus page. Added regression tests for Inbox and Sent.
