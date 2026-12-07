@@ -1022,29 +1022,27 @@ internal fun HomeworkTypeSwitcher(
     onSelected: (String) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChip(
-            modifier = Modifier.weight(1f),
             selected = selectedKind == "homework",
             onClick = { onSelected("homework") },
-            label = { Text(pluralStringResource(R.plurals.homework_count, items.count { it.kind == "homework" }, items.count { it.kind == "homework" }), maxLines = 1) }
+            label = { Text(stringResource(R.string.homework_title)) }
         )
         FilterChip(
-            modifier = Modifier.weight(1f),
             selected = selectedKind == "exam",
             onClick = { onSelected("exam") },
-            label = { Text(pluralStringResource(R.plurals.exam_count, items.count { it.kind == "exam" }, items.count { it.kind == "exam" }), maxLines = 1) }
+            label = { Text(stringResource(R.string.exams_title)) }
         )
         FilterChip(
-            modifier = Modifier.weight(1f),
             selected = selectedKind == "announcements",
             onClick = { onSelected("announcements") },
-            label = {
-                val label = stringResource(R.string.school_notices)
-                Text(if (announcementsCount > 0) "${label} · $announcementsCount" else label, maxLines = 1)
-            }
+            label = { Text(stringResource(R.string.school_notices)) }
         )
     }
 }
