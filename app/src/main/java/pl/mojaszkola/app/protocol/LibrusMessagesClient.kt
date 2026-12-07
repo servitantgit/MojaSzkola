@@ -526,7 +526,7 @@ class LibrusMessagesClient internal constructor(
     private fun ensureWiadomosci(force: Boolean, refreshSessionFirst: Boolean = true) {
         if (force) wiadomosciReady = false
         if (wiadomosciReady) return
-        when (val outcome = prepareWiadomosziSession(refreshSessionFirst)) {
+        when (val outcome = prepareWiadomosciSession(refreshSessionFirst)) {
             BootstrapOutcome.AVAILABLE -> wiadomosziReady = true
             BootstrapOutcome.NO_MODULE -> requireMailboxBootstrap(outcome)
             BootstrapOutcome.SESSION_REJECTED ->
@@ -539,7 +539,7 @@ class LibrusMessagesClient internal constructor(
      * help establish the handoff, but the actual inbox/sent JSON response remains
      * the only proof that the separate messages session is authenticated.
      */
-    private fun prepareWiadomosziSession(refreshSessionFirst: Boolean): BootstrapOutcome {
+    private fun prepareWiadomosciSession(refreshSessionFirst: Boolean): BootstrapOutcome {
         runCatching { selectApiRoot() }.onFailure {
             diagnostics.logEvent("messages-api-root", "outcome=unavailable type=\${it::class.simpleName ?: "Exception"}")
         }
@@ -552,7 +552,7 @@ class LibrusMessagesClient internal constructor(
                 LibrusSessionRefreshResult.NotRefreshed, null -> Unit
             }
         }
-        activateWiadomosziUser()
+        activateWiadomosciUser()
         visit("$SYNERGIA/wiadomosci2")
         val outcome = bootstrapWiadomosci()
         if (outcome == BootstrapOutcome.AVAILABLE) wiadomosciReady = true
@@ -560,7 +560,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     /** First recovery stage: AutoLoginToken, host-scoped cookie handoff, inbox visit, then bootstrap. */
-    private fun recoverWiadomosziHandoff(): BootstrapOutcome {
+    private fun recoverWiadomosciHandoff(): BootstrapOutcome {
         wiadomosciReady = false
         runCatching { selectApiRoot() }.onFailure {
             diagnostics.logEvent("messages-api-root", "recovery=unavailable type=\${it::class.simpleName ?: "Exception"}")
@@ -572,16 +572,16 @@ class LibrusMessagesClient internal constructor(
                 diagnostics.logEvent("oauth-refresh", "outcome=unavailable; recovery=continue")
             LibrusSessionRefreshResult.NotRefreshed, null -> Unit
         }
-        bootstrapWiadomosziToken()
+        bootstrapWiadomosciToken()
         val sourceCookieNames = cookieJar.cookieNamesForHost(SYNERGIA_URL)
         val copiedCookies = cookieJar.copyHostWithDiagnostics(SYNERGIA_HOST, MESSAGES_HOST)
         diagnostics.logCookieHandoff(sourceCookieNames, copiedCookies)
         cookieJar.explicitCookies = true
         visit("$MESSAGES/nowy/inbox")
-        return prepareWiadomosziSession(refreshSessionFirst = false)
+        return prepareWiadomosciSession(refreshSessionFirst = false)
     }
 
-    private fun bootstrapWiadomosziToken() {
+    private fun bootstrapWiadomosciToken() {
         runCatching {
             val payload = apiJson("/Auth/AutoLoginToken") as? JsonObject
             if (payload == null) {
@@ -611,7 +611,7 @@ class LibrusMessagesClient internal constructor(
         }
     }
 
-    private fun activateWiadomosziUser() {
+    private fun activateWiadomosciUser() {
         if (selectedApiRoot == null) return
         runCatching {
             val tokenInfo = apiJson("/Auth/TokenInfo") as? JsonObject ?: return
@@ -664,7 +664,7 @@ class LibrusMessagesClient internal constructor(
             throw IOException("Wiadomosci session unauthorized")
         }
         receiverContext = null
-        return prepareWiadomosziSession(refreshSessionFirst = true)
+        return prepareWiadomosciSession(refreshSessionFirst = true)
     }
 
     private fun requireMailboxBootstrap(outcome: BootstrapOutcome) {
