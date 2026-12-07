@@ -243,3 +243,14 @@ Device testing showed that tapping Profile refresh could refresh all data module
 - Version bump commit: `04f42aae1ef7924d587a292dfdef3a3c08b15298`; changelog commit: `3b29fcfa9aa3eb75aaff3340ff6a23e3c8cc3482`.
 - The 0.1.80 release was built before the retry correction and does not contain it. Do not treat 0.1.80 as the corrected build.
 - Release workflow for 0.1.81 must independently pass debug build/unit tests, signed release build, signature verification, public-release credential verification, and publication. Real-device verification of this correction remains pending.
+
+
+## Mailbox detail body fallback correction (2026-12-07)
+
+- Device report: sent-folder message detail displays sender/subject/date but shows `Treść wiadomości niedostępna.` even after refresh and a fresh login.
+- Root cause in `LibrusMessagesClient.loadMessageDetail`: a JSON detail response with a valid summary but empty body was treated as success, so the existing Synergia HTML detail fallback was skipped.
+- Correction: accept the JSON detail response only when its parsed body is nonblank; otherwise record a sanitized diagnostic event and continue to `/wiadomosci/1/{folder}/{id}` and the API fallback.
+- Regression test: `fallsBackToLegacyHtmlWhenSentDetailJsonContainsOnlyMessageHeader` verifies that a metadata-only outbox response falls through to the HTML detail page and displays its message body.
+- Implementation commits: `235d1abebfd091ceeef46d1c3429986219f49fe2` (client fallback) and `e5c33b050e509237a0c3e52521bb2175ed1990bf` (regression test). Changelog commit: `d64b6613adeae1181d957e38de40178aedf0e2d2`.
+- The 0.1.81 release was already published before this report and does not contain this correction. Do not recommend installing it as a fix for the mailbox issue. Partial module-refresh work is frozen pending mailbox regression verification; this correction does not change module-refresh behavior.
+- CI and real-device verification for this mailbox correction are pending. Do not claim the mailbox is fixed until a signed build is tested on-device.
