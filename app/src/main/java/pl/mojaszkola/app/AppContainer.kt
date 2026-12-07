@@ -363,7 +363,7 @@ class AppContainer(
                 apiRoots = roots,
                 reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                 diagnostics = LibrusMailboxDebugLogger,
-                refreshSession = { accountCoordinator(id).refreshSession() }
+                refreshSession = { force -> accountCoordinator(id).refreshSession(force) }
             )
         }
     }
@@ -467,6 +467,13 @@ class AppContainer(
                     val gateway = ProtocolRequestFactory(endpoints, resolver)
                         .create(LibrusSessionValidator.ME_ENDPOINT_ID).url
                     accountSessionRefresher(id).refresh(gateway)
+                },
+                forceRefreshSessionAction = { catalog ->
+                    val endpoints = ProtocolEndpointCatalog.from(catalog)
+                    val resolver = ProtocolUrlResolver(catalog, endpoints)
+                    val gateway = ProtocolRequestFactory(endpoints, resolver)
+                        .create(LibrusSessionValidator.ME_ENDPOINT_ID).url
+                    accountSessionRefresher(id).refresh(gateway, force = true)
                 }
             )
         }
@@ -795,7 +802,7 @@ class AppContainer(
         // session expired. Confirm it against the protected /Me gateway endpoint.
         fun handleUnauthorized(module: String): AccountSyncOutcome {
             if (sessionRetryCount == 0 &&
-                accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed
+                accountCoordinator(id).refreshSession(force = true) == LibrusSessionRefreshResult.Refreshed
             ) {
                 diagnostics?.let {
                     while (it.size > diagnosticsStartIndex) it.removeAt(it.lastIndex)
