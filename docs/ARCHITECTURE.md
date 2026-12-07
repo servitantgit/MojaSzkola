@@ -266,7 +266,7 @@ The Tasks destination includes a third filter for school notices alongside homew
 
 ## Mailbox architecture and current status
 
-<The current architecture below supersedes older mailbox/authentication descriptions previously recorded in this file.>
+**This section is authoritative and supersedes older mailbox/authentication descriptions previously recorded in this file.**
 
 ### Live verification
 
@@ -306,3 +306,13 @@ All mailbox UI labels, actions, empty states, and errors must use the app's loca
 - Do not reintroduce the removed three-button authentication experiment panel or its runner without explicit user request.
 - Behavioral reference: `https://github.com/adrbogacz/WolnaSzkola` (request order and fallback behavior, not source to copy). Current login/refresh reference: `https://github.com/MichalZaniewicz/librus-synergia`. Both are unofficial references, not official API specifications or runtime dependencies.
 - Keep `AGENTS.md` and this section aligned after every change. Record implementation commit, CI result, and real-device validation status. The former `future_mailbox.md` roadmap has been retired; do not recreate it.
+
+
+### 2026-12-07 documentation and localization change record
+
+- Mailbox UI now routes visible text through the app-localized `Text` wrapper; direct Material3 `Text` import was removed from `MailboxContent.kt`.
+- Added Polish base and Ukrainian translations for mailbox folders, controls, empty states, diagnostics labels, compose/reply fields, and error messages.
+- Implementation commits: `564f1f87c2ab1b2c376e1813b55271a12e237d76`, `9f7d7018e9a319debf27583cdf68cc1261fde9e5`, `983be70cf189760cd069b47084db83ec3fc45050`, `f005f064e3990db6ca29133eaf1a000ff9abf81a`, `143ad6ac78e6369814304b3255a09f1441a55078`, `0d81d37300c5991fae9d91df5df2de772819aa2b`.
+- Documentation commits: `cd4f731d87d2d1d7b0143c3aca7b6277e751649e` (`AGENTS.md`) and `1052d82a2b3db8a359b6028a9c28d38c71f0c1c2` (`docs/ARCHITECTURE.md`).
+- Resource consistency check: every `R.string` referenced by `AppText.kt` exists in both Polish and Ukrainian resource sets. Mailbox UI no longer imports Material3 `Text` directly.
+- CI for these localization/documentation commits is pending. No new release or device test of the translated UI has been performed.
