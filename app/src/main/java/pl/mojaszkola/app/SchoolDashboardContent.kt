@@ -517,6 +517,9 @@ private fun TimetableContent(
     var additionalLessonFormError by remember { mutableStateOf<String?>(null) }
     var weekdayMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val weekActionDescription = stringResource(
+        if (timetable == null) R.string.download_week else R.string.refresh_week
+    )
 
     LaunchedEffect(activeAccountId) {
         additionalLessons = emptyList()
@@ -621,11 +624,7 @@ private fun TimetableContent(
                 onClick = onRefreshTimetableWeek,
                 enabled = !loading && activeAccountId != null,
                 modifier = Modifier.semantics {
-                    contentDescription = if (timetable == null) {
-                        context.getString(R.string.download_week)
-                    } else {
-                        context.getString(R.string.refresh_week)
-                    }
+                    contentDescription = weekActionDescription
                 }
             ) {
                 Icon(
