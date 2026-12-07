@@ -421,3 +421,10 @@ When an individual module refresh encounters an expired session and `markRequire
 ### Mailbox message-detail fallback for both folders
 
 A successful Wiadomości JSON detail response is not sufficient when it contains only message metadata. LibrusMessagesClient.loadMessageDetail accepts that response only when the parsed body is nonblank. When the body is empty, it requests the legacy Synergia detail page for the same message: `/wiadomosci/1/5/{id}` for Inbox or `/wiadomosci/1/6/{id}` for Sent, then continues to the remaining API fallback if necessary. This behavior is independent of list refresh: refreshing a folder does not guarantee that the server's detail endpoint will include the body. Regression tests cover metadata-only JSON for both folders and verify that the legacy HTML body is returned. Real-device verification remains required.
+
+
+## OAuth refresh body-token handling
+
+The shared `LibrusSessionRefresher` accepts the Librus `/refreshToken` response contract observed in the tested WolnaSzkola client: `oauth_token` may arrive as a response cookie or in the response body. A body token is validated for a bounded length and absence of whitespace, then stored as a host-only, Secure, HttpOnly cookie for `synergia.librus.pl` at path `/`. Refresh is accepted only for HTTP 200 when a usable OAuth cookie and both required Synergia session cookies are present. This restores support removed by commit `5742f9eecc22e44247577a7c4e64c6927f0221dc`. Source commit: `62f0516901e7ec40c255c26dc151a674b744aa6b`; regression test commit: `837596422d85ec27ea0d948dff920d553442c678`.
+
+This fix addresses the OAuth refresh-token response contract only. It does not establish that the separate Wiadomości handoff is complete or that Inbox/Sent/detail flows work on a real device. CI and device verification remain required.
