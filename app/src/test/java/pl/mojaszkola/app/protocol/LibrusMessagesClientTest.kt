@@ -19,88 +19,53 @@ class LibrusMessagesClientTest {
     )
 
     @Test
-    fun initialBootstrapUsesFirstWorkingRootAndInboxIsTheSessionCheck() {
+    fun initialBootstrapUsesMainSynergiaSessionAndInboxJsonProvesAccess() {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
         val executor = LibrusAuthenticationExecutor { request ->
-            hits += "${request.method} ${request.url}"
+            hits += request.method + " " + request.url
             when {
-                request.url.encodedPath == "/gateway/api/2.0/Me" ->
-                    response(request, 401, "unauthorized", "application/json")
-                request.url.encodedPath == "/2.0/Me" ->
-                    response(request, 200, """{"Me":{"Account":{}}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
-                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
-                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
-                    response(request, 200, "<html>ok</html>", "text/html")
-                request.url.encodedPath == "/api/inbox/messages" ->
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" ->
                     response(request, 200, """{"data":[{"id":"11","Subject":"Inbox","Sender":"Sekretariat"}]}""", "application/json")
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
-        val client = LibrusMessagesClient(jar, executor, roots)
 
+        val client = LibrusMessagesClient(jar, executor, roots)
         val result = client.loadInbox()
 
-        assertTrue("result=$result; hits=$hits", result is LibrusMessagesInboxResult.Success)
-        assertEquals(roots[1], client.selectedApiRootForDiagnostics())
+        assertTrue(result is LibrusMessagesInboxResult.Success)
         assertEquals(
             listOf(
-                "GET https://synergia.librus.pl/gateway/api/2.0/Me",
-                "GET https://api.librus.pl/2.0/Me",
-                "GET https://synergia.librus.pl/refreshToken",
-                "GET https://api.librus.pl/2.0/Auth/TokenInfo",
-                "GET https://api.librus.pl/2.0/Auth/UserInfo/student-1",
-                "GET https://synergia.librus.pl/wiadomosci2",
                 "GET https://synergia.librus.pl/wiadomosci3",
                 "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80&sort=date:DESC"
             ),
             hits
         )
+        assertEquals(null, client.selectedApiRootForDiagnostics())
     }
 
     @Test
-    fun autoLoginTokenRetryKeepsApiRootSelectedBeforeRecovery() {
+    fun inboxUnauthorizedBootstrapsOnceAndRetriesWithMailDomainCookie() {
         val jar = sessionJar()
-        var loggedInAgain = false
-        var reauthenticationCalls = 0
-        var apiV2AutoLoginCalls = 0
-        var gatewayAutoLoginCalls = 0
+        var bootstrapCalls = 0
         var inboxCalls = 0
+        var reauthenticationCalls = 0
         val executor = LibrusAuthenticationExecutor { request ->
             when {
-                request.url.encodedPath == "/gateway/api/2.0/Me" ->
-                    if (loggedInAgain) response(request, 200, """{"Me":{}}""", "application/json")
-                    else response(request, 401, "unauthorized", "application/json")
-                request.url.encodedPath == "/2.0/Me" ->
-                    response(request, 200, """{"Me":{}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath == "/2.0/Auth/TokenInfo" ->
-                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
-                request.url.encodedPath == "/2.0/Auth/UserInfo/student-1" ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath == "/gateway/api/2.0/Auth/AutoLoginToken" -> {
-                    gatewayAutoLoginCalls++
-                    response(request, 401, "unauthorized", "application/json")
+                request.url.encodedPath == "/wiadomosci3" -> {
+                    bootstrapCalls++
+                    jar.saveFromResponse(
+                        "https://wiadomosci.librus.pl/".toHttpUrl(),
+                        listOf(cookie("messages-session", "mail-session-" + bootstrapCalls, "wiadomosci.librus.pl"))
+                    )
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
                 }
-                request.url.encodedPath == "/2.0/Auth/AutoLoginToken" -> {
-                    apiV2AutoLoginCalls++
-                    if (apiV2AutoLoginCalls == 1) response(request, 401, "unauthorized", "application/json")
-                    else response(request, 200, """{"Token":"one-time-token"}""", "application/json")
-                }
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
-                    response(request, 200, "<html>handoff</html>", "text/html")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
-                    response(request, 200, "<html>inbox</html>", "text/html")
-                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
-                    response(request, 200, "<html>ok</html>", "text/html")
                 request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
                     inboxCalls++
+                    assertTrue(jar.loadForRequest(request.url).any { it.name == "messages-session" })
                     if (inboxCalls == 1) response(request, 401, "unauthorized", "application/json")
                     else response(request, 200, """{"data":[{"id":"21","Subject":"Recovered","Sender":"Sekretariat"}]}""", "application/json")
                 }
@@ -108,24 +73,17 @@ class LibrusMessagesClientTest {
             }
         }
         val client = LibrusMessagesClient(
-            jar,
-            executor,
-            roots,
-            reauthenticate = {
-                reauthenticationCalls++
-                loggedInAgain = true
-                true
-            }
+            jar, executor, roots,
+            reauthenticate = { reauthenticationCalls++; true }
         )
 
         val result = client.loadInbox()
 
-        assertTrue("result=$result", result is LibrusMessagesInboxResult.Success)
-        assertEquals(roots[1], client.selectedApiRootForDiagnostics())
-        assertEquals(1, reauthenticationCalls)
-        assertEquals(2, apiV2AutoLoginCalls)
-        assertEquals(0, gatewayAutoLoginCalls)
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(2, bootstrapCalls)
         assertEquals(2, inboxCalls)
+        assertEquals(0, reauthenticationCalls)
+        assertFalse(jar.snapshotCookies().any { it.name == "DZIENNIKSID" && it.domain == "wiadomosci.librus.pl" })
     }
 
     @Test
@@ -172,92 +130,72 @@ class LibrusMessagesClientTest {
     }
 
     @Test
-    fun inboxUnauthorizedRunsTokenHandoffCopiesSynergiaCookiesAndRetries() {
+    fun repeatedInboxUnauthorizedTriggersOnlyOneFullLoginAfterBootstrapRetry() {
         val jar = sessionJar()
-        val hits = mutableListOf<String>()
+        var bootstrapCalls = 0
         var inboxCalls = 0
+        var reauthenticationCalls = 0
         val executor = LibrusAuthenticationExecutor { request ->
-            hits += request.url.toString()
             when {
-                request.url.encodedPath.endsWith("/Me") ->
-                    response(request, 200, """{"Me":{}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, """{"oauth_token":"fresh-token"}""", "application/json")
-                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
-                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
-                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
-                    response(request, 200, """{"Token":"one-time-token"}""", "application/json")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/loguj/one-time-token" -> {
-                    jar.saveFromResponse(request.url, listOf(cookie("messages-session", "messages-value", "wiadomosci.librus.pl")))
-                    response(request, 200, "handoff", "text/html")
+                request.url.encodedPath == "/wiadomosci3" -> {
+                    bootstrapCalls++
+                    jar.saveFromResponse(
+                        "https://wiadomosci.librus.pl/".toHttpUrl(),
+                        listOf(cookie("messages-session", "mail-session-" + bootstrapCalls, "wiadomosci.librus.pl"))
+                    )
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
                 }
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
-                    response(request, 200, "<html>inbox</html>", "text/html")
-                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
-                    response(request, 200, "<html>ok</html>", "text/html")
                 request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
                     inboxCalls++
-                    val sentCookies = jar.loadForRequest(request.url).map { it.name }.toSet()
-                    if (inboxCalls == 1) response(request, 401, "unauthorized", "application/json")
-                    else {
-                        assertTrue(sentCookies.containsAll(setOf("DZIENNIKSID", "SDZIENNIKSID", "messages-session")))
-                        response(request, 200, """{"data":[{"id":"1"}]}""", "application/json")
-                    }
+                    if (inboxCalls < 3) response(request, 401, "unauthorized", "application/json")
+                    else response(request, 200, """{"data":[{"id":"31","Subject":"After login","Sender":"Sekretariat"}]}""", "application/json")
                 }
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
-        val client = LibrusMessagesClient(jar, executor, roots)
+        val client = LibrusMessagesClient(
+            jar, executor, roots,
+            reauthenticate = { reauthenticationCalls++; true }
+        )
 
         val result = client.loadInbox()
 
         assertTrue(result is LibrusMessagesInboxResult.Success)
-        assertEquals(2, inboxCalls)
-        assertEquals(roots[0], client.selectedApiRootForDiagnostics())
-        val autoLogin = hits.indexOfFirst { it.endsWith("/Auth/AutoLoginToken") }
-        val handoff = hits.indexOfFirst { it.endsWith("/loguj/one-time-token") }
-        val nowyInbox = hits.indexOfFirst { it.endsWith("/nowy/inbox") }
-        val retry = hits.indexOfLast { it.contains("/api/inbox/messages?") }
-        assertTrue(autoLogin >= 0 && handoff > autoLogin && nowyInbox > handoff && retry > nowyInbox)
+        assertEquals(3, bootstrapCalls)
+        assertEquals(3, inboxCalls)
+        assertEquals(1, reauthenticationCalls)
     }
 
     @Test
-    fun failedAutoLoginTokenDoesNotSkipInboxRetryOrRecoveryPreparation() {
+    fun forbiddenAfterOneBootstrapRetryDoesNotTriggerPasswordLogin() {
         val jar = sessionJar()
+        var bootstrapCalls = 0
         var inboxCalls = 0
-        val hits = mutableListOf<String>()
+        var reauthenticationCalls = 0
         val executor = LibrusAuthenticationExecutor { request ->
-            hits += request.url.toString()
             when {
-                request.url.encodedPath.endsWith("/Me") ->
-                    response(request, 200, """{"Me":{}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, "{}", "text/plain")
-                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
-                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
-                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
-                    response(request, 401, "unauthorized", "application/json")
-                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
-                    response(request, 200, "<html>ok</html>", "text/html")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
-                    response(request, 200, "<html>inbox</html>", "text/html")
+                request.url.encodedPath == "/wiadomosci3" -> {
+                    bootstrapCalls++
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                }
                 request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
                     inboxCalls++
-                    if (inboxCalls == 1) response(request, 401, "unauthorized", "application/json")
-                    else response(request, 200, """{"data":[{"id":"12","Subject":"Recovered inbox","Sender":"Sekretariat"}]}""", "application/json")
+                    response(request, 403, "forbidden", "application/json")
                 }
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
-        val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
-        assertTrue(result is LibrusMessagesInboxResult.Success)
+        val result = LibrusMessagesClient(
+            jar, executor, roots,
+            reauthenticate = { reauthenticationCalls++; true }
+        ).loadInbox()
+
+        assertEquals(LibrusMessagesInboxResult.Unauthorized, result)
+        assertEquals(2, bootstrapCalls)
         assertEquals(2, inboxCalls)
-        assertTrue(hits.any { it.endsWith("/nowy/inbox") })
-        assertTrue(hits.last().contains("/api/inbox/messages?"))
+        assertEquals(0, reauthenticationCalls)
     }
 
     @Test
@@ -623,29 +561,34 @@ class LibrusMessagesClientTest {
     }
 
     @Test
-    fun bootstrapWiadomosciTokenSkipsJsonNullToken() {
-        val hits = mutableListOf<String>()
-        // A JSON null token must not produce a /loguj/ request.
-        val executor2 = LibrusAuthenticationExecutor { request ->
-            hits += "${request.method} ${request.url}"
+    fun brakDostepuIsClassifiedAsModuleUnavailableNotExpiredSession() {
+        val jar = sessionJar()
+        var bootstrapCalls = 0
+        var inboxCalls = 0
+        var reauthenticationCalls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
             when {
+                request.url.encodedPath == "/wiadomosci3" -> {
+                    bootstrapCalls++
+                    response(request, 200, "<html><body>Brak dostępu</body></html>", "text/html")
+                }
                 request.url.encodedPath.endsWith("/Me") ->
-                    response(request, 200, """{"Me":{}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
-                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
-                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
-                    response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
-                    response(request, 200, """{"Token":null}""", "application/json")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
-                    throw AssertionError("/loguj/ must not be called with null token: ${request.url}")
+                    response(request, 401, "unauthorized", "application/json")
+                request.url.host == "wiadomos.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                    inboxCalls++
+                    response(request, 401, "unauthorized", "application/json")
+                }
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
-        LibrusMessagesClient(sessionJar(), executor2, roots).loadInbox()
-        assertFalse(hits.any { it.contains("/loguj/") })
+        LibrusMessagesClient(
+            jar, executor, roots,
+            reauthenticate = { reauthenticationCalls++; true }
+        ).loadInbox()
+
+        assertEquals(1, bootstrapCalls)
+        assertEquals(0, inboxCalls)
+        assertEquals(0, reauthenticationCalls)
     }
 
     private fun response(request: Request, status: Int, body: String, type: String) =
