@@ -98,7 +98,6 @@ The current recovery mirrors `adrbogacz/WolnaSzkola` (`src/librus/client.ts`, `r
 ## Mailbox implementation parity gate
 
 The working protocol reference is https://github.com/adrbogacz/WolnaSzkola, primarily `src/librus/client.ts`, `src/librus/http.ts`, `src/librus/normalize.ts`, and `src/librus/scrape.ts`. Implement the same request order and fallback behavior in Kotlin; do not infer equivalence from matching endpoint names.
-
 Required invariants:
 - Select the first API root whose Synergia `/Me` succeeds, in order Gateway, API v2, API v3. Use that same root for `TokenInfo`, `UserInfo`, and `AutoLoginToken`.
 - Select the root before `refreshToken` when possible. Keep it through the AutoLoginToken hand-off; do not probe and switch to another root mid-flow.
@@ -139,3 +138,16 @@ MojaSzkola parity note:
 - The port selects the API root using the first successful `/Me` probe in Gateway → API v2 → API v3 order, then uses that root for TokenInfo/UserInfo activation, OAuth refresh, `/wiadomosci2` and `/wiadomosci3` preparation, AutoLoginToken handoff, complete Synergia-to-Wiadomości cookie host-copy, inbox/outbox/detail API and HTML fallbacks, recipient discovery, CSRF/hidden-field compose, send/reply, and UI.
 - Mailbox POST transport is explicitly restricted to the known OAuth login, /getRecipients, and /wiadomosci/5 form endpoints. Cookie transfer uses the full unexpired cookie set for the source host, matching the reference CookieJar.copyHost behavior.
 - Automated tests are only protocol simulations. They cannot prove that a live Librus account accepts the session handoff. Do not publish a release until the build/tests pass and the user verifies the real mailbox on-device.
+
+## Current Librus protocol baseline (2026-12-07)
+
+Before changing Synergia login, refresh, or mailbox behavior, read the final dated sections of:
+- future_mailbox.md
+- docs/ARCHITECTURE.md
+- docs/LIBRUS_API_RESEARCH.md
+
+The pinned current community reference is librus-synergia 0.3.33 at upstream commit 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c. It is an unofficial behavioral reference, not a runtime dependency or official Librus contract. Do not revive the older mandatory PerformLogin/Grant/TokenInfo/UserInfo login sequence or AutoLoginToken mailbox hand-off unless newer evidence contradicts this baseline.
+
+Preserve DeviceCookie for api.librus.pl with Path=/OAuth in the encrypted cookie snapshot. Refresh succeeds only when the refresh response itself sets a new oauth_token. Wiadomości bootstrap is GET Synergia /wiadomosci3; Brak dostępu can mean the school has no message module. Mailbox recovery must be bounded and must not password-login on 404, 429, 5xx, network errors, or timeouts. Only parsed JSON from the requested mailbox endpoint proves mailbox access.
+
+The roadmap records prior failed experiments and exact diagnostic outcomes. Do not repeat them without a specific new hypothesis. After every implementation or test stage, update future_mailbox.md with commit SHA, CI result, and whether the real-device test has happened. Keep architecture and research docs aligned with behavior changes. Preserve the full existing document when editing; never reconstruct a large document from a truncated excerpt.
