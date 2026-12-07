@@ -351,3 +351,10 @@ MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was successfully built and
 The inbox/outbox list screen no longer renders a second heading that repeats the selected folder name. Its toolbar is a single row containing four controls in order: received tab, sent tab, icon-only refresh, and icon-only new-message action (with a spacer pushing the actions to the right). The refresh and compose actions use Material 3 `IconButton` and core Material icons (`Refresh`, `Edit`); the existing localized resources `mail_refresh` and `mail_new_message` provide accessibility descriptions in Polish and Ukrainian. No new strings or protocol behavior were added.
 
 Implementation commits: `860fb555e075d200e4ed6fc8d4bfa11413a0219f`, `be9913dccc77f652614344b0ed9cf52f3b051911`. Changelog: `be7c1cac5aca35f9e64176441aeae4f89d0f98a7`. Android workflow #1025 for the first UI-only commit failed at Kotlin compilation because the icon imports were pushed before the dependency commit (`material-icons-core` was not yet present). This was a commit-order issue, not a remaining source failure. The dependency was added in `be9913d`; workflows #1026, #1027, #1028, and #1029 all passed `assembleDebug` and `testDebugUnitTest` with the complete source state (run IDs `47790121660`, `47790153195`, `47790179809`, `47790205632`). No version bump/release was requested. Real-device verification is still pending.
+
+
+### 2026-12-07 concise task and timetable controls
+
+- The homework filter tab uses a dedicated short localized label (“Domowe” in Polish, “Домашні” in Ukrainian); the full homework title remains unchanged for headings and explanatory text.
+- The timetable week action is now icon-only: download icon when the selected week has no timetable data, refresh icon when data exists. The existing localized download_week / refresh_week strings provide its accessibility description. Action callback, loading/account enablement, and week-selection behavior are unchanged.
+- Implementation and CI results will be recorded after the source commits and workflow complete. No release or real-device verification is implied by this source change.
