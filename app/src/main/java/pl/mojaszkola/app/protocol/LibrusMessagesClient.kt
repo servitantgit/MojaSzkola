@@ -73,7 +73,6 @@ class LibrusMessagesClient internal constructor(
     private val lock = Any()
     @Volatile private var selectedApiRoot: HttpUrl? = null
     @Volatile private var wiadomosciReady = false
-    @Volatile private var messagesModuleUnavailable = false
     private enum class BootstrapOutcome { AVAILABLE, NO_MODULE, SESSION_REJECTED }
     private var receiverContext: ReceiverContext? = null
     private val receiverClassIds = linkedSetOf<String>()
@@ -514,7 +513,6 @@ class LibrusMessagesClient internal constructor(
     private fun ensureWiadomosci(force: Boolean) {
         if (force) {
             wiadomosciReady = false
-            messagesModuleUnavailable = false
         }
         if (wiadomosciReady) return
         if (messagesModuleUnavailable) {
