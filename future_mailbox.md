@@ -97,8 +97,7 @@
 ### 4.2 Librusek — еталон читання
 
 Репозиторій: https://github.com/SimonB50/librusek  
-Файли, які були визначені для дослідження:- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts
-- https://github.com/SimonB50/librusek/blob/master/src/client/request.ts
+Файли, які були визначені для дослідження:- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts- https://github.com/SimonB50/librusek/blob/master/src/client/request.ts
 - https://github.com/SimonB50/librusek/blob/master/src/client/paths.ts
 
 За попереднім аналізом:
@@ -197,8 +196,7 @@
 3. Перевірити domain/path matching та збереження cookies окремо для кожного host.
 4. Розрізняти HTTP 200 з авторизованим вмістом і HTTP 200 із access-denied/login HTML.
 5. Не виставляти `wiadomosciReady=true` до успішного завершення поштового bootstrap і позитивного inbox probe.6. `/api/me` використовувати як діагностичну/додаткову перевірку поштової сесії, а не єдину умову готовності.
-7. Не робити AutoLoginToken обов'язковим, доки upstream реалізація не підтверджує його обов'язковість для цього flow.
-8. Не робити безкінечних повторів: один контрольований recovery цикл, потім чітка помилка з діагностикою.
+7. Не робити AutoLoginToken обов'язковим, доки upstream реалізація не підтверджує його обов'язковість для цього flow.8. Не робити безкінечних повторів: один контрольований recovery цикл, потім чітка помилка з діагностикою.
 9. Не видаляти працездатний механізм входу Synergia і не змінювати сторонні функції застосунку.
 
 ### Етап D — тести
@@ -297,8 +295,7 @@ Unit-тести мають покривати:
 ## 2026-12-07 — повний OAuth-вхід: обов'язковий Grant та активація Synergia
 Аудит LibrusLoginClient.kt проти SimonB50/librusek/src/client/auth.ts і src/client/paths.ts виявив дві пропущені частини реального входу:
 
-- Librusek окремо відкриває GET /OAuth/Authorization?client_id=46 перед POST із логіном/паролем. У MojaSzkola цього GET не було.
-- У MojaSzkola Grant був необов'язковим: помилки ковталися через runCatching, після чого успіх визначався за наявністю cookies. Librusek вимагає успішний Grant, а потім виконує Auth/TokenInfo → Auth/UserInfo/{UserIdentifier}. Ця активація користувача в MojaSzkola також була відсутня.
+- Librusek окремо відкриває GET /OAuth/Authorization?client_id=46 перед POST із логіном/паролем. У MojaSzkola цього GET не було.- У MojaSzkola Grant був необов'язковим: помилки ковталися через runCatching, після чого успіх визначався за наявністю cookies. Librusek вимагає успішний Grant, а потім виконує Auth/TokenInfo → Auth/UserInfo/{UserIdentifier}. Ця активація користувача в MojaSzkola також була відсутня.
 
 Уточнення до попередніх записів: PerformLogin уже був присутній і виконувався перед Grant; попередня відповідь асистента помилково назвала його відсутнім. Production LibrusAuthenticationTransport уже проходить довірені redirects для звичайного GET Grant. Виправлення не дублює цей механізм: воно робить Grant обов'язковим і відхиляє неуспішну кінцеву відповідь.
 
@@ -397,8 +394,7 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
    - На 401/403/інший 4xx (крім 404) від поштового API: один повторний bootstrap /wiadomosci3 і повтор того самого API-запиту.
    - Якщо повтор знову 401 (або bootstrap після нього виявив Brak dostępu/ознаку мертвої основної сесії): один повний login, bootstrap і ще один retry.
    - Після цього зупинитися з класифікованою помилкою; не виконувати циклічні full login.
-   - 404 означає відсутній endpoint/mailbox, а не автоматичну причину для re-login. 429/5xx/network/timeout не повинні запускати парольний login без окремої підстави.
-   - Паралельні mailbox requests мають спільно використовувати один bootstrap/refresh, а не одночасно логінити акаунт.
+   - 404 означає відсутній endpoint/mailbox, а не автоматичну причину для re-login. 429/5xx/network/timeout не повинні запускати парольний login без окремої підстави.   - Паралельні mailbox requests мають спільно використовувати один bootstrap/refresh, а не одночасно логінити акаунт.
 
 9. **Endpoints підтверджені документацією та upstream кодом:**
    - GET /api/inbox/unreadMessagesCount
@@ -492,3 +488,47 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 ### Історія цього оновлення
 
 Джерела переглянуті в upstream ревізії 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c; release metadata 0.3.33 підтверджена PyPI. Цей запис є документаційним аудитом. Код MojaSzkola ще не змінено в межах цього етапу; CI та device result для нового flow ще відсутні.
+ 
+## 2026-12-07 — implementation stage: cookie persistence and current OAuth flow
+
+### Code changes now on main
+
+Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0.
+
+- LibrusCookieJar now has clearForNewLogin(): it removes old short-lived session cookies but retains only a valid DeviceCookie for api.librus.pl with Path=/OAuth. This fixes the previous behavior that erased the known-device cookie at every login.
+- The encrypted session snapshot already serializes the whole cookie jar, including cookie domain/path/hostOnly/expiry/Secure/HttpOnly attributes. DeviceCookie was not being lost by the snapshot codec; the actual loss was the full cookieJar.clear() at login. A round-trip persistence test now asserts DeviceCookie is restored and is sent only to /OAuth paths.
+- ProtocolAuthenticationRequestFactory now requires the Authorization URL obtained from portal Location, validates api.librus.pl + client_id=46 + response_type=code + scope=mydata, and builds the manual portal/auth warm-ups.
+- Login POST now uses the current browser-like XHR headers from pinned upstream; X-Baner is no longer sent.
+- LibrusAuthenticationTransport allows the required current headers, uses the pinned Chrome 146 Linux User-Agent, and creates clean GET redirect requests without forwarding Origin, Referer, X-Requested-With or credential form headers.
+- LibrusLoginClient now follows portal Location → authorization warm-up → login POST → goTo/Location GET chain (max 10), requires oauth_token on Synergia, and checks /Me separately as a protected data-session validation. The older explicit PerformLogin/Grant/TokenInfo/UserInfo handshake is removed.
+- Login detects captcha markers and stops instead of treating a challenge as a valid session.
+- Synthetic tests cover portal redirect, authorization warm-up, JSON goTo, POST Location, multiple redirect hops, cookie preservation, missing oauth_token, captcha and protected /Me rejection.
+
+### First CI results and correction
+
+- CI run #928: https://github.com/servitantgit/MojaSzkola/actions/runs/47775944960
+- Android compile completed; 320 unit tests ran.
+- Only failure was an obsolete test expectation that still expected the old Windows User-Agent. The implementation and all other tests, including the new login and mailbox tests, passed in that run.
+- Corrected the expected User-Agent in commit 55b714239915f41d188844b75506ec5d141575e0.
+- CI for 55b7142 is pending at the time of this note. Do not mark the stage green until that run completes successfully.
+
+### Mailbox protocol implementation now on main
+
+- LibrusMessagesClient no longer runs the old AutoLoginToken/API-root activation hand-off before the real mailbox API.
+- Initial mailbox access now bootstraps through GET Synergia /wiadomosci3 with the main session jar, then calls the real wiadomosci.librus.pl API.
+- Mail API 401/403/other 4xx except 404 gets one bootstrap and retry. A repeated 401 gets at most one saved-credential login, one bootstrap and one final retry. A 403/other 4xx after bootstrap does not start a password-login loop.
+- 404, 429, 5xx and network errors do not trigger password login.
+- Brak dostępu is classified separately as possible missing school module, not automatically as an expired session.
+- Mailbox success requires parseable JSON; list endpoints accept either a JSON array or a data/messages/items array envelope. HTTP 200 HTML and empty body are not accepted as successful mailbox responses.
+- refreshToken now counts as successful only for HTTP 200 where the response itself sets oauth_token and the cookie jar contains it. A token-looking response body is not accepted as cookie renewal.
+- Unit tests for current bootstrap, retry, repeated 401, no-module and no-password-login cases were included in CI #928 and passed.
+
+### Remaining work and explicit not-yet-verified items
+
+- CI after the User-Agent assertion correction is still pending.
+- No real-device test has been performed for the new OAuth flow or mailbox bootstrap/recovery.
+- No claim is made that the user's account can currently access the mailbox. Only the on-device inbox JSON result can prove that.
+- Verify that DeviceCookie is present after a real login and survives process restart. Synthetic persistence round-trip passes, but the live Librus response has not yet been observed after the new flow.
+- Refresh lifecycle still needs idle-time coordination (upstream 8-minute threshold and 30-minute failed-refresh cooldown) outside the strict response validation added here. The current refresh helper is only used during recovery of legacy Synergia message pages; mailbox API recovery uses bootstrap first.
+- Add explicit tests for 429/5xx no-relogin behavior and for refresh 200-without-new-oauth-cookie.
+- After CI is green, update docs with exact CI result, then continue remaining refresh lifecycle and on-device validation. No release has been created for these new changes.
