@@ -117,8 +117,7 @@
 ### 4.4 Інші проєкти
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
-- Kajecik: перевірено користувачем, пошта не працює.
-Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.
+- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.
 
 ## 5. Поточна проблема в MojaSzkola
 
@@ -237,7 +236,6 @@ Unit-тести мають покривати:
 - send message;
 - recovery після втрати сесії.
 ## 8. Робочі правила для майбутніх сесій
-
 - Перед кожною зміною перечитувати цей файл і актуальний код `main`. Файл — карта, а не заміна перевірки репозиторію.
 - Після кожної зміни оновлювати розділи «Поточна проблема», «План/статус» і «Історія змін та перевірок».
 - Записувати commit SHA, CI run URL, результати тестів і фактичний результат пристрою.
@@ -357,8 +355,7 @@ Commit з версією: `999fc6478664889eeadb81e6fb5c6a084df8485b`. Release-tr
 - PyPI: https://pypi.org/project/librus-synergia/0.3.33/
 - upstream repository: https://github.com/MichalZaniewicz/librus-synergia- зафіксована ревізія вихідного коду: 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c
 - Authentication docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/authentication.md
-- Messages docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md
-- implementation: src/librus_synergia/client.py, src/librus_synergia/const.py.
+- Messages docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md- implementation: src/librus_synergia/client.py, src/librus_synergia/const.py.
 
 PyPI attestation підтверджує, що версія 0.3.33 опублікована з вказаної upstream ревізії 2026-11-18. Це актуальний на 2026-12-07 community client, але не офіційний API Librus. Він не є runtime-залежністю MojaSzkola: протокол переноситься в Kotlin незалежно.
 
@@ -478,7 +475,6 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 - на пристрої спершу перевірити login/refresh та inbox; після позитивного inbox окремо перевірити sent/detail/recipient/reply. Не вважати відправлення нового листа підтвердженим без окремого безпечного тесту.
 
 ### Історія цього оновлення
-
 Джерела переглянуті в upstream ревізії 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c; release metadata 0.3.33 підтверджена PyPI. Цей запис є документаційним аудитом. Код MojaSzkola ще не змінено в межах цього етапу; CI та device result для нового flow ще відсутні.
  
 ## 2026-12-07 — implementation stage: cookie persistence and current OAuth flow
@@ -590,3 +586,14 @@ Latest code commit: 37656cb5f230db7ea2ca32750251651cf092d0e8.
 - Latest commit 37656cb5 starts CI #948: https://github.com/servitantgit/MojaSzkola/actions/runs/47777153401
 - CI #948 is still running. Do not mark the refresh integration green until it completes.
 - No new release or real-device test has been done for this protocol rewrite.
+ 
+## 2026-12-07 — CI #948 confirmation and final integration checks
+
+- CI #948 for commit 37656cb5f230db7ea2ca32750251651cf092d0e8 completed the Android compile and unit-test step successfully. The debug APK build and unit tests passed; the release-signing and publish steps were skipped as expected because this was a normal CI run, not a release.
+- Run: https://github.com/servitantgit/MojaSzkola/actions/runs/47777153401
+- After that green run, two small integration changes were made:
+  - automatic saved-credential login now calls recordSuccessfulLogin() so a previous failed-refresh cooldown is cleared after a confirmed new login;
+  - refreshSession() uses the cached protocol catalog first and fetches it only if no cached catalog is available, avoiding a catalog network request before every mailbox API operation.
+- Latest code commit: dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0.
+- CI #951 for the latest commit is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47777302036. Treat the latest two integration changes as unverified until #951 completes.
+- No new release or real-device validation has been performed.
