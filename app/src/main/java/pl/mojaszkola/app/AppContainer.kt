@@ -52,7 +52,6 @@ import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
 import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
 import pl.mojaszkola.app.protocol.LibrusMailboxDebugLogger
-import pl.mojaszkola.app.protocol.LibrusMailboxAuthExperiment
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -366,28 +365,6 @@ class AppContainer(
                 refreshSession = { force -> accountCoordinator(id).refreshSession(force) }
             )
         }
-    }
-
-    /** Runs one isolated mailbox-authentication experiment without mutating the account session. */
-    fun runLibrusMailboxAuthExperiment(accountId: String, method: String): String {
-        val id = LibrusAccountId.fromValue(accountId)
-        val catalog = when (val result = protocolCatalogRepository.refresh()) {
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
-            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return "Не вдалося завантажити конфігурацію Librus."
-        }
-        val roots = listOf("gateway", "api-v2", "api-v3").mapNotNull { catalog.baseUrls[it] }
-        if (roots.isEmpty()) return "У конфігурації немає API root."
-        val isolatedJar = LibrusCookieJar().apply {
-            restoreCookies(accountRuntime(id).cookieJar.snapshotCookies())
-        }
-        val isolatedTransport = LibrusAuthenticationTransport(
-            isolatedJar,
-            LibrusMailboxDebugLogger::logExchange,
-            mailboxUserAgent
-        )
-        return LibrusMailboxAuthExperiment.run(method, isolatedJar, isolatedTransport, roots)
     }
 
     fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult =
