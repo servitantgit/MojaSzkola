@@ -51,7 +51,6 @@ class LibrusLoginClient(
             requestFactory.createAuthorizationWarmupRequest(authorizationUrl)
         )
         requireWarmupResponse(authorizationWarmup.statusCode)
-        rejectCaptcha(authorizationWarmup.body)
 
         var response = transport.execute(requestFactory.createLoginRequest(login, password))
         rejectCaptcha(response.body)
