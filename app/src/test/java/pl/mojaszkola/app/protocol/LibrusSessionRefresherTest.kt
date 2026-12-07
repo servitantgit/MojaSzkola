@@ -85,12 +85,36 @@ class LibrusSessionRefresherTest {
             )
         }
         val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
-        refresher.recordActivity()
+        refresher.recordSuccessfulLogin()
 
         assertEquals(LibrusSessionRefreshResult.NotRefreshed, refresher.refresh(gateway))
         assertEquals(0, refreshCalls)
 
         now += LibrusSessionRefresher.DEFAULT_IDLE_THRESHOLD_MILLIS
+        assertEquals(LibrusSessionRefreshResult.Refreshed, refresher.refresh(gateway))
+        assertEquals(1, refreshCalls)
+    }
+
+    @Test
+    fun refreshesAfterTwoHoursEvenWhenThereWasRecentActivity() {
+        var now = 1_000L
+        var refreshCalls = 0
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            refreshCalls++
+            saveRefreshedCookies(jar, request.url)
+            LibrusAuthenticationHttpResponse(
+                200, "", "text/plain", null, request.url,
+                setCookieNames = setOf("oauth_token", "SDZIENNIKSID")
+            )
+        }
+        val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
+        refresher.recordSuccessfulLogin()
+
+        now += LibrusSessionRefresher.DEFAULT_SESSION_REFRESH_AFTER_MILLIS - 60_000L
+        refresher.recordActivity()
+        now += 60_000L
+
         assertEquals(LibrusSessionRefreshResult.Refreshed, refresher.refresh(gateway))
         assertEquals(1, refreshCalls)
     }
@@ -147,7 +171,7 @@ class LibrusSessionRefresherTest {
             }
         }
         val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
-        refresher.recordActivity()
+        refresher.recordSuccessfulLogin()
 
         assertEquals(
             LibrusSessionRefreshResult.NotRefreshed,
