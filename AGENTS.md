@@ -63,3 +63,13 @@ The current implementation is native Kotlin in `app/src/main/java/pl/mojaszkola/
 ### Mailbox localization
 
 Mailbox UI must use the app's localized `Text` wrapper from `AppText.kt`, with Polish base strings in `res/values/strings.xml` and Ukrainian translations in `res/values-uk/strings.xml`. Do not import Material3 `Text` directly in mailbox composables, because that bypasses the app's string mapping. Add translations for every new user-visible mailbox label, action, empty state, and error.
+
+
+### 2026-12-07 documentation and localization change record
+
+- Mailbox UI now routes visible text through the app-localized `Text` wrapper; direct Material3 `Text` import was removed from `MailboxContent.kt`.
+- Added Polish base and Ukrainian translations for mailbox folders, controls, empty states, diagnostics labels, compose/reply fields, and error messages.
+- Implementation commits: `564f1f87c2ab1b2c376e1813b55271a12e237d76`, `9f7d7018e9a319debf27583cdf68cc1261fde9e5`, `983be70cf189760cd069b47084db83ec3fc45050`, `f005f064e3990db6ca29133eaf1a000ff9abf81a`, `143ad6ac78e6369814304b3255a09f1441a55078`, `0d81d37300c5991fae9d91df5df2de772819aa2b`.
+- Documentation commits: `cd4f731d87d2d1d7b0143c3aca7b6277e751649e` (`AGENTS.md`) and `1052d82a2b3db8a359b6028a9c28d38c71f0c1c2` (`docs/ARCHITECTURE.md`).
+- Resource consistency check: every `R.string` referenced by `AppText.kt` exists in both Polish and Ukrainian resource sets. Mailbox UI no longer imports Material3 `Text` directly.
+- CI for these localization/documentation commits is pending. No new release or device test of the translated UI has been performed.
