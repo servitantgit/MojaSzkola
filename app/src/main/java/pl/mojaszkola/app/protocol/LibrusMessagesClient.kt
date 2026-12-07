@@ -515,9 +515,6 @@ class LibrusMessagesClient internal constructor(
             wiadomosciReady = false
         }
         if (wiadomosciReady) return
-        if (messagesModuleUnavailable) {
-            throw IOException("Wiadomosci module unavailable for this school")
-        }
 
         val outcome = bootstrapWiadomosci()
         when (outcome) {
@@ -578,7 +575,6 @@ class LibrusMessagesClient internal constructor(
         when (outcome) {
             BootstrapOutcome.AVAILABLE -> wiadomosciReady = true
             BootstrapOutcome.NO_MODULE -> {
-                messagesModuleUnavailable = true
                 throw IOException("Wiadomosci module unavailable for this school")
             }
             BootstrapOutcome.SESSION_REJECTED -> throw IOException("Wiadomosci session unauthorized")
@@ -591,7 +587,6 @@ class LibrusMessagesClient internal constructor(
         if (!refreshed) {
             if (reauthenticate?.invoke() != true) throw IOException("Synergia session recovery failed")
             receiverContext = null
-            messagesModuleUnavailable = false
         }
     }
 
