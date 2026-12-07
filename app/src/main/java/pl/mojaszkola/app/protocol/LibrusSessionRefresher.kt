@@ -38,14 +38,14 @@ class LibrusSessionRefresher(
         lastFailedRefreshAt = null
     }
 
-    fun refresh(gatewayUrl: HttpUrl): LibrusSessionRefreshResult = synchronized(lock) {
+    fun refresh(gatewayUrl: HttpUrl, force: Boolean = false): LibrusSessionRefreshResult = synchronized(lock) {
         val now = nowMillis()
         if (!cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
             return@synchronized LibrusSessionRefreshResult.NotRefreshed
         }
 
         val lastActivity = lastActivityAt
-        if (lastActivity != null && now - lastActivity < idleThresholdMillis) {
+        if (!force && lastActivity != null && now - lastActivity < idleThresholdMillis) {
             lastActivityAt = now
             return@synchronized LibrusSessionRefreshResult.NotRefreshed
         }
