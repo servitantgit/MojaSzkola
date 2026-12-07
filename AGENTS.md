@@ -291,6 +291,7 @@ The metadata-only JSON detail response can affect both Inbox and Sent. The clien
 
 The mailbox auth flow is a critical protocol contract, not an implementation detail. Any change to LibrusMessagesClient, LibrusSessionRefresher, LibrusCookieJar, the shared authentication executor, or account session refresh must preserve and run tests for all of the following:
 
+- Match Synergia authentication endpoint assertions by endpoint path/suffix, not a hard-coded host or full URL; the selected API root may be Gateway, API v2, or API v3.
 - Initial mailbox preparation order: best-effort API-root selection, TokenInfo/UserInfo activation, /wiadomosci2, /wiadomosci3, then the real Inbox/Sent API. /Me and API-root selection must never become mailbox-access gates.
 - Real mailbox API authentication failure must use the complete bounded handoff: forced shared OAuth refresh, AutoLoginToken, /loguj/{token}, correct Synergia-to-messages cookie transfer, /nowy/inbox, mailbox re-preparation, and retry of the exact original API request.
 - A successful OAuth refresh of an already-ready mailbox session invalidates that messages readiness and requires a fresh mailbox bootstrap before the next messages API request.
