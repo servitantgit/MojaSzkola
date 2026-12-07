@@ -100,7 +100,7 @@ class LibrusAuthenticationTransportTest {
         assertEquals("POST", loginRequest.method)
         assertEquals("/OAuth/Authorization?client_id=46", loginRequest.target)
         assertEquals(
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
             loginRequest.headers["User-Agent"]
         )
         assertEquals("GET", gatewayRequest.method)
@@ -132,6 +132,39 @@ class LibrusAuthenticationTransportTest {
         assertEquals("https://synergia.librus.pl/gateway/", response.location)
         assertEquals(1, server.requestCount)
         assertEquals("POST", server.takeRequest().method)
+    }
+
+    @Test
+    fun redirectDoesNotForwardCredentialHeadersToTheNextHost() {
+        server.enqueue(
+            MockResponse.Builder()
+                .code(302)
+                .addHeader("Location", "https://synergia.librus.pl/gateway/next")
+                .build()
+        )
+        server.enqueue(MockResponse(code = 200, body = "ok"))
+        val request = Request.Builder()
+            .url("https://api.librus.pl/OAuth/Authorization?client_id=46")
+            .header("Origin", "https://api.librus.pl")
+            .header("Referer", "https://api.librus.pl/OAuth/Authorization?client_id=46")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .tag(LibrusManualRedirectRequest::class.java, LibrusManualRedirectRequest)
+            .post(FormBody.Builder().add("action", "login").build())
+            .build()
+        // The first request is intentionally manual. Follow its Location as a fresh GET.
+        val first = transport.execute(request)
+        assertEquals(302, first.statusCode)
+        val redirectRequest = transport.createRedirectRequest(request, "https://synergia.librus.pl/gateway/next".toHttpUrl())
+        transport.execute(redirectRequest)
+        val recorded = server.takeRequest()
+        server.takeRequest()
+        val next = server.takeRequest()
+        assertEquals("GET", next.method)
+        assertEquals(null, next.headers["Origin"])
+        assertEquals(null, next.headers["Referer"])
+        assertEquals(null, next.headers["X-Requested-With"])
+        assertEquals("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36", next.headers["User-Agent"])
     }
 
     @Test
