@@ -525,7 +525,7 @@ class LibrusMessagesClient internal constructor(
 
     private fun ensureWiadomosci(force: Boolean, refreshSessionFirst: Boolean = true) {
         if (force) wiadomosciReady = false
-        if (wiadomosziReady) return
+        if (wiadomosciReady) return
         when (val outcome = prepareWiadomosziSession(refreshSessionFirst)) {
             BootstrapOutcome.AVAILABLE -> wiadomosziReady = true
             BootstrapOutcome.NO_MODULE -> requireMailboxBootstrap(outcome)
