@@ -35,7 +35,7 @@ class LibrusSessionRefresherTest {
     }
 
     @Test
-    fun ignoresOauthTokenLookalikeInRefreshResponseBody() {
+    fun acceptsOauthTokenReturnedInRefreshResponseBody() {
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
         val executor = LibrusAuthenticationExecutor { request ->
             LibrusAuthenticationHttpResponse(
@@ -49,8 +49,9 @@ class LibrusSessionRefresherTest {
 
         val result = LibrusSessionRefresher(jar, executor).refresh(gateway)
 
-        assertEquals(LibrusSessionRefreshResult.NotRefreshed, result)
-        assertTrue(jar.snapshotCookies().none { it.name == "oauth_token" })
+        assertEquals(LibrusSessionRefreshResult.Refreshed, result)
+        assertTrue(jar.hasCookie(gateway, "oauth_token"))
+        assertEquals("body-token", jar.snapshotCookies().first { it.name == "oauth_token" }.value)
     }
 
     @Test
