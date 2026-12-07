@@ -275,7 +275,7 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Build shared app shell, navigation, and reusable UI primitives.
 - Verify on a representative screen in both languages and both themes.
 
-### Stage 2 — Home dashboard (not started)
+### Stage 2 — Home dashboard (in progress; first implementation awaiting CI and device review)
 - Implement new information hierarchy and visual composition.
 - Connect existing cached state/data only.
 - Verify loading, empty, offline, and populated states.
@@ -321,6 +321,17 @@ A partial migration must be labeled partial. Do not describe the old UI as repla
 ## 10. Progress log
 
 Append a dated entry after every stage. Never erase failed attempts; add the correction and outcome.
+
+### 2026-12-07 — Home dashboard first implementation
+
+- Implemented the first reference-inspired Home composition in `SchoolDashboardContent.kt`: student/date header, 2 × 3 shortcut grid, today's lesson timeline, compact local-data status, substitution notice, upcoming tasks, and recent grades.
+- Shortcut actions open the existing destinations. Homework, tests, and notices set the corresponding existing task filter before opening the task screen. Mail opens the existing mailbox.
+- Reused current cached timetable, grades, homework, substitutions, freshness, and account state. No mock records, new backend calls, or mailbox transport changes.
+- Added Polish and Ukrainian resource strings for the new home sections and empty states.
+- Changed files: `SchoolDashboardContent.kt`, `MainActivity.kt`, `values/strings.xml`, `values-uk/strings.xml`.
+- Source commits: `7bae5cf72901d19de95affea3058bdf52bca43f5`, `0efa7cba6ef30c2a8928dd85bcc5cc42258f5f8b`, `23b8b7f707645089a62c30c9f40e6664d09aa708`, `601fa96680b82848960551f45ead315fcf43985c`.
+- CI run #1056 was triggered by the source changes; build and unit tests were still running at the time of this entry. No release was requested or published.
+- Real-device verification: not yet performed. Stage remains in progress pending CI and user review of the actual screen.
 
 ### 2026-12-07 — Design selection workflow clarified
 - User clarified that there is no need to invent a visual design from scratch: search the large range of existing ready-made school/student app designs, present concrete references, and implement the one the user likes.
