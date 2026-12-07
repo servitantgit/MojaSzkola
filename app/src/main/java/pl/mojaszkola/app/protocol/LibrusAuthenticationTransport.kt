@@ -53,8 +53,9 @@ class LibrusAuthenticationTransport internal constructor(
     internal constructor(
         cookieJar: LibrusCookieJar,
         onExchange: (LibrusHttpExchangeDiagnostic) -> Unit,
-        userAgent: String? = DEFAULT_USER_AGENT
-    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), null, onExchange, userAgent)
+        userAgent: String? = DEFAULT_USER_AGENT,
+        onResponse: (() -> Unit)? = null
+    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), onResponse, onExchange, userAgent)
 
     private val client = baseClient.newBuilder()
         .followRedirects(false)
