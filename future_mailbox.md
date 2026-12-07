@@ -118,7 +118,6 @@
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
 - Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkola
-
 Попередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
 
 1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.
@@ -237,8 +236,7 @@ Unit-тести мають покривати:
 - Перед кожною зміною перечитувати цей файл і актуальний код `main`. Файл — карта, а не заміна перевірки репозиторію.
 - Після кожної зміни оновлювати розділи «Поточна проблема», «План/статус» і «Історія змін та перевірок».- Записувати commit SHA, CI run URL, результати тестів і фактичний результат пристрою.
 - Чітко розділяти: підтверджений факт, спостереження з логів, гіпотезу та невідоме.- Не повторювати невдалі експерименти без нової причини.
-- Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.
-- Не випускати реліз лише тому, що unit-тести зелені: вони не доводять сумісність із реальним Librus.
+- Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.- Не випускати реліз лише тому, що unit-тести зелені: вони не доводять сумісність із реальним Librus.
 
 ## 9. Історія змін та перевірок
 
@@ -357,8 +355,7 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 ### Встановлені факти з upstream коду та документації
 1. **Login flow суттєво простіший за поточний MojaSzkola flow.** Upstream виконує:
    - GET https://synergia.librus.pl/loguj/portalRodzina, redirects вимкнені; обов'язково читає Location.
-   - GET отриманого Authorization URL на api.librus.pl, redirects вимкнені; цей крок встановлює API-side cookies.
-   - POST https://api.librus.pl/OAuth/Authorization?client_id=46 з form action=login&login=...&pass=... і browser-like XHR headers з LOGIN_HEADERS.
+   - GET отриманого Authorization URL на api.librus.pl, redirects вимкнені; цей крок встановлює API-side cookies.   - POST https://api.librus.pl/OAuth/Authorization?client_id=46 з form action=login&login=...&pass=... і browser-like XHR headers з LOGIN_HEADERS.
    - Успішна відповідь POST — JSON з goTo, типовий шлях /OAuth/Authorization/2FA?client_id=46.
    - goTo резолвиться відносно https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata; усі подальші Location проходяться вручну як GET, з тим самим cookie jar, максимум 10 hops.
    - Після завершення ланцюга обов'язково має існувати oauth_token для synergia.librus.pl.
@@ -477,8 +474,7 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0.
 - LibrusCookieJar now has clearForNewLogin(): it removes old short-lived session cookies but retains only a valid DeviceCookie for api.librus.pl with Path=/OAuth. This fixes the previous behavior that erased the known-device cookie at every login.
 - The encrypted session snapshot already serializes the whole cookie jar, including cookie domain/path/hostOnly/expiry/Secure/HttpOnly attributes. DeviceCookie was not being lost by the snapshot codec; the actual loss was the full cookieJar.clear() at login. A round-trip persistence test now asserts DeviceCookie is restored and is sent only to /OAuth paths.
-- ProtocolAuthenticationRequestFactory now requires the Authorization URL obtained from portal Location, validates api.librus.pl + client_id=46 + response_type=code + scope=mydata, and builds the manual portal/auth warm-ups.- Login POST now uses the current browser-like XHR headers from pinned upstream; X-Baner is no longer sent.
-- LibrusAuthenticationTransport allows the required current headers, uses the pinned Chrome 146 Linux User-Agent, and creates clean GET redirect requests without forwarding Origin, Referer, X-Requested-With or credential form headers.
+- ProtocolAuthenticationRequestFactory now requires the Authorization URL obtained from portal Location, validates api.librus.pl + client_id=46 + response_type=code + scope=mydata, and builds the manual portal/auth warm-ups.- Login POST now uses the current browser-like XHR headers from pinned upstream; X-Baner is no longer sent.- LibrusAuthenticationTransport allows the required current headers, uses the pinned Chrome 146 Linux User-Agent, and creates clean GET redirect requests without forwarding Origin, Referer, X-Requested-With or credential form headers.
 - LibrusLoginClient now follows portal Location → authorization warm-up → login POST → goTo/Location GET chain (max 10), requires oauth_token on Synergia, and checks /Me separately as a protected data-session validation. The older explicit PerformLogin/Grant/TokenInfo/UserInfo handshake is removed.
 - Login detects captcha markers and stops instead of treating a challenge as a valid session.
 - Synthetic tests cover portal redirect, authorization warm-up, JSON goTo, POST Location, multiple redirect hops, cookie preservation, missing oauth_token, captcha and protected /Me rejection.
@@ -598,7 +594,6 @@ Latest code commit: 37656cb5f230db7ea2ca32750251651cf092d0e8.
 - Still not confirmed: real Librus login, DeviceCookie from a live response, refreshToken response behavior, mailbox bootstrap, and actual inbox JSON on the user's account. A signed test release is still required for device verification.
  
 ## 2026-12-07 — forced refresh after protected API 401
-
 The current idle refresh policy had one remaining protocol gap: a request can receive HTTP 401 before the 8-minute idle threshold. In that case the upstream client should try refreshToken immediately, while still respecting the 30-minute failed-refresh cooldown.
 
 Implemented on main:
@@ -611,3 +606,18 @@ Implemented on main:
 Latest code/test commit: c755b20351f28dd5c420d10bce2185f5faf70252.
 CI #961 is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47777738355
 This forced-refresh extension is not yet CI-confirmed and has not been tested on a real device. No release has been created.
+ 
+## 2026-12-07 — final source audit corrections before release
+
+A second line-by-line audit of the pinned upstream implementation found three details that need to be reflected before creating a test release:
+
+1. Upstream persists API-domain cookies by domain and name, not just DeviceCookie: api.librus.pl keeps DeviceCookie, DZIENNIKSID and SDZIENNIKSID. The current clearForNewLogin() preserves DeviceCookie but drops the two API-side companion cookies. Update it to preserve all three API-domain cookies with their exact paths, while clearing old Synergia and messages-domain session cookies so an old oauth_token cannot make a failed new login look successful.
+2. Upstream refresh policy has two triggers: idle for 8 minutes OR session age of 2 hours. The current Kotlin policy implements the 8-minute idle threshold and 30-minute failed-refresh cooldown, but not the 2-hour age-based refresh. Add a last successful login/refresh timestamp and refresh when either threshold is reached. A cold restored process should refresh once because its in-memory age timestamp is unknown.
+3. Upstream checks captcha markers on the credential POST response and each OAuth redirect response, not on the authorization warm-up response. Remove captcha scanning from the warm-up body to avoid rejecting a normal authorization page that merely loads captcha-related scripts.
+
+Pinned source evidence:
+- const.py: PERSISTED_COOKIE_NAMES includes DeviceCookie, DZIENNIKSID and SDZIENNIKSID for api.librus.pl.
+- const.py: SESSION_IDLE_REFRESH_SECONDS=8*60, SESSION_REFRESH_AFTER_SECONDS=2*3600, REFRESH_RETRY_AFTER_SECONDS=30*60.
+- client.py: _async_login_handshake reads the authorization warm-up body only to free the connection; captcha detection runs on login form response and OAuth redirect chain.
+
+These are confirmed source-level facts, not yet live observations for the user's account. Implement these corrections and tests before release. CI #961 is still running for the forced-refresh change; no new release has been created.
