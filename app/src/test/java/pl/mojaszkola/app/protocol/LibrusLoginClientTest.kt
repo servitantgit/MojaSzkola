@@ -126,7 +126,7 @@ class LibrusLoginClientTest {
 
     @Test
     fun preservesDeviceCookieButDiscardsOldSessionCookiesBeforeLogin() {
-        val jar = LibrusCookieJar().apply { restoreCookies(listOf(deviceCookie()) + sessionCookies()) }
+        val jar = LibrusCookieJar().apply { restoreCookies(listOf(deviceCookie()) + apiSessionCookies() + sessionCookies()) }
         val executor = RecordingExecutor { request ->
             when {
                 request.url == portalUrl ->
@@ -144,7 +144,8 @@ class LibrusLoginClientTest {
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
             client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
-        assertEquals(setOf("DeviceCookie"), jar.snapshotCookies().map { it.name }.toSet())
+        assertEquals(setOf("DeviceCookie", "DZIENNIKSID", "SDZIENNIKSID"), jar.snapshotCookies().map { it.name }.toSet())
+        assertTrue(jar.snapshotCookies().all { it.domain == "api.librus.pl" })
     }
 
     @Test
@@ -255,6 +256,13 @@ class LibrusLoginClientTest {
         .name("DeviceCookie").value("synthetic-device")
         .hostOnlyDomain("api.librus.pl").path("/OAuth").secure()
         .expiresAt(System.currentTimeMillis() + 31_536_000_000L).build()
+
+    private fun apiSessionCookies(): List<Cookie> = listOf(
+        Cookie.Builder().name("DZIENNIKSID").value("api-session-a")
+            .hostOnlyDomain("api.librus.pl").path("/OAuth").secure().build(),
+        Cookie.Builder().name("SDZIENNIKSID").value("api-session-b")
+            .hostOnlyDomain("api.librus.pl").path("/OAuth").secure().build()
+    )
 
     private fun sessionCookies(): List<Cookie> = listOf(
         Cookie.Builder().name("DZIENNIKSID").value("synthetic-a")
