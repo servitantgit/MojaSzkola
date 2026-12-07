@@ -49,6 +49,84 @@ Do not invent a visual direction from scratch when suitable established UI patte
 - The earlier [Smart School Diary Dribbble concept](https://dribbble.com/shots/20428885-Education-mobile-app-I-Smart-school-diary-for-students) was reviewed and the user concluded that it does not fit the app's functionality. It is not the primary reference.
 - This is a design-reference decision only. No application source code or runtime behavior changed.
 
+## 2.2 Vidyalaya LMS reference breakdown
+
+Primary reference: [Vidyalaya LMS — Learning Management App](https://dribbble.com/shots/26376793-Vidyalaya-LMS-Learning-Management-App), by Sapphire Software Solutions. The published shot presents three phone screens: My Classes, Home Dashboard, and Calendar. The creator's description also names My Classes, Attendance, Homework, Assignments, Pay Fees, and My Results. The three-screen visual is the evidence for the layout analysis; the feature list is not a requirement to add those features to MojaSzkola.
+
+### Visual language observed
+
+- Light cool-grey/blue page background with dark navy text and a dark indigo/navy navigation surface.
+- White/light elevated content surfaces.
+- Pastel subject/event cards, with distinct muted colors rather than one saturated color applied everywhere.
+- Rounded cards and compact rounded day selectors.
+- Simple line-style icons and short labels.
+- Dense but separated information: time, subject/title, and secondary details occupy distinct visual positions.
+- Bottom navigation is persistent on the dashboard and calendar examples.
+- The shot's published palette lists: `#F2F7FA`, `#0F1125`, `#CBBBB6`, `#1D619A`, `#434957`, `#A9B586`, `#F13A0A`, `#399C0C`. Treat these as reference colors, not final MojaSzkola tokens. Validate contrast and derive a coherent dark theme before adoption.
+
+### Screen A — Home Dashboard
+
+Observed composition:
+1. Top app bar: student avatar/name/class context; compact utility icons on the right.
+2. A two-column by three-row grid of shortcut tiles.
+3. A "Schedule" section with a compact chronological list of upcoming classes.
+4. Persistent bottom navigation.
+
+MojaSzkola adaptation:
+- Header shows selected child and school-day context; keep language selection accessible without crowding the header.
+- Shortcut grid maps to **Rozkład, Oceny, Domowe, Kontrolne, Ogłoszenia, Poczta**. These are navigation shortcuts, not six new feature modules.
+- Schedule preview shows current/next lessons from cached timetable data.
+- Add a small, high-priority alert only when a real substitution or urgent notice exists; do not fabricate dashboard data.
+- Do not import attendance, fee payment, course progress, or LMS point systems.
+
+### Screen B — My Classes / Timetable
+
+Observed composition:
+1. Compact top bar with screen title and back/navigation affordance.
+2. Horizontal weekday selector.
+3. Vertical timeline with lesson time labels aligned separately from lesson cards.
+4. Lesson cards use subject-specific pastel fills and show subject plus concise supporting detail.
+
+MojaSzkola adaptation:
+- Keep Monday–Sunday, current day selected by default.
+- Retain the app's explicit current-week refresh and separate next-week download actions.
+- Lesson cards prioritize subject, time, room, and teacher where available.
+- Current, upcoming, completed, cancelled, additional, and substituted states remain distinguishable. Use semantic state indicators in addition to pastel subject colors.
+- A substituted lesson displays the actual replacement lesson; original lesson details remain available on tap.
+- Timetable navigation remains cache-only. The reference does not justify hidden network refreshes.
+
+### Screen C — Calendar / Day agenda
+
+Observed composition:
+1. Compact horizontal week/date strip.
+2. Selected-day agenda below it.
+3. Time labels aligned with colored event cards.
+4. A separate reminder/future-event area.
+
+MojaSzkola adaptation:
+- Use the date strip as an alternate way to move between days, if it complements rather than duplicates the timetable's weekday selector.
+- Agenda content can surface tests, homework deadlines, and dated notices from existing data.
+- Keep the main task destination as the canonical place for full homework/tests/notices lists; calendar is a day-oriented overview, not a second independent task system.
+- Do not introduce assignment submission, LMS courses, fee reminders, or unsupported event types.
+
+### MojaSzkola information architecture proposal derived from the reference
+
+- Home: dashboard and shortcuts.
+- Timetable: week/day lesson timeline.
+- Grades: subject-grouped grade table/list; not a shortcut tile grid of individual marks.
+- Tasks: one destination with three filters — Domowe, Sprawdziany, Ogłoszenia.
+- Mailbox: received/sent and the currently supported message workflows.
+- Settings/account management: reached from the profile/account control, not promoted as a primary dashboard tile.
+
+The reference shows a four-item bottom bar in the visible dashboard/calendar screens, but it does not establish MojaSzkola's final navigation count. Do not copy that count mechanically: all six MojaSzkola destinations above must remain easy to reach. Before implementation, inspect the current navigation code and propose a concrete arrangement that preserves every destination.
+
+### Design constraints and known limitations
+
+- The Dribbble shot is a presentation of three screens, not a complete interactive prototype. It does not show grades detail, message inbox/sent/details/compose, task history, settings, offline/error states, or Polish/Ukrainian localization.
+- Therefore, use it as the primary visual and layout reference for the dashboard, timetable, and date-agenda patterns. For missing screens, extend the same visual language using MojaSzkola's existing information architecture, then obtain user review before implementing those screens.
+- No final color tokens, exact dimensions, bottom-navigation arrangement, or Compose implementation are approved by this breakdown alone.
+- No application source code or runtime behavior changed during this reference analysis.
+
 ## 3. Global design system
 
 Define these before applying the redesign screen by screen.
