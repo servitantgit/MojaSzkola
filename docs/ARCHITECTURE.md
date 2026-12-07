@@ -315,11 +315,20 @@ All mailbox UI labels, actions, empty states, and errors must use the app's loca
 - Implementation commits: `564f1f87c2ab1b2c376e1813b55271a12e237d76`, `9f7d7018e9a319debf27583cdf68cc1261fde9e5`, `983be70cf189760cd069b47084db83ec3fc45050`, `f005f064e3990db6ca29133eaf1a000ff9abf81a`, `143ad6ac78e6369814304b3255a09f1441a55078`, `0d81d37300c5991fae9d91df5df2de772819aa2b`.
 - Documentation commits: `cd4f731d87d2d1d7b0143c3aca7b6277e751649e` (`AGENTS.md`) and `1052d82a2b3db8a359b6028a9c28d38c71f0c1c2` (`docs/ARCHITECTURE.md`).
 - Resource consistency check: every `R.string` referenced by `AppText.kt` exists in both Polish and Ukrainian resource sets. Mailbox UI no longer imports Material3 `Text` directly.
-- CI for these localization/documentation commits is pending. No new release or device test of the translated UI has been performed.
+- CI for the localization source and resource commits is recorded below. No new release or device test of the translated UI has been performed.
 
 
 Mailbox roadmap retirement: `future_mailbox.md` was deleted in commit `ccd4d9652e5332b2091ebfa752b945726c175752`. The verified architecture and ongoing maintenance rules now live in this file and `docs/ARCHITECTURE.md`; do not recreate the roadmap.
 
-Mailbox localization follow-up: commit `050cf3d18d2d4e408ca88ffc562243a134da0193` keeps the event count in the localized diagnostic header while retaining the translated prefix. CI for the complete current source state is pending; translated UI has not yet been device-tested.
+Mailbox localization follow-up: commit `050cf3d18d2d4e408ca88ffc562243a134da0193` keeps the event count in the localized diagnostic header while retaining the translated prefix. CI for the localization resource commits passed as recorded below; translated UI has not yet been device-tested.
 
-Mailbox localization was extended to cover the client-side validation and rejected-send messages. Commits: `1553c9f1f764f00d44bedf254c310d08a2e96840` (`AppText.kt`), `8590d0b5cbd557bdffb960c6d7e5e6e30e5d29c3` (Polish strings), `d9708bc18e30ecc55c90594027ff02a1c80b4487` (Ukrainian strings). Latest CI must include these additions before the translation change is considered build-verified.
+Mailbox localization was extended to cover the client-side validation and rejected-send messages. Commits: `1553c9f1f764f00d44bedf254c310d08a2e96840` (`AppText.kt`), `8590d0b5cbd557bdffb960c6d7e5e6e30e5d29c3` (Polish strings), `d9708bc18e30ecc55c90594027ff02a1c80b4487` (Ukrainian strings). The Polish and Ukrainian resource commits both passed CI, as recorded below.
+
+
+### CI clarification for mailbox localization (2026-12-07)
+
+- Workflow #1008 for commit `1553c9f1f764f00d44bedf254c310d08a2e96840` failed at `:app:compileDebugKotlin`: `AppText.kt` referenced three mailbox string resources before their resource-file commits existed. Exact unresolved symbols: `mail_validation_enter_topic_body`, `mail_validation_select_recipient`, `mail_send_rejected`.
+- The missing Polish resources were added in commit `8590d0b5cbd557bdffb960c6d7e5e6e30e5d29c3`; workflow #1009 passed (run ID `47784487068`).
+- The Ukrainian resources were added in commit `d9708bc18e30ecc55c90594027ff02a1c80b4487`; workflow #1010 passed (run ID `47784493977`).
+- Therefore #1008 is the only failed run in this localization sequence; it was a transient commit-order/resource-availability failure, not a remaining source error. The latest resource-bearing commit has a successful CI build.
+- No new release was created and the translated UI has not yet been confirmed on a real device.
