@@ -118,7 +118,6 @@
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
 - Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.
-
 ## 5. Поточна проблема в MojaSzkola
 
 Попередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
@@ -237,8 +236,7 @@ Unit-тести мають покривати:
 - recovery після втрати сесії.
 ## 8. Робочі правила для майбутніх сесій
 - Перед кожною зміною перечитувати цей файл і актуальний код `main`. Файл — карта, а не заміна перевірки репозиторію.
-- Після кожної зміни оновлювати розділи «Поточна проблема», «План/статус» і «Історія змін та перевірок».
-- Записувати commit SHA, CI run URL, результати тестів і фактичний результат пристрою.
+- Після кожної зміни оновлювати розділи «Поточна проблема», «План/статус» і «Історія змін та перевірок».- Записувати commit SHA, CI run URL, результати тестів і фактичний результат пристрою.
 - Чітко розділяти: підтверджений факт, спостереження з логів, гіпотезу та невідоме.
 - Не повторювати невдалі експерименти без нової причини.
 - Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.
@@ -358,7 +356,6 @@ Commit з версією: `999fc6478664889eeadb81e6fb5c6a084df8485b`. Release-tr
 - Messages docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md- implementation: src/librus_synergia/client.py, src/librus_synergia/const.py.
 
 PyPI attestation підтверджує, що версія 0.3.33 опублікована з вказаної upstream ревізії 2026-11-18. Це актуальний на 2026-12-07 community client, але не офіційний API Librus. Він не є runtime-залежністю MojaSzkola: протокол переноситься в Kotlin незалежно.
-
 ### Встановлені факти з upstream коду та документації
 
 1. **Login flow суттєво простіший за поточний MojaSzkola flow.** Upstream виконує:
@@ -478,7 +475,6 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 Джерела переглянуті в upstream ревізії 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c; release metadata 0.3.33 підтверджена PyPI. Цей запис є документаційним аудитом. Код MojaSzkola ще не змінено в межах цього етапу; CI та device result для нового flow ще відсутні.
  
 ## 2026-12-07 — implementation stage: cookie persistence and current OAuth flow
-
 ### Code changes now on main
 
 Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0.
@@ -597,3 +593,11 @@ Latest code commit: 37656cb5f230db7ea2ca32750251651cf092d0e8.
 - Latest code commit: dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0.
 - CI #951 for the latest commit is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47777302036. Treat the latest two integration changes as unverified until #951 completes.
 - No new release or real-device validation has been performed.
+ 
+## 2026-12-07 — CI #951 confirmation
+
+- CI #951 for commit dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0 completed successfully.
+- Android compile and unit tests passed; the debug APK was built and uploaded. Release signing and GitHub Release publishing were skipped, so no release was created.
+- Run: https://github.com/servitantgit/MojaSzkola/actions/runs/47777302036
+- This confirms the per-account refresh state, activity callback wiring, cached catalog lookup, and mailbox bootstrap/recovery compile and pass synthetic tests.
+- Still not confirmed: real Librus login, DeviceCookie from a live response, refreshToken response behavior, mailbox bootstrap, and actual inbox JSON on the user's account. A signed test release is still required for device verification.
