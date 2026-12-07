@@ -151,3 +151,56 @@ Release result: MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was succes
 - User approved publishing the isolated synchronization-module refresh controls after successful source CI #1069 for `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25`.
 - Release target: `0.1.78` (`versionCode 80`). The release workflow must independently run debug build/unit tests, assemble the permanently signed release APK, verify its signature, and publish the APK plus SHA-256 to `servitantgit/MojaSzkola-releases`.
 - This entry records the release request/trigger only; publication is confirmed only after the GitHub Actions workflow succeeds.
+
+
+
+## Mandatory release procedure (MojaSzkola)
+
+This section is binding. Read it before every release-related task. The user requires a normal, permanently signed production release in the public `servitantgit/MojaSzkola-releases` repository so the app's in-app updater can discover it. A debug APK, Actions artifact, ad-hoc APK, source-repository release, or unnumbered build is NOT a release.
+
+### Non-negotiable constraints
+
+- Work only on the existing `main` branch. Do not create, switch to, or publish a release branch. Do not create a PR/merge flow for routine releases.
+- Keep source in `servitantgit/MojaSzkola`; publish release tags/releases and production APK assets to `servitantgit/MojaSzkola-releases`.
+- Use the existing GitHub Actions workflow `.github/workflows/android.yml` and the permanent signing secrets. Never build/sign an ad-hoc APK locally and never offer the debug APK as an update.
+- Every production release must have an explicit semantic version `X.Y.Z`, matching `versionName`, tag `vX.Y.Z`, release title `MojaSzkola X.Y.Z`, and monotonically increasing `versionCode`. Never publish a release without the version in the tag/title/asset filenames.
+- Do not reuse a version or versionCode already published. Before bumping, inspect `app/build.gradle.kts`, the latest published release/tag in `servitantgit/MojaSzkola-releases`, and existing source tags. Increment versionName and versionCode from the actual current/published state; do not guess based on memory or a previous chat.
+- The production release assets must include exactly the workflow-produced signed APK named `mojaszkola-X.Y.Z.apk` and its matching `mojaszkola-X.Y.Z.apk.sha256`. The workflow may also upload a debug APK as a temporary Actions artifact for diagnostics; that artifact is never the release deliverable.
+- Do not claim a release is created, published, available to the updater, or ready to install until the workflow has completed successfully AND the matching tag/release and both assets have been verified in the public releases repository.
+- A green source CI run is not a release. The release workflow must independently pass its own debug build/unit tests, release build, signature verification, credential check, and publish step.
+- Do not claim that GitHub or the available tools cannot create/trigger releases without first inspecting the current workflow and discovering the available GitHub actions. A routine release trigger is available through a commit to `main` whose message contains the exact marker `[publish-release]`; the workflow parses `versionName` from `app/build.gradle.kts`. A `workflow_dispatch` run on `main` is also supported by the workflow when available. Do not invent unsupported tool limitations.
+- Do not trigger publishing on a feature branch or a tag pointing at an unverified version. Do not create a separate branch merely to make the workflow run.
+
+### Required sequence for every user-approved release
+
+1. **Confirm scope and state.** Read this file, `docs/ARCHITECTURE.md`, `.github/workflows/android.yml`, and `app/build.gradle.kts`. Inspect the current `main` SHA and clean/latest source state. Review the intended feature commit and its documentation record.
+2. **Check version uniqueness.** Query the public releases repository for its latest releases/tags and inspect source tags. Confirm the next `versionName` and `versionCode` are both new and greater than the last production release. If the feature commit already contains the intended version bump, preserve it; do not bump twice.
+3. **Check source CI.** Confirm the exact feature/source commit has a successful Android workflow run with `assembleDebug` and `testDebugUnitTest`. Do not substitute a green run from an earlier/different SHA. If no run exists, investigate the actual workflow state before taking action.
+4. **Record the release.** Update this file with the exact target version, versionCode, source SHA, feature commits, and the verified source CI run. Keep the record factual; mark release status as pending until publication is verified.
+5. **Trigger on main.** Use the supported `main` workflow trigger. If using the commit marker, make a small, meaningful release-record/documentation commit on `main` with `[publish-release]` in the commit message. Do not create a branch, tag, or manual APK. Confirm that the resulting Actions run's `head_sha` is the trigger commit and that metadata resolves to the intended version.
+6. **Wait and inspect the whole release workflow.** Confirm all these steps succeed: `Determine release metadata`, `Prepare release signing key`, `Build debug APK and run unit tests`, `Build signed release APK`, `Verify signed release APK`, `Verify public releases repository credential`, and `Publish GitHub Release`. A queued/in-progress run is not complete. A skipped publish step is a failed release even if the build is green.
+7. **Verify public deliverables.** Inspect `servitantgit/MojaSzkola-releases/releases/tag/vX.Y.Z` and confirm the exact release title/tag and both versioned APK and SHA-256 assets. Confirm the asset is the signed release APK produced by `assembleRelease`, not the debug artifact. If the release API or listing endpoint returns an error, use another supported GitHub view/API route to verify; do not infer publication from the workflow's overall success alone.
+8. **Close the record.** Update this file with the release workflow number/run ID, trigger SHA, final conclusion, exact public release URL, and verified asset names. Only then tell the user the release is published and available through the in-app updater. If any step fails or remains unverifiable, state exactly what is pending; do not say "done".
+
+### Known failure patterns to prevent
+
+The user has repeatedly had to correct release handling. Specifically, do not repeat these classes of mistakes:
+- Creating or proposing a separate branch instead of using `main`.
+- Treating a debug APK or temporary Actions artifact as the requested production release.
+- Publishing/building without an explicit, incremented version number and matching tag/title/asset filenames.
+- Reusing an old version/versionCode, which can prevent the in-app updater from recognizing the update.
+- Calling a source-CI success a completed release, or announcing publication while the workflow is queued/running or the public assets have not been checked.
+- Claiming GitHub/tool limitations or that GitHub is unavailable without inspecting available actions and the actual workflow first.
+- Triggering the wrong workflow/ref or failing to verify that the publish step actually ran.
+- Repeating release investigation from memory: always inspect the current repository, workflow, tags, releases, and exact run SHA.
+
+If an earlier assistant message conflicts with this procedure, this procedure and the current repository/workflow state take precedence.
+
+### Release 0.1.78 result (2026-12-07)
+
+- Target: `0.1.78`, `versionCode 80`; source version confirmed in `app/build.gradle.kts`.
+- Feature/source commit: `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25`; source CI #1069 passed.
+- Trigger/documentation commit on `main`: `a723378ebfef902af14191223a1818c81864ce59`, message `Trigger signed release 0.1.78 [publish-release]`.
+- Release workflow #1070, run ID `47838348573`, completed with conclusion `success`. All release steps passed, including debug build/unit tests, signed release build, signature verification, public-repository credential check, and GitHub Release publish.
+- Public release URL: https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.78
+- Release asset verification must be completed against the public release page before describing the APK as updater-ready. The workflow run succeeded, but a release-list API lookup returned 404 during this check; do not treat that API error as proof of absence or as proof of assets. Resolve via the public tag/release page and record the exact asset names before final confirmation.
