@@ -311,4 +311,20 @@
     <string name="mail_validation_enter_topic_body">Введіть тему та текст повідомлення.</string>
     <string name="mail_validation_select_recipient">Виберіть адресата зі списку.</string>
     <string name="mail_send_rejected">Librus не прийняв повідомлення.</string>
+
+    <string name="home_shortcuts">Швидкий доступ</string>
+    <string name="home_shortcut_announcements">Оголошення</string>
+    <string name="home_shortcut_mailbox">Пошта</string>
+    <string name="home_today_schedule">Сьогоднішній розклад</string>
+    <string name="home_no_lessons">На сьогодні уроків у кеші немає.</string>
+    <string name="home_no_upcoming_lessons">Усі сьогоднішні уроки вже завершилися.</string>
+    <string name="home_lesson_details_missing">Деталі недоступні</string>
+    <string name="home_substitution_badge">Заміна</string>
+    <string name="home_local_data_available">Дані збережені на пристрої</string>
+    <string name="home_local_data_status">Доступні збережені шкільні дані</string>
+    <string name="home_upcoming_tasks">Найближчі завдання</string>
+    <string name="home_no_upcoming_tasks">Майбутніх завдань немає.</string>
+    <string name="home_recent_grades">Останні оцінки</string>
+    <string name="home_no_grades">Немає оцінок для показу.</string>
+    <string name="home_other_subject">Інший предмет</string>
 </resources>
