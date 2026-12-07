@@ -683,9 +683,8 @@ class AppContainer(
     /**
      * Refreshes exactly one visible synchronization module.
      *
-     * This diagnostic action deliberately does not restore, refresh, validate, or reauthenticate
-     * the session. It sends only the selected module request so its effect on the mailbox session
-     * can be isolated from the common full-sync preflight.
+     * Uses the same account-session restore, refresh, and bounded recovery preflight as full sync,
+     * then fetches only the requested module. No unrelated data modules are requested.
      */
     fun refreshLibrusModule(accountId: String, module: String, weekStart: String): LibrusModuleRefreshResult {
         val id = LibrusAccountId.fromValue(accountId)
@@ -706,7 +705,7 @@ class AppContainer(
                     accountLabel,
                     moduleLabel,
                     SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE,
-                    "isolated_refresh=$module; reason=$reason; session_refresh=not_attempted"
+                    "isolated_refresh=$module; reason=$reason"
                 )
             )
         )
@@ -715,56 +714,31 @@ class AppContainer(
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
         if (!lock.tryLock()) return failed("account_sync_already_running")
         return try {
-            val updated = when (module) {
-                IndependentSyncModules.PROFILE -> when (val result = loadLibrusProfile(accountId)) {
-                    is LibrusProfileResult.Success -> {
-                        if (!result.fromCache) {
-                            result.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
-                            true
-                        } else false
-                    }
-                    LibrusProfileResult.Unauthorized -> return failed("unauthorized")
-                    LibrusProfileResult.Unavailable -> return failed("unavailable")
-                    LibrusProfileResult.Unknown -> return failed("unknown_response")
-                }
-                IndependentSyncModules.CLASS -> when (val result = loadLibrusClass(accountId)) {
-                    is LibrusClassResult.Success -> !result.fromCache
-                    LibrusClassResult.Unauthorized -> return failed("unauthorized")
-                    LibrusClassResult.Unavailable -> return failed("unavailable")
-                    LibrusClassResult.Unknown -> return failed("unknown_response")
-                }
-                IndependentSyncModules.TIMETABLE -> when (val result = loadLibrusTimetable(accountId, weekStart)) {
-                    is LibrusTimetableResult.Success -> !result.fromCache
-                    LibrusTimetableResult.Unauthorized -> return failed("unauthorized")
-                    LibrusTimetableResult.Unavailable -> return failed("unavailable")
-                    LibrusTimetableResult.Unknown -> return failed("unknown_response")
-                }
-                IndependentSyncModules.GRADES -> when (val result = loadLibrusGrades(accountId)) {
-                    is LibrusGradesResult.Success -> !result.fromCache
-                    LibrusGradesResult.Unauthorized -> return failed("unauthorized")
-                    LibrusGradesResult.Unavailable -> return failed("unavailable")
-                    LibrusGradesResult.Unknown -> return failed("unknown_response")
-                }
-                IndependentSyncModules.HOMEWORK -> {
-                    val teacherSubjects = loadCachedLibrusDashboard(accountId, weekStart).timetable
-                        ?.let { LibrusHomeworkRepository.teacherSubjectMap(it) }.orEmpty()
-                    when (val result = loadLibrusHomework(accountId, teacherSubjects)) {
-                        is LibrusHomeworkResult.Success -> !result.fromCache
-                        LibrusHomeworkResult.Unauthorized -> return failed("unauthorized")
-                        LibrusHomeworkResult.Unavailable -> return failed("unavailable")
-                        LibrusHomeworkResult.Unknown -> return failed("unknown_response")
+            val diagnostics = mutableListOf<SyncDiagnostic>()
+            val outcome = refreshAccountData(
+                accountId = accountId,
+                weekStart = weekStart,
+                diagnostics = diagnostics,
+                moduleOnly = module
+            )
+            LibrusModuleRefreshResult(
+                updated = outcome == AccountSyncOutcome.Updated,
+                diagnostics = diagnostics
+            ).let { result ->
+                if (result.updated) {
+                    module.takeIf { it == IndependentSyncModules.PROFILE }?.let {
+                        loadCachedLibrusDashboard(accountId, weekStart).profile?.displayName
+                            ?.let { name -> librusAccountRegistry.updateDisplayName(accountId, name) }
                     }
                 }
-                else -> false
+                result
             }
-            if (updated) LibrusModuleRefreshResult(updated = true) else failed("cache_fallback")
         } catch (_: Exception) {
             failed("request_exception")
         } finally {
             lock.unlock()
         }
     }
-
 
     /**
      * One shared synchronization path for manual and scheduled refresh.
@@ -838,7 +812,8 @@ class AppContainer(
         sessionRetryCount: Int = 0,
         skipSessionRefresh: Boolean = false,
         automaticLoginAttempted: Boolean = false,
-        timetableOnly: Boolean = false
+        timetableOnly: Boolean = false,
+        moduleOnly: String? = null
     ): AccountSyncOutcome {
         val diagnosticsStartIndex = diagnostics?.size ?: 0
         val id = LibrusAccountId.fromValue(accountId)
@@ -849,7 +824,7 @@ class AppContainer(
         }
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
             if (!automaticLoginAttempted && tryAutomaticLibrusReauthentication(id)) {
-                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly)
+                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly, moduleOnly)
             }
             record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED, "reason=flag_already_set")
             return AccountSyncOutcome.NeedsLogin
@@ -880,7 +855,8 @@ class AppContainer(
                     diagnostics = diagnostics,
                     sessionRetryCount = 1,
                     skipSessionRefresh = true,
-                    timetableOnly = timetableOnly
+                    timetableOnly = timetableOnly,
+                    moduleOnly = moduleOnly
                 )
             }
             val persistence = accountRuntime(id).persistence
@@ -950,6 +926,96 @@ class AppContainer(
                     }
                     }
                 }
+            }
+        }
+
+        if (moduleOnly != null) {
+            return when (moduleOnly) {
+                IndependentSyncModules.PROFILE -> when (val result = loadLibrusProfile(accountId)) {
+                    is LibrusProfileResult.Success -> {
+                        if (result.fromCache) {
+                            record("Профіль", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                            AccountSyncOutcome.Unavailable
+                        } else {
+                            result.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
+                            AccountSyncOutcome.Updated
+                        }
+                    }
+                    LibrusProfileResult.Unauthorized -> handleUnauthorized("Профіль")
+                    LibrusProfileResult.Unavailable -> {
+                        record("Профіль", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                    LibrusProfileResult.Unknown -> {
+                        record("Профіль", SyncDiagnosticCodes.INVALID_RESPONSE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                }
+                IndependentSyncModules.CLASS -> when (val result = loadLibrusClass(accountId)) {
+                    is LibrusClassResult.Success -> if (result.fromCache) {
+                        record("Клас", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    } else AccountSyncOutcome.Updated
+                    LibrusClassResult.Unauthorized -> handleUnauthorized("Клас")
+                    LibrusClassResult.Unavailable -> {
+                        record("Клас", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                    LibrusClassResult.Unknown -> {
+                        record("Клас", SyncDiagnosticCodes.INVALID_RESPONSE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                }
+                IndependentSyncModules.TIMETABLE -> when (val result = loadLibrusTimetable(accountId, weekStart)) {
+                    is LibrusTimetableResult.Success -> if (result.fromCache) {
+                        record("Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    } else AccountSyncOutcome.Updated
+                    LibrusTimetableResult.Unauthorized -> handleUnauthorized("Розклад")
+                    LibrusTimetableResult.Unavailable -> {
+                        record("Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                    LibrusTimetableResult.Unknown -> {
+                        record("Розклад", SyncDiagnosticCodes.INVALID_RESPONSE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                }
+                IndependentSyncModules.GRADES -> when (val result = loadLibrusGrades(accountId)) {
+                    is LibrusGradesResult.Success -> if (result.fromCache) {
+                        record("Оцінки", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    } else AccountSyncOutcome.Updated
+                    LibrusGradesResult.Unauthorized -> handleUnauthorized("Оцінки")
+                    LibrusGradesResult.Unavailable -> {
+                        record("Оцінки", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                    LibrusGradesResult.Unknown -> {
+                        record("Оцінки", SyncDiagnosticCodes.INVALID_RESPONSE)
+                        AccountSyncOutcome.Unavailable
+                    }
+                }
+                IndependentSyncModules.HOMEWORK -> {
+                    val teacherSubjects = loadCachedLibrusDashboard(accountId, weekStart).timetable
+                        ?.let { LibrusHomeworkRepository.teacherSubjectMap(it) }.orEmpty()
+                    when (val result = loadLibrusHomework(accountId, teacherSubjects)) {
+                        is LibrusHomeworkResult.Success -> if (result.fromCache) {
+                            record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                            AccountSyncOutcome.Unavailable
+                        } else AccountSyncOutcome.Updated
+                        LibrusHomeworkResult.Unauthorized -> handleUnauthorized("Завдання")
+                        LibrusHomeworkResult.Unavailable -> {
+                            record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                            AccountSyncOutcome.Unavailable
+                        }
+                        LibrusHomeworkResult.Unknown -> {
+                            record("Завдання", SyncDiagnosticCodes.INVALID_RESPONSE)
+                            AccountSyncOutcome.Unavailable
+                        }
+                    }
+                }
+                else -> AccountSyncOutcome.Unavailable
             }
         }
 
