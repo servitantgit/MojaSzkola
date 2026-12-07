@@ -223,3 +223,8 @@ If an earlier assistant message conflicts with this procedure, this procedure an
 - Correction: individual refreshes now pass through the same account-scoped restore/refresh/recovery preflight as full sync, then request only the selected module. Unrelated data modules and the mailbox client are not invoked.
 - Preserve the existing one-module isolation purpose; do not revert to full data synchronization as a workaround.
 - Source fix commits: `49d485d7a6a57ccf4586953d838e8744dd78cd56` (shared preflight) and `9be12e2717fa4b6588e860781dfd44f267605c8b` (remove redundant cache read). CI and on-device verification are pending. Do not claim the reported device error is fixed until a signed build is tested on the user's device.
+
+
+## Release 0.1.80 preparation and trigger (2026-12-07)
+
+The user approved publication after CI passed for the individual synchronization-module session-preflight correction. Target version: `0.1.80` (`versionCode 82`). The release includes the shared account-scoped session restore, OAuth refresh, authorization validation, and bounded recovery before each individual module request. The selected action remains limited to its one module; no mailbox client or mailbox transport/authentication changes are included. Source CI #1084 (run ID `47848097271`) passed for final fix commit `eaf2ff8341a410b1c594b59dfd609e1a6678ddae`. Version, changelog, and architecture records were updated for 0.1.80. Publication is confirmed only after the release workflow independently passes build/tests, signed release assembly, signature verification, and upload to `servitantgit/MojaSzkola-releases`. Real-device verification remains pending.
