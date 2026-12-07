@@ -137,7 +137,7 @@ class LibrusSessionRefresherTest {
             }
         }
         val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
-        refresher.recordActivity()
+        refresher.recordSuccessfulLogin()
         now += LibrusSessionRefresher.DEFAULT_IDLE_THRESHOLD_MILLIS
 
         assertEquals(LibrusSessionRefreshResult.NotRefreshed, refresher.refresh(gateway))
