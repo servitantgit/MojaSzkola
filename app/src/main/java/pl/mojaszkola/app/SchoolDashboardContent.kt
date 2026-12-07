@@ -630,10 +630,11 @@ private fun TimetableContent(
                 }
             ) {
                 if (timetable == null) {
+                    val iconTint = MaterialTheme.colorScheme.onSurface
                     Canvas(Modifier.size(24.dp)) {
                         val stroke = 2.dp.toPx()
                         val centerX = size.width / 2f
-                        val color = MaterialTheme.colorScheme.onSurface
+                        val color = iconTint
                         drawLine(color, Offset(centerX, size.height * 0.12f), Offset(centerX, size.height * 0.62f), stroke, cap = StrokeCap.Round)
                         drawLine(color, Offset(size.width * 0.30f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
                         drawLine(color, Offset(size.width * 0.70f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
