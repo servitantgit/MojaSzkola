@@ -331,9 +331,7 @@ private fun OverviewContent(
         calculateTodayLessonProgress(todayLessons, currentTime)
     }
     val substitutions = timetable?.days?.values?.flatten().orEmpty().count { it.substitution }
-    val upcomingTasks = splitHomeworkItems(homework).currentAndFuture
-        .sortedBy { it.date.ifBlank { "9999" } }
-        .take(3)
+    val upcomingTasks = splitHomeworkItems(homework, nearestFirst = true).currentAndFuture.take(3)
     val latestGrades = sortGradesNewestFirst(grades).take(3)
     val updatedAt = dashboardFreshness.values.filterNotNull().maxOrNull()
     val firstName = childName.substringBefore(" ").ifBlank { stringResource(R.string.student_fallback) }
