@@ -684,6 +684,7 @@ private fun MojaSzkolaApp(
                         onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
+                        onOpenTasks = { kind -> selectedHomeworkKind = kind; dashboardTab = 3 },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
                         activeAccountId = activeAccountId,
