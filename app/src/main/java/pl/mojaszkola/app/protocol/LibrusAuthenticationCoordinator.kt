@@ -90,7 +90,9 @@ class LibrusAuthenticationCoordinator(
 
     /** Renews an idle Synergia session without asking for the user's password. */
     fun refreshSession(): LibrusSessionRefreshResult {
-        val catalog = availableCatalog() ?: return LibrusSessionRefreshResult.Unavailable
+        val catalog = availableCatalog(loadCachedCatalog)
+            ?: availableCatalog(loadCatalog)
+            ?: return LibrusSessionRefreshResult.Unavailable
         return refreshSessionAction(catalog)
     }
 
