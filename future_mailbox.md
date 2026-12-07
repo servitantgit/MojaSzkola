@@ -97,8 +97,7 @@
 ### 4.2 Librusek — еталон читання
 
 Репозиторій: https://github.com/SimonB50/librusek  
-Файли, які були визначені для дослідження:
-- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts
+Файли, які були визначені для дослідження:- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts
 - https://github.com/SimonB50/librusek/blob/master/src/client/request.ts
 - https://github.com/SimonB50/librusek/blob/master/src/client/paths.ts
 
@@ -197,8 +196,7 @@
 2. Для кожного redirect hop обробляти Location і Set-Cookie до переходу на наступний URL.
 3. Перевірити domain/path matching та збереження cookies окремо для кожного host.
 4. Розрізняти HTTP 200 з авторизованим вмістом і HTTP 200 із access-denied/login HTML.
-5. Не виставляти `wiadomosciReady=true` до успішного завершення поштового bootstrap і позитивного inbox probe.
-6. `/api/me` використовувати як діагностичну/додаткову перевірку поштової сесії, а не єдину умову готовності.
+5. Не виставляти `wiadomosciReady=true` до успішного завершення поштового bootstrap і позитивного inbox probe.6. `/api/me` використовувати як діагностичну/додаткову перевірку поштової сесії, а не єдину умову готовності.
 7. Не робити AutoLoginToken обов'язковим, доки upstream реалізація не підтверджує його обов'язковість для цього flow.
 8. Не робити безкінечних повторів: один контрольований recovery цикл, потім чітка помилка з діагностикою.
 9. Не видаляти працездатний механізм входу Synergia і не змінювати сторонні функції застосунку.
@@ -297,7 +295,6 @@ Unit-тести мають покривати:
 
 
 ## 2026-12-07 — повний OAuth-вхід: обов'язковий Grant та активація Synergia
-
 Аудит LibrusLoginClient.kt проти SimonB50/librusek/src/client/auth.ts і src/client/paths.ts виявив дві пропущені частини реального входу:
 
 - Librusek окремо відкриває GET /OAuth/Authorization?client_id=46 перед POST із логіном/паролем. У MojaSzkola цього GET не було.
@@ -359,3 +356,139 @@ Unit-тести мають покривати:
 Для включення commit `fcadc3e03644472c3724d9c1216865c21d7affb0` піднято `versionName` до `0.1.74` та `versionCode` до `76`. Зміна OAuth redirect chain має успішний CI: workflow #907, commit `fcadc3e`, job build завершився success. На реальному пристрої ця зміна ще не перевірена; поштовий доступ не підтверджено.
 
 Commit з версією: `999fc6478664889eeadb81e6fb5c6a084df8485b`. Release-trigger commit: `7da0b2c43df20051b40362de0bbcb54b58d5b943`. Штатний workflow має виконати `assembleDebug`, `testDebugUnitTest`, підготовку постійного signing keystore із GitHub Secrets, `assembleRelease`, перевірку підпису, створення APK та SHA-256 і публікацію тегу `v0.1.74` у `servitantgit/MojaSzkola-releases`. Реліз вважати завершеним лише після перевірки workflow success та наявності обох assets у публічному релізі.
+
+## 2026-12-07 — нова базова специфікація: librus-synergia 0.3.33
+
+### Джерело та фіксація версії
+
+Основний актуальний протокольний орієнтир замінено з попередніх старих клієнтів на:
+- PyPI: https://pypi.org/project/librus-synergia/0.3.33/
+- upstream repository: https://github.com/MichalZaniewicz/librus-synergia
+- зафіксована ревізія вихідного коду: 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c
+- Authentication docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/authentication.md
+- Messages docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md
+- implementation: src/librus_synergia/client.py, src/librus_synergia/const.py.
+
+PyPI attestation підтверджує, що версія 0.3.33 опублікована з вказаної upstream ревізії 2026-11-18. Це актуальний на 2026-12-07 community client, але не офіційний API Librus. Він не є runtime-залежністю MojaSzkola: протокол переноситься в Kotlin незалежно.
+
+### Встановлені факти з upstream коду та документації
+
+1. **Login flow суттєво простіший за поточний MojaSzkola flow.** Upstream виконує:
+   - GET https://synergia.librus.pl/loguj/portalRodzina, redirects вимкнені; обов'язково читає Location.
+   - GET отриманого Authorization URL на api.librus.pl, redirects вимкнені; цей крок встановлює API-side cookies.
+   - POST https://api.librus.pl/OAuth/Authorization?client_id=46 з form action=login&login=...&pass=... і browser-like XHR headers з LOGIN_HEADERS.
+   - Успішна відповідь POST — JSON з goTo, типовий шлях /OAuth/Authorization/2FA?client_id=46.
+   - goTo резолвиться відносно https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata; усі подальші Location проходяться вручну як GET, з тим самим cookie jar, максимум 10 hops.
+   - Після завершення ланцюга обов'язково має існувати oauth_token для synergia.librus.pl.
+
+2. Upstream flow **не виконує як окремі обов'язкові кроки** MojaSzkola PerformLogin → Grant → TokenInfo → UserInfo → /Me. Не можна примусово вставляти ці старі/додаткові кроки у новий flow без окремого доказу. У поточному MojaSzkola це зайві кроки, що можуть ламати послідовність і повинні бути прибрані або винесені з login success path. Після redirect chain перевірка наявності oauth_token — upstream критерій login handshake; захищений /Me можна лишити як окремий тест сесії після handshake, але не як привід змінювати послідовність OAuth.
+
+3. **Headers мають значення.** Upstream використовує Accept, Accept-Language, Cache-Control, Origin, Pragma, Referer, Sec-Fetch-Dest/Mode/Site, User-Agent і X-Requested-With. Поточний Kotlin transport потрібно звірити по кожному заголовку та не додавати зайві заголовки до наступних redirect GET.
+
+4. **DeviceCookie обов'язково зберігати.** Cookie DeviceCookie належить api.librus.pl, має Path=/OAuth і довгий Max-Age (близько року). Якщо snapshot формується лише через cookies для root URL https://api.librus.pl/, cookie буде пропущена. Upstream обходить увесь cookie jar і зберігає allowlisted cookie names разом із domain та path. Вона вважається маркером відомого пристрою і, ймовірно, допомагає уникати captcha/2FA; причинність позначена upstream як ймовірна, не доведена. Перевірити Kotlin snapshot/export/import, щоб DeviceCookie переживала перезапуск і зберігала Path=/OAuth.
+
+5. **Refresh token — це cookie renewal, не OAuth refresh-token grant.** GET https://synergia.librus.pl/refreshToken успішний тільки якщо відповідь HTTP 200 і саме ця відповідь встановила новий oauth_token. HTTP 200 без нового cookie — невдача. Upstream намагається оновити сесію перед запитом після 8 хвилин без активності, а після невдалого refresh не повторює його 30 хвилин. У MojaSzkola реальні логи показували 401 на refresh; це не можна «виправити» прийняттям порожнього 200 або простим перевірянням старого cookie. Треба знайти різницю в початковому cookie jar, DeviceCookie, headers, redirect policy і стані login.
+
+6. **Пошта — окрема сесія.** GET https://synergia.librus.pl/wiadomosci3 запускається з основним cookie jar і встановлює cookies для wiadomosci.librus.pl. Сесія пошти живе окремо і може протухати значно швидше за Synergia.
+
+7. **Brak dostępu має окреме значення.** Upstream документація вказує, що текст Brak dostępu у bootstrap означає, що школа може не мати ввімкненого модуля повідомлень. Це нормальний результат для такого акаунта, а не автоматичний доказ протухлої сесії. У MojaSzkola цей стан потрібно відрізняти від login HTML, помилки SSO та успішного bootstrap.
+
+8. **Recovery пошти має бути вузьким та обмеженим.**
+   - На 401/403/інший 4xx (крім 404) від поштового API: один повторний bootstrap /wiadomosci3 і повтор того самого API-запиту.
+   - Якщо повтор знову 401 (або bootstrap після нього виявив Brak dostępu/ознаку мертвої основної сесії): один повний login, bootstrap і ще один retry.
+   - Після цього зупинитися з класифікованою помилкою; не виконувати циклічні full login.
+   - 404 означає відсутній endpoint/mailbox, а не автоматичну причину для re-login. 429/5xx/network/timeout не повинні запускати парольний login без окремої підстави.
+   - Паралельні mailbox requests мають спільно використовувати один bootstrap/refresh, а не одночасно логінити акаунт.
+
+9. **Endpoints підтверджені документацією та upstream кодом:**
+   - GET /api/inbox/unreadMessagesCount
+   - GET /api/<mailbox>/messages?limit=10[&unreadOnly=1]; відповідь може бути {"data":[...],"total":N} або bare JSON array для окремих mailbox.
+   - GET /api/<mailbox>/messages/{id}; відкриття повідомлення позначає його прочитаним.
+   - GET /api/me — окрема поштова ідентичність, корисна для діагностики, але не є bootstrap gate.
+   - GET /api/outbox/messages
+   - recipients: /receivers/types?includeClass=true, /receivers/groups/school-employees?receiverType=..., /receivers/student-subjects, inbox senders та outbox receivers.
+   - reply: POST /api/messages/reply, live-confirmed upstream. New message: POST /api/messages, upstream описує request shape, але в документації live-send ще не підтверджено. Не переносити невикористані delete/withdraw/archive/attachment endpoints без окремого дозволу.
+
+### Звірка з MojaSzkola main (стан на початок цього етапу)
+
+Перевірені файли:
+- app/src/main/java/pl/mojaszkola/app/protocol/LibrusLoginClient.kt — SHA 33252c7f1b8cfac3f55fb7c4a5a19eeeed365c25.
+- app/src/main/java/pl/mojaszkola/app/protocol/LibrusMessagesClient.kt — SHA 4013785b4b052c84ae8f42e607359b35ebcd0542.
+- app/src/main/java/pl/mojaszkola/app/protocol/LibrusAuthenticationTransport.kt — SHA 4903509243f117e77e09cc028f6d9f9d53d4496d.
+- app/src/main/java/pl/mojaszkola/app/protocol/LibrusCookieJar.kt — SHA 20ee1354afabde859db7a1353be087b72ca6b4a6.
+
+Встановлено читанням коду:
+- Kotlin login зараз виконує portal warm-up, окремий authorization warm-up, credential POST, ручне проходження Location/goTo, потім обов'язкові 2FA/PerformLogin/Grant/TokenInfo/UserInfo/Me. Це не відповідає зафіксованому flow librus-synergia 0.3.33.
+- LibrusMessagesClient і далі реалізує старий AutoLoginToken handoff / API-root activation flow, тоді як актуальний upstream використовує основну сесію cookie jar + GET /wiadomosci3 bootstrap і контрольований retry.
+- Cookie jar окремо трекає cookies поштового домену. Snapshot codec та session persistence ще треба перевірити на фактичне збереження DeviceCookie з Path=/OAuth; на цьому етапі це не позначається ні як наявне, ні як відсутнє.
+- Попередня діагностика користувача підтверджує, що /refreshToken відповідав 401, /wiadomosci3 повертав 200 access-denied HTML, а inbox API — 401. Причину цих відмов новий upstream опис пояснює можливими розбіжностями сесії/куків, але не доводить конкретну причину для цього акаунта.
+
+### Затверджені перевірені кроки та пастки
+
+**Вже перевірено і не повторювати без нової причини:**
+- різна кількість cookies (0, 1, 5/6) не виправляла 401;
+- просте копіювання Synergia cookies у messages host не виправляло 401;
+- /api/me або Synergia /Me не доводять доступ до inbox;
+- /wiadomosci2, /wiadomosci3, /nowy/inbox з HTTP 200 самі по собі не доводять авторизовану поштову сесію;
+- /Auth/AutoLoginToken на перевіреному Synergia root давав 404;
+- три експериментальні способи auth у діагностичній панелі не дали успішного inbox JSON;
+- попередній OAuth credential POST redirect fix fcadc3e має green CI, але ще не пройшов окремого device test до цього нового протокольного аудиту.
+
+**Пастки нового протоколу:**
+- DeviceCookie має Path=/OAuth; root-only cookie snapshot її губить.
+- goTo треба резолвити відносно Authorization URL із query response_type=code&scope=mydata, а не довільного root.
+- redirect chain треба проходити manual, з одним jar і збереженням Set-Cookie кожного hop.
+- Brak dostępu = можлива відсутність модуля в школі, не синонім expired session.
+- mail cookie окрема та може протухати незалежно від Synergia.
+- голий HTTP 200, порожнє тіло або HTML не дорівнюють успіху JSON endpoint.
+- не запускати парольний login при 404/429/5xx/network timeout; recovery має бути обмеженим.
+- одна сесія/один cookie jar на акаунт; не ділити jar між дитячими акаунтами.
+- не логувати значення cookie, пароль, токен, повний query із секретом або вміст повідомлень.
+
+### Нова дорожня карта реалізації (виконувати послідовно)
+
+**Крок 1 — виправити session persistence до протокольних змін**
+- перевірити cookie snapshot/export/import і encryption;
+- додати збереження allowlisted DeviceCookie з доменом api.librus.pl та Path=/OAuth;
+- додати тести на Path matching, round-trip snapshot та імпорт;
+- не змінювати формат збереження так, щоб втрачалися чинні cookies або offline cache.
+
+**Крок 2 — привести Synergia login до upstream 0.3.33**
+- portal GET із ручним Location;
+- authorization URL GET із Location;
+- credential POST з повним набором LOGIN_HEADERS;
+- JSON goTo resolve проти authorization URL з scope;
+- manual GET redirect chain до terminal response (максимум 10);
+- обов'язковий критерій: новий oauth_token на synergia.librus.pl;
+- прибрати стару примусову послідовність PerformLogin/Grant/TokenInfo/UserInfo із login handshake, якщо немає незалежного поточного доказу що вона потрібна;
+- окремо перевірити /Me після handshake для app session validation, але не вбудовувати це у OAuth redirect sequence.
+- Додати тести на кожен проміжний Set-Cookie, 302/303, goTo relative resolution, loop/hop cap, missing oauth_token, captcha marker і повний request header set.
+
+**Крок 3 — виправити refresh lifecycle**
+- refresh only after idle threshold / on relevant 401;
+- success тільки коли response HTTP 200 і саме response встановив новий oauth_token;
+- persist rotated cookies, включно DeviceCookie;
+- після невдачі не повторювати refresh безкінечно (cooldown);
+- не приймати старий cookie як proof of refresh success.
+
+**Крок 4 — переписати mailbox bootstrap/recovery на актуальний API**
+- основна session jar → GET /wiadomosci3;
+- класифікувати body: access-to-module denied vs login/expired vs valid bootstrap;
+- поштовий API викликати на окремому host із cookie jar, який прийняв Set-Cookie bootstrap;
+- 401/403/other 4xx except 404 → один bootstrap + retry;
+- повторний 401 → один full login + bootstrap + retry;
+- 404, 429, 5xx, network/timeout класифікувати без password-login loop;
+- /api/me залишити лише додатковою діагностикою;
+- inbox success визначати лише валідним JSON з коректним envelope/list parse; приймати підтверджену bare-array форму для тих mailbox, де вона реально буває.
+
+**Крок 5 — тестова матриця та реальна перевірка**
+- unit tests для всіх login, cookie, refresh, bootstrap, retry і error branches;
+- regression test на те, що DeviceCookie survives app restart;
+- перевірити, що діагностика не містить секретів;
+- CI green;
+- штатний підписаний Release лише після code review і тестів;
+- на пристрої спершу перевірити login/refresh та inbox; після позитивного inbox окремо перевірити sent/detail/recipient/reply. Не вважати відправлення нового листа підтвердженим без окремого безпечного тесту.
+
+### Історія цього оновлення
+
+Джерела переглянуті в upstream ревізії 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c; release metadata 0.3.33 підтверджена PyPI. Цей запис є документаційним аудитом. Код MojaSzkola ще не змінено в межах цього етапу; CI та device result для нового flow ще відсутні.
