@@ -339,3 +339,8 @@ Mailbox localization was extended to cover the client-side validation and reject
 The three filter chips in the Tasks destination use full localized labels instead of count-based plural phrases. Homework uses `homework_title`, tests use `exams_title`, and school notices use `school_notices`. The chips no longer receive equal one-third widths; their row supports horizontal scrolling so labels are not clipped on narrow displays. Existing Polish base strings and Ukrainian overrides already provide the correct wording, including `Ogłoszenia` and `Оголошення`, so no string-resource edits were necessary.
 
 Implementation: `5e416f97a2740bed3caa807736fafe9a41a0d4c8`. Version `0.1.76` / versionCode `78`: `3a5b18f2554bb1f282c6cad60ab8dab121454c7e`. Changelog: `20f458617734aaea5fb2fcee46d87e201a3e2c3c`. Android CI runs #1015–#1019 were triggered for the implementation, version, changelog, and documentation commits and were still in progress at this checkpoint. The release workflow will also run `assembleDebug` and `testDebugUnitTest` before creating the signed release APK. The UI change has not been confirmed on a real device yet.
+
+
+### Release verification: 0.1.76 (2026-12-07)
+
+MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was successfully built and published by Android workflow #1022 (run ID `47788588979`), triggered by commit `afae07ae719298e373d7b2f9480f9049bf929a45`. The workflow passed `assembleDebug`, `testDebugUnitTest`, `assembleRelease`, and `jarsigner -verify`. The public release contains `mojaszkola-0.1.76.apk` and its SHA-256 file at https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.76. The UI label fix is build-verified but has not yet been confirmed on a real device.
