@@ -414,20 +414,29 @@ class AppContainer(
     /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
     private fun accountTransport(
         accountId: LibrusAccountId,
-        mailboxDiagnostics: Boolean = false
+        mailboxDiagnostics: Boolean = false,
+        trackActivity: Boolean = true
     ): LibrusAuthenticationTransport {
         val cookieJar = accountRuntime(accountId).cookieJar
+        val activityCallback = if (trackActivity) {
+            { accountSessionRefresher(accountId).recordActivity() }
+        } else null
         return if (mailboxDiagnostics) {
-            LibrusAuthenticationTransport(cookieJar, LibrusMailboxDebugLogger::logExchange, mailboxUserAgent)
+            LibrusAuthenticationTransport(
+                cookieJar,
+                LibrusMailboxDebugLogger::logExchange,
+                mailboxUserAgent,
+                activityCallback
+            )
         } else {
-            LibrusAuthenticationTransport(cookieJar)
+            LibrusAuthenticationTransport(cookieJar, onResponse = activityCallback)
         }
     }
 
     /** One persistent refresh policy per account, shared by sync and mailbox requests. */
     private fun accountSessionRefresher(accountId: LibrusAccountId): LibrusSessionRefresher =
         accountSessionRefreshers.computeIfAbsent(accountId) { id ->
-            LibrusSessionRefresher(accountRuntime(id).cookieJar, accountTransport(id))
+            LibrusSessionRefresher(accountRuntime(id).cookieJar, accountTransport(id, trackActivity = false))
         }
 
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
@@ -481,7 +490,7 @@ class AppContainer(
                 librusAccountRegistry.snapshot().accounts.size < 3) { "Maximum number of Librus accounts reached" }
             try {
                 accountCoordinator(accountId).login(login, password)
-                accountSessionRefresher(accountId).recordActivity()
+                accountSessionRefresher(accountId).recordSuccessfulLogin()
             } catch (error: Exception) {
                 accountRuntime(accountId).clear()
                 accountSessionRefreshers.remove(accountId)
