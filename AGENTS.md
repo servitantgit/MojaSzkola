@@ -144,3 +144,10 @@ Release result: MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was succes
 - Implementation commits: bcc5d1eca87e9397a99d72ea0a9f6b7e0a818123 (individual refresh controls and result handling), aa08a9edf0871f963254243feffa9682e2bd3e7f (localized, per-row accessibility description), and 712ea63ba245e94fa93c5fa5a4f770c1a67855cf (keep the list expanded and show the mailbox-test reminder).
 - CI history: workflow #1066 (run 47831279282) failed at Kotlin compilation because a composable string lookup was placed inside the non-composable semantics lambda. This was corrected in aa08a9e; workflow #1067 (run 47831598571) passed assembleDebug and testDebugUnitTest. Final source commit 712ea63 passed the same gates in workflow #1068 (run 47831973029).
 - No mailbox transport/authentication code was changed. No release was created and no real-device test has yet been performed. The user must verify mailbox access on-device after each individual refresh.
+
+
+### Release 0.1.78 trigger (2026-12-07)
+
+- User approved publishing the isolated synchronization-module refresh controls after successful source CI #1069 for `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25`.
+- Release target: `0.1.78` (`versionCode 80`). The release workflow must independently run debug build/unit tests, assemble the permanently signed release APK, verify its signature, and publish the APK plus SHA-256 to `servitantgit/MojaSzkola-releases`.
+- This entry records the release request/trigger only; publication is confirmed only after the GitHub Actions workflow succeeds.
