@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -12,9 +13,10 @@ sealed interface LibrusSessionRefreshResult {
 }
 
 /**
- * Renews the short-lived Synergia OAuth cookie. A refresh is accepted only
- * when the HTTP response itself sets oauth_token; response-body lookalikes
- * are deliberately ignored. One instance must be shared per account.
+ * Renews the short-lived Synergia OAuth cookie. Librus may return oauth_token
+ * either as Set-Cookie or in the refresh response body. Body tokens are stored
+ * as host-only Synergia cookies, matching the observed working web client flow.
+ * One instance must be shared per account.
  */
 class LibrusSessionRefresher(
     private val cookieJar: LibrusCookieJar,
@@ -77,11 +79,29 @@ class LibrusSessionRefresher(
             return@synchronized LibrusSessionRefreshResult.Unavailable
         }
 
-        val tokenWasSetByResponse = response.setCookieNames.any {
-            it.equals(OAUTH_TOKEN_COOKIE, ignoreCase = true)
+        val bodyToken = extractOauthToken(response.body)
+        if (!bodyToken.isNullOrBlank()) {
+            runCatching {
+                cookieJar.saveFromResponse(
+                    REFRESH_URL,
+                    listOf(
+                        Cookie.Builder()
+                            .name(OAUTH_TOKEN_COOKIE)
+                            .value(bodyToken)
+                            .hostOnlyDomain(SYNERGIA_HOST)
+                            .path("/")
+                            .secure()
+                            .httpOnly()
+                            .build()
+                    )
+                )
+            }
         }
+        val tokenWasReturned = response.setCookieNames.any {
+            it.equals(OAUTH_TOKEN_COOKIE, ignoreCase = true)
+        } || !bodyToken.isNullOrBlank()
         val refreshed = response.statusCode == 200 &&
-            tokenWasSetByResponse &&
+            tokenWasReturned &&
             cookieJar.hasCookie(gatewayUrl, OAUTH_TOKEN_COOKIE) &&
             cookieJar.hasRequiredSessionCookies(gatewayUrl)
 
@@ -96,11 +116,23 @@ class LibrusSessionRefresher(
         }
     }
 
+    private fun extractOauthToken(body: String?): String? {
+        if (body.isNullOrBlank()) return null
+        val match = OAUTH_TOKEN_PATTERN.find(body)?.groupValues?.getOrNull(1)?.trim()
+            ?: return null
+        return match.takeIf { it.length in 1..4096 && it.none(Char::isWhitespace) }
+    }
+
     companion object {
         val REFRESH_URL: HttpUrl = "https://synergia.librus.pl/refreshToken".toHttpUrl()
         const val DEFAULT_IDLE_THRESHOLD_MILLIS = 8 * 60 * 1000L
         const val DEFAULT_SESSION_REFRESH_AFTER_MILLIS = 2 * 60 * 60 * 1000L
         const val DEFAULT_FAILED_REFRESH_COOLDOWN_MILLIS = 30 * 60 * 1000L
         private const val OAUTH_TOKEN_COOKIE = "oauth_token"
+        private const val SYNERGIA_HOST = "synergia.librus.pl"
+        private val OAUTH_TOKEN_PATTERN = Regex(
+            """oauth_token["']?\s*[:=]\s*["']([^"']+)""",
+            RegexOption.IGNORE_CASE
+        )
     }
 }
