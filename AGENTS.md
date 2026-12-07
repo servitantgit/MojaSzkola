@@ -204,3 +204,14 @@ If an earlier assistant message conflicts with this procedure, this procedure an
 - Release workflow #1070, run ID `47838348573`, completed with conclusion `success`. All release steps passed, including debug build/unit tests, signed release build, signature verification, public-repository credential check, and GitHub Release publish.
 - Public release URL: https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.78
 - Workflow #1070 logs explicitly confirmed the existing release was found, both old assets were replaced, and both new assets uploaded successfully: `mojaszkola-0.1.78.apk` and `mojaszkola-0.1.78.apk.sha256`. The action reported `Release ready` at the public URL. A GitHub Fetch API lookup returned 404 despite the successful authenticated publish action/log; the publish log is the evidence for the release and exact asset upload in this run.
+
+
+
+### Release 0.1.79 preparation (2026-12-07)
+
+- User requested the next production release specifically as `0.1.79`; do not publish or label it `0.1.78`.
+- Last verified production release remains `0.1.78` (`versionCode 80`), published by workflow #1070 as recorded above. The exact target release lookup for `v0.1.79` returned 404, and the source repository has no `v0.1.79` tag.
+- Target for this release: `versionName 0.1.79`, `versionCode 81`, tag `v0.1.79`, title `MojaSzkola 0.1.79`, assets `mojaszkola-0.1.79.apk` and `mojaszkola-0.1.79.apk.sha256`.
+- Feature scope carried forward from 0.1.78: independent refresh controls for profile, class, timetable, grades, and homework, plus the compact mailbox toolbar. No mailbox authentication/transport change is included.
+- The underlying feature commit `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25` has successful Android CI #1069 (run ID `47832417829`). Version bump commit: `a9e432f6ca66d20b70820eb982609d519c203a09`; changelog commit: `c447f09bd19a2cf7adec1758ff689d22fddcc0d4`.
+- Release is pending. Before publication, confirm CI for the exact final source state and follow every step in the mandatory release procedure. Do not treat this preparation record or the earlier 0.1.78 workflow as proof that 0.1.79 has been published.
