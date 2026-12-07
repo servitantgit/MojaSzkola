@@ -368,3 +368,12 @@ Implementation commits: `860fb555e075d200e4ed6fc8d4bfa11413a0219f`, `be9913dccc7
 - Includes the short homework tab label and icon-only timetable week download/refresh action documented above.
 - Source CI #1040 passed build and unit tests; follow-up documentation CI #1041 and #1042 also passed. Release workflow must independently rebuild, run tests, assemble the signed release APK, verify its signature, and publish to `servitantgit/MojaSzkola-releases`.
 - No real-device verification has been performed.
+
+
+## Isolated synchronization-module diagnostics (2026-12-07)
+
+Settings exposes an individual refresh icon beside each of its five existing freshness rows: profile, class, timetable, grades, and tasks/homework. The action sends only that module's repository request through the selected account's existing cookie jar. It deliberately skips the common full-sync session restore, OAuth refresh, session validation, and saved-credential re-login preflight, and it does not call the mailbox client. This allows the user to run one data module, switch to Mailbox, and check whether that request alone changes mailbox access before running the next module. The expanded freshness list remains open and displays a localized reminder to check the mailbox between steps.
+
+The homework action uses the already cached timetable to derive the teacher/subject map; it does not fetch the timetable as an additional request. The five controls mirror the five rows already shown in Settings. Full synchronization also fetches the school-notices (announcements) feed separately, but that feed is not represented in the existing five-row list and is not part of these individual controls. If none of the five isolated requests restores mailbox access, the next candidates are the common full-sync session preflight or the separate announcements request; the diagnostic controls intentionally do not conflate those with the five visible rows.
+
+Implementation commits: bcc5d1eca87e9397a99d72ea0a9f6b7e0a818123, aa08a9edf0871f963254243feffa9682e2bd3e7f, and 712ea63ba245e94fa93c5fa5a4f770c1a67855cf. CI #1066 (run 47831279282) caught a Compose compilation error in the first version; the semantics description was moved to a composable scope. CI #1067 (run 47831598571) and final-source CI #1068 (run 47831973029) both passed assembleDebug and testDebugUnitTest. Mailbox transport/authentication is unchanged. No release or real-device verification has been performed.

@@ -133,3 +133,14 @@ Release result: MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was succes
 - Before any visual redesign task, read `NewUI.md` in full. It is the canonical, continuously maintained product/design brief and progress log for the MojaSzkola redesign.
 - Do not treat cosmetic edits to the existing screens as completion of the redesign. Follow the staged plan and definition of done in `NewUI.md`.
 - After every UI implementation stage, update `NewUI.md` with actual screen/file changes, commit SHA, tests/CI, device verification, and remaining work. Keep planned and implemented work clearly distinguished.
+
+
+### 2026-12-07 isolated synchronization-module refresh controls
+
+- Added icon-only individual refresh actions to the five existing Settings freshness rows: profile, class, timetable, grades, and tasks/homework. The expanded list stays open during the test sequence and includes a localized reminder to check the mailbox after each update before starting the next one.
+- Each action calls only its selected module repository using the active account's existing cookie jar. It deliberately bypasses the common full-sync session restore/refresh/validation/re-login preflight and does not invoke the mailbox client, so the selected data request can be tested independently for side effects on the shared session.
+- The homework action derives its teacher/subject mapping from the already cached timetable; it does not refresh the timetable as a hidden prerequisite.
+- The five controls correspond to the five existing freshness rows. The full-sync implementation also fetches school notices (announcements) separately; that sixth feed is not represented by the existing five-row list and is not included in the independent controls.
+- Implementation commits: bcc5d1eca87e9397a99d72ea0a9f6b7e0a818123 (individual refresh controls and result handling), aa08a9edf0871f963254243feffa9682e2bd3e7f (localized, per-row accessibility description), and 712ea63ba245e94fa93c5fa5a4f770c1a67855cf (keep the list expanded and show the mailbox-test reminder).
+- CI history: workflow #1066 (run 47831279282) failed at Kotlin compilation because a composable string lookup was placed inside the non-composable semantics lambda. This was corrected in aa08a9e; workflow #1067 (run 47831598571) passed assembleDebug and testDebugUnitTest. Final source commit 712ea63 passed the same gates in workflow #1068 (run 47831973029).
+- No mailbox transport/authentication code was changed. No release was created and no real-device test has yet been performed. The user must verify mailbox access on-device after each individual refresh.
