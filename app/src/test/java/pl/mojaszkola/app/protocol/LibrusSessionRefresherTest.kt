@@ -130,6 +130,48 @@ class LibrusSessionRefresherTest {
     }
 
     @Test
+    fun forcedRefreshBypassesIdleThresholdButStillHonorsFailureCooldown() {
+        var now = 1_000L
+        var refreshCalls = 0
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            refreshCalls++
+            if (refreshCalls == 1) {
+                LibrusAuthenticationHttpResponse(401, "", "text/plain", null, request.url)
+            } else {
+                saveRefreshedCookies(jar, request.url)
+                LibrusAuthenticationHttpResponse(
+                    200, "", "text/plain", null, request.url,
+                    setCookieNames = setOf("oauth_token", "SDZIENNIKSID")
+                )
+            }
+        }
+        val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
+        refresher.recordActivity()
+
+        assertEquals(
+            LibrusSessionRefreshResult.NotRefreshed,
+            refresher.refresh(gateway, force = true)
+        )
+        assertEquals(1, refreshCalls)
+
+        now += 5 * 60 * 1000L
+        assertEquals(
+            LibrusSessionRefreshResult.NotRefreshed,
+            refresher.refresh(gateway, force = true)
+        )
+        assertEquals(1, refreshCalls)
+
+        now += LibrusSessionRefresher.DEFAULT_FAILED_REFRESH_COOLDOWN_MILLIS -
+            5 * 60 * 1000L
+        assertEquals(
+            LibrusSessionRefreshResult.Refreshed,
+            refresher.refresh(gateway, force = true)
+        )
+        assertEquals(2, refreshCalls)
+    }
+
+    @Test
     fun reportsNetworkFailureWithoutInvalidatingSession() {
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
         val executor = LibrusAuthenticationExecutor { throw IOException("offline") }
