@@ -117,8 +117,7 @@
 ### 4.4 Інші проєкти
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
-- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkolaПопередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.
-2. Помилки `bootstrapWiadomosciToken()` можуть зводитися до загального `outcome=error`, втрачаючи точний етап і HTTP-контекст.
+- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkolaПопередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.2. Помилки `bootstrapWiadomosciToken()` можуть зводитися до загального `outcome=error`, втрачаючи точний етап і HTTP-контекст.
 3. `ensureWiadomosci()` може позначати `wiadomosciReady = true` після HTTP 200, навіть якщо тіло `/wiadomosci2` або `/wiadomosci3` є сторінкою відмови.
 4. Потрібно перевірити, чи HTTP-клієнт автоматично проходить redirects, чи зберігає проміжні Set-Cookie, чи не втрачаються cookies між redirect hops.
 5. Потрібно перевірити, чи cookie jar ізолює cookies за доменом/path і чи не перезаписує однойменні cookies Synergia та Wiadomości.
@@ -237,8 +236,7 @@ Unit-тести мають покривати:
 ## 9. Історія змін та перевірок
 | Дата | Зміна/подія | Результат |
 |---|---|---|| 2026-12-06 | Створено цю дорожню карту на основі попередніх досліджень, поточного звіту з 54 подій та відомих результатів тестування паралельних застосунків | Використовується як робоча карта; наступні етапи фіксуються нижче |
-| 2026-12-06 | `e7649cbcc89163a6766aa1ac51ae95851a30803e`: SPA inbox/outbox/sent і probe-запити доповнено браузерним `sort=date:DESC`; Synergia HTML fallback тепер відхиляє login/access-denied замість успішної порожньої папки | Реалізацію змінено; проміжний CI #873 падав на застарілих очікуваннях тестів |
-| 2026-12-06 | `f3c21d89e3dee42046450b1cb15209cadaba5366`: оновлено регресійні тести для точного inbox URL і access-denied HTML | CI #874 успішний: усі unit-тести пройшли. Це не є підтвердженням авторизації на реальному акаунті |
+| 2026-12-06 | `e7649cbcc89163a6766aa1ac51ae95851a30803e`: SPA inbox/outbox/sent і probe-запити доповнено браузерним `sort=date:DESC`; Synergia HTML fallback тепер відхиляє login/access-denied замість успішної порожньої папки | Реалізацію змінено; проміжний CI #873 падав на застарілих очікуваннях тестів || 2026-12-06 | `f3c21d89e3dee42046450b1cb15209cadaba5366`: оновлено регресійні тести для точного inbox URL і access-denied HTML | CI #874 успішний: усі unit-тести пройшли. Це не є підтвердженням авторизації на реальному акаунті |
 | 2026-12-06 | Оновлено `docs/ARCHITECTURE.md` та `AGENTS.md`, щоб прибрати застарілий опис неповної реалізації та зафіксувати актуальні можливості й обмеження | Документація синхронізована з кодом; живий тест пошти ще не пройдено |
 | 2026-12-06 | `f5f661fefb2e0b06812777a6dc849cd536069112`: прибрано скидання вибраного API root під час повторної авторизації в `apiJson`, mailbox recovery та Synergia recovery | Вибраний root залишається незмінним протягом поточного mailbox flow, як вимагає parity contract |
 | 2026-12-06 | OAuth parity: `4b4d3a4ddce0af8c8b8330a8468eb98bbb35b469`, `6a91ece5833220421410838d901371f9447b2be4`, `c91aa30033cb4526e7cced85f4ead159688fb820` та відповідні тести | Додано `X-Baner`, обов'язковий `PerformLogin` перед `Grant`; заголовок `X-Baner` не передається далі redirect chain |
@@ -358,7 +356,6 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 4. **DeviceCookie обов'язково зберігати.** Cookie DeviceCookie належить api.librus.pl, має Path=/OAuth і довгий Max-Age (близько року). Якщо snapshot формується лише через cookies для root URL https://api.librus.pl/, cookie буде пропущена. Upstream обходить увесь cookie jar і зберігає allowlisted cookie names разом із domain та path. Вона вважається маркером відомого пристрою і, ймовірно, допомагає уникати captcha/2FA; причинність позначена upstream як ймовірна, не доведена. Перевірити Kotlin snapshot/export/import, щоб DeviceCookie переживала перезапуск і зберігала Path=/OAuth.
 
 5. **Refresh token — це cookie renewal, не OAuth refresh-token grant.** GET https://synergia.librus.pl/refreshToken успішний тільки якщо відповідь HTTP 200 і саме ця відповідь встановила новий oauth_token. HTTP 200 без нового cookie — невдача. Upstream намагається оновити сесію перед запитом після 8 хвилин без активності, а після невдалого refresh не повторює його 30 хвилин. У MojaSzkola реальні логи показували 401 на refresh; це не можна «виправити» прийняттям порожнього 200 або простим перевірянням старого cookie. Треба знайти різницю в початковому cookie jar, DeviceCookie, headers, redirect policy і стані login.
-
 6. **Пошта — окрема сесія.** GET https://synergia.librus.pl/wiadomosci3 запускається з основним cookie jar і встановлює cookies для wiadomosci.librus.pl. Сесія пошти живе окремо і може протухати значно швидше за Synergia.
 
 7. **Brak dostępu має окреме значення.** Upstream документація вказує, що текст Brak dostępu у bootstrap означає, що школа може не мати ввімкненого модуля повідомлень. Це нормальний результат для такого акаунта, а не автоматичний доказ протухлої сесії. У MojaSzkola цей стан потрібно відрізняти від login HTML, помилки SSO та успішного bootstrap.
@@ -477,8 +474,7 @@ Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0
 - CI for 55b7142 is pending at the time of this note. Do not mark the stage green until that run completes successfully.
 ### Mailbox protocol implementation now on main
 
-- LibrusMessagesClient no longer runs the old AutoLoginToken/API-root activation hand-off before the real mailbox API.
-- Initial mailbox access now bootstraps through GET Synergia /wiadomosci3 with the main session jar, then calls the real wiadomosci.librus.pl API.
+- LibrusMessagesClient no longer runs the old AutoLoginToken/API-root activation hand-off before the real mailbox API.- Initial mailbox access now bootstraps through GET Synergia /wiadomosci3 with the main session jar, then calls the real wiadomosci.librus.pl API.
 - Mail API 401/403/other 4xx except 404 gets one bootstrap and retry. A repeated 401 gets at most one saved-credential login, one bootstrap and one final retry. A 403/other 4xx after bootstrap does not start a password-login loop.
 - 404, 429, 5xx and network errors do not trigger password login.
 - Brak dostępu is classified separately as possible missing school module, not automatically as an expired session.
@@ -597,8 +593,7 @@ This forced-refresh extension is not yet CI-confirmed and has not been tested on
 A second line-by-line audit of the pinned upstream implementation found three details that need to be reflected before creating a test release:
 
 1. Upstream persists API-domain cookies by domain and name, not just DeviceCookie: api.librus.pl keeps DeviceCookie, DZIENNIKSID and SDZIENNIKSID. The current clearForNewLogin() preserves DeviceCookie but drops the two API-side companion cookies. Update it to preserve all three API-domain cookies with their exact paths, while clearing old Synergia and messages-domain session cookies so an old oauth_token cannot make a failed new login look successful.
-2. Upstream refresh policy has two triggers: idle for 8 minutes OR session age of 2 hours. The current Kotlin policy implements the 8-minute idle threshold and 30-minute failed-refresh cooldown, but not the 2-hour age-based refresh. Add a last successful login/refresh timestamp and refresh when either threshold is reached. A cold restored process should refresh once because its in-memory age timestamp is unknown.
-3. Upstream checks captcha markers on the credential POST response and each OAuth redirect response, not on the authorization warm-up response. Remove captcha scanning from the warm-up body to avoid rejecting a normal authorization page that merely loads captcha-related scripts.
+2. Upstream refresh policy has two triggers: idle for 8 minutes OR session age of 2 hours. The current Kotlin policy implements the 8-minute idle threshold and 30-minute failed-refresh cooldown, but not the 2-hour age-based refresh. Add a last successful login/refresh timestamp and refresh when either threshold is reached. A cold restored process should refresh once because its in-memory age timestamp is unknown.3. Upstream checks captcha markers on the credential POST response and each OAuth redirect response, not on the authorization warm-up response. Remove captcha scanning from the warm-up body to avoid rejecting a normal authorization page that merely loads captcha-related scripts.
 
 Pinned source evidence:
 - const.py: PERSISTED_COOKIE_NAMES includes DeviceCookie, DZIENNIKSID and SDZIENNIKSID for api.librus.pl.
@@ -635,3 +630,23 @@ CI #972 passed for the implementation commit 290928f. The latest source-audit co
 Release intent: publish the normal signed Android release to the public MojaSzkola-releases repository using the existing release workflow. This is for real-device validation through the app's in-app updater; it is not an ad-hoc/debug APK.
 
 Device verification is still outstanding. The release must not be described as a working mailbox until the user tests login, refresh and receives a parsed inbox JSON response. Any 401/403/Brak dostępu diagnostic must be recorded and compared against this roadmap.
+ 
+## 2026-12-07 — release 0.1.75 published
+
+- Version: 0.1.75
+- versionCode: 77
+- Public releases repository: servitantgit/MojaSzkola-releases
+- Tag: v0.1.75
+- Release workflow #979 completed successfully: https://github.com/servitantgit/MojaSzkola/actions/runs/47778897826
+- Debug build and unit tests passed.
+- Permanent release signing key was prepared successfully.
+- Signed release APK built successfully.
+- jarsigner signature verification passed.
+- Public releases repository credential check passed.
+- GitHub Release publishing step succeeded. The workflow uploaded mojaszkola-0.1.75.apk and mojaszkola-0.1.75.apk.sha256.
+
+This is the normal signed release intended for the in-app updater. It contains the current OAuth flow, API cookie preservation, idle/age/forced refresh policy, and the Wiadomosci bootstrap/recovery changes.
+
+### Device test is now the next gate
+
+No real-device mailbox result exists yet. The user must update through the app and test the mailbox. A successful login or HTTP 200 HTML page is not enough; success requires a parsed JSON inbox response and actual messages (or a valid empty-list JSON if the inbox is genuinely empty). Record the full redacted diagnostics and do not repeat already completed synthetic tests.
