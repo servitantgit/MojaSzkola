@@ -40,12 +40,22 @@ class LibrusLoginClient(
         var destinationHops = 0
 
         while (true) {
-            // Keep the credential POST redirect manual until the explicit OAuth steps finish.
-            val destination = if (response.statusCode in REDIRECT_STATUS_RANGE) null
-                else responseParser.parse(response.body, null).destination
+            // WolnaSzkola follows both JSON goTo and a manual credential-POST Location.
+            // Keep the POST itself manual, then follow each trusted destination as GET.
+            val destination = if (response.statusCode in REDIRECT_STATUS_RANGE) {
+                response.location?.let {
+                    LibrusRedirectResolver().resolve(
+                        response.finalUrl,
+                        it,
+                        followedRedirects = destinationHops,
+                        isRedirect = true
+                    )
+                }
+            } else {
+                responseParser.parse(response.body, null).destination
+            }
             if (destination == null || destination == response.finalUrl) {
-                val pendingPostRedirect = response.statusCode in REDIRECT_STATUS_RANGE && !response.location.isNullOrBlank()
-                if (response.statusCode !in SUCCESS_STATUS_RANGE && !pendingPostRedirect) {
+                if (response.statusCode !in SUCCESS_STATUS_RANGE) {
                     throw LibrusSessionNotEstablishedException(response.statusCode)
                 }
                 break

@@ -337,3 +337,18 @@ Unit-тести мають покривати:
 Під час перевірки з'ясовано, що штатний release workflow #903 уже успішно виконав підписання та публікацію версії 0.1.72 з попереднього commit 7a88bad4f9ee8d75e910d68052426ed7dc4e6184. Виправлення повного OAuth handshake з commit a108666eb257fd1a86a5cfcb15fdedd0fbd8af75 до цього релізу не входило.
 
 Для включення саме цих змін збільшено версію до 0.1.73 / versionCode 75. Наступний штатний реліз має збиратися з актуального main, включати повний OAuth handshake, бути підписаним постійним keystore і опублікованим у MojaSzkola-releases. Після публікації перевірити release asset та SHA-256. CI run #904 для a108666 успішний (assembleDebug, testDebugUnitTest); release build для цієї ревізії ще не виконувався.
+
+
+## 2026-12-07 — результат реального повторного входу та порівняння OAuth redirect chain
+
+Пристрій після повторного входу показав `/Me`, `Auth/TokenInfo` і `Auth/UserInfo` = 200, але поштовий API залишився 401. `refreshToken` = 401; `AutoLoginToken` на Synergia = 404; `/wiadomosci2` і `/wiadomosci3` = 200 із access-denied HTML; `wiadomosci.librus.pl/api/inbox/messages` = 401 навіть із 6 cookies. Це підтверджує окрему поштову відмову, а не відсутність Synergia-сесії.
+
+Порівняння актуального `adrbogacz/WolnaSzkola/src/librus/client.ts` і незалежного `emsi/librus_pyapi` (`0.2.0`, compatibility update 2026-03-28) виявило важливу розбіжність у credential POST redirect:
+
+- WolnaSzkola обробляє `Location` при POST 3xx і робить наступний GET, а також проходить кожен наступний redirect hop до завершення ланцюга (ліміт 10).
+- MojaSzkola позначала POST redirect як очікуваний, але виходила з циклу без GET на `Location`. Відповідно, проміжні OAuth redirects і cookies могли бути пропущені. Попередній тест закріплював саме цю помилкову поведінку.
+- `librus_pyapi` також явно вимагає завершення OAuth redirect chain та перевіряє наявність `oauth_token` на Synergia перед GET `/wiadomosci3`; після bootstrap очікує cookie домену `wiadomosci.librus.pl` і відхиляє текст `Brak dostępu`.
+
+Виправлено `LibrusLoginClient`: POST залишається manual redirect, але кожен 3xx `Location` тепер проходить через `LibrusRedirectResolver` і виконується як GET; JSON `goTo` продовжує оброблятися окремо. Redirect loop і hop limit збережені. Regression test замінено: він тепер вимагає GET на POST Location перед 2FA/PerformLogin/Grant. Це виправлення ще потребує CI та нового тесту на пристрої; воно не доводить, що Librus прийме handoff.
+
+Джерела: https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts ; https://github.com/emsi/librus_pyapi/blob/1dfbb98d20ba84b459cb32319d7e273279ee959f/librus_pyapi/__init__.py .

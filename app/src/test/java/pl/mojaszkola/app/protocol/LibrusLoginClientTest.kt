@@ -66,7 +66,7 @@ class LibrusLoginClientTest {
     }
 
     @Test
-    fun keepsCredentialPostRedirectManualUntilAfterTwoFactorAndPerformLogin() {
+    fun followsManualCredentialPostLocationAsGetBeforeCompletingOAuth() {
         val jar = LibrusCookieJar()
         val executor = RecordingExecutor { request ->
             when {
@@ -78,6 +78,8 @@ class LibrusLoginClientTest {
                     jar.saveFromResponse(apiUrl, sessionCookies())
                     LibrusAuthenticationHttpResponse(302, "", "text/html", "https://synergia.librus.pl/gateway/", apiUrl)
                 }
+                request.url.encodedPath == "/gateway/" ->
+                    LibrusAuthenticationHttpResponse(200, """{"status":"ok"}""", "application/json", null, request.url)
                 request.url.encodedPath == "/OAuth/Authorization/2FA" ->
                     LibrusAuthenticationHttpResponse(200, "2fa", "text/html", null, request.url)
                 request.url.encodedPath == "/OAuth/Authorization/PerformLogin" ->
@@ -96,12 +98,14 @@ class LibrusLoginClientTest {
 
         client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
 
-        assertEquals(9, executor.requests.size)
-        assertFalse(executor.requests.any { it.url.encodedPath == "/gateway/" })
-        assertEquals("/OAuth/Authorization/2FA", executor.requests[3].url.encodedPath)
-        assertEquals("/OAuth/Authorization/PerformLogin", executor.requests[4].url.encodedPath)
-        assertEquals("/OAuth/Authorization/Grant", executor.requests[5].url.encodedPath)
-        assertEquals("/gateway/api/2.0/Auth/TokenInfo", executor.requests[6].url.encodedPath)
+        assertEquals(10, executor.requests.size)
+        assertEquals("POST", executor.requests[2].method)
+        assertEquals("/gateway/", executor.requests[3].url.encodedPath)
+        assertEquals("GET", executor.requests[3].method)
+        assertEquals("/OAuth/Authorization/2FA", executor.requests[4].url.encodedPath)
+        assertEquals("/OAuth/Authorization/PerformLogin", executor.requests[5].url.encodedPath)
+        assertEquals("/OAuth/Authorization/Grant", executor.requests[6].url.encodedPath)
+        assertEquals("/gateway/api/2.0/Auth/TokenInfo", executor.requests[7].url.encodedPath)
     }
 
     @Test
