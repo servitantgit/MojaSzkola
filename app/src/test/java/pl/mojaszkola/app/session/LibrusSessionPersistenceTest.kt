@@ -171,6 +171,29 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun persistsDeviceCookieWithOAuthPathAndRestoresPathMatching() {
+        val deviceCookie = Cookie.Builder()
+            .name("DeviceCookie").value("synthetic-device")
+            .hostOnlyDomain("api.librus.pl").path("/OAuth")
+            .secure().httpOnly().expiresAt(System.currentTimeMillis() + 31_536_000_000L)
+            .build()
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies() + deviceCookie) }
+        val store = memoryStore()
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
+        persistence.persistEstablishedSession(gateway)
+
+        jar.clear()
+        assertTrue(persistence.restoreSession(gateway))
+
+        val authorizationUrl = "https://api.librus.pl/OAuth/Authorization?client_id=46".toHttpUrl()
+        val apiRootUrl = "https://api.librus.pl/".toHttpUrl()
+        val restoredDeviceCookie = jar.loadForRequest(authorizationUrl).single { it.name == "DeviceCookie" }
+        assertEquals("/OAuth", restoredDeviceCookie.path)
+        assertTrue(restoredDeviceCookie.hostOnly)
+        assertFalse(jar.loadForRequest(apiRootUrl).any { it.name == "DeviceCookie" })
+    }
+
+    @Test
     fun clearRemovesPersistedAndInMemorySession() {
         val store = memoryStore()
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
