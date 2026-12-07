@@ -117,8 +117,7 @@
 ### 4.4 Інші проєкти
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
-- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.
-## 5. Поточна проблема в MojaSzkola
+- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkola
 
 Попередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
 
@@ -237,8 +236,7 @@ Unit-тести мають покривати:
 ## 8. Робочі правила для майбутніх сесій
 - Перед кожною зміною перечитувати цей файл і актуальний код `main`. Файл — карта, а не заміна перевірки репозиторію.
 - Після кожної зміни оновлювати розділи «Поточна проблема», «План/статус» і «Історія змін та перевірок».- Записувати commit SHA, CI run URL, результати тестів і фактичний результат пристрою.
-- Чітко розділяти: підтверджений факт, спостереження з логів, гіпотезу та невідоме.
-- Не повторювати невдалі експерименти без нової причини.
+- Чітко розділяти: підтверджений факт, спостереження з логів, гіпотезу та невідоме.- Не повторювати невдалі експерименти без нової причини.
 - Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.
 - Не випускати реліз лише тому, що unit-тести зелені: вони не доводять сумісність із реальним Librus.
 
@@ -357,7 +355,6 @@ Commit з версією: `999fc6478664889eeadb81e6fb5c6a084df8485b`. Release-tr
 
 PyPI attestation підтверджує, що версія 0.3.33 опублікована з вказаної upstream ревізії 2026-11-18. Це актуальний на 2026-12-07 community client, але не офіційний API Librus. Він не є runtime-залежністю MojaSzkola: протокол переноситься в Kotlin незалежно.
 ### Встановлені факти з upstream коду та документації
-
 1. **Login flow суттєво простіший за поточний MojaSzkola flow.** Upstream виконує:
    - GET https://synergia.librus.pl/loguj/portalRodzina, redirects вимкнені; обов'язково читає Location.
    - GET отриманого Authorization URL на api.librus.pl, redirects вимкнені; цей крок встановлює API-side cookies.
@@ -478,7 +475,6 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 ### Code changes now on main
 
 Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0.
-
 - LibrusCookieJar now has clearForNewLogin(): it removes old short-lived session cookies but retains only a valid DeviceCookie for api.librus.pl with Path=/OAuth. This fixes the previous behavior that erased the known-device cookie at every login.
 - The encrypted session snapshot already serializes the whole cookie jar, including cookie domain/path/hostOnly/expiry/Secure/HttpOnly attributes. DeviceCookie was not being lost by the snapshot codec; the actual loss was the full cookieJar.clear() at login. A round-trip persistence test now asserts DeviceCookie is restored and is sent only to /OAuth paths.
 - ProtocolAuthenticationRequestFactory now requires the Authorization URL obtained from portal Location, validates api.librus.pl + client_id=46 + response_type=code + scope=mydata, and builds the manual portal/auth warm-ups.- Login POST now uses the current browser-like XHR headers from pinned upstream; X-Baner is no longer sent.
@@ -597,7 +593,21 @@ Latest code commit: 37656cb5f230db7ea2ca32750251651cf092d0e8.
 ## 2026-12-07 — CI #951 confirmation
 
 - CI #951 for commit dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0 completed successfully.
-- Android compile and unit tests passed; the debug APK was built and uploaded. Release signing and GitHub Release publishing were skipped, so no release was created.
-- Run: https://github.com/servitantgit/MojaSzkola/actions/runs/47777302036
+- Android compile and unit tests passed; the debug APK was built and uploaded. Release signing and GitHub Release publishing were skipped, so no release was created.- Run: https://github.com/servitantgit/MojaSzkola/actions/runs/47777302036
 - This confirms the per-account refresh state, activity callback wiring, cached catalog lookup, and mailbox bootstrap/recovery compile and pass synthetic tests.
 - Still not confirmed: real Librus login, DeviceCookie from a live response, refreshToken response behavior, mailbox bootstrap, and actual inbox JSON on the user's account. A signed test release is still required for device verification.
+ 
+## 2026-12-07 — forced refresh after protected API 401
+
+The current idle refresh policy had one remaining protocol gap: a request can receive HTTP 401 before the 8-minute idle threshold. In that case the upstream client should try refreshToken immediately, while still respecting the 30-minute failed-refresh cooldown.
+
+Implemented on main:
+- LibrusSessionRefresher.refresh(gatewayUrl, force=true) bypasses only the idle threshold; it does not bypass the failed-refresh cooldown.
+- LibrusAuthenticationCoordinator.refreshSession(force=true) dispatches to a dedicated forced-refresh action.
+- AppContainer uses forced refresh after a confirmed protected API 401; ordinary sync and mailbox preflight continue to use idle-only refresh.
+- LibrusMessagesClient requests idle-only refresh before mailbox operations and forced refresh for a denied legacy Synergia page.
+- Added tests for forced refresh dispatch and for forced refresh still respecting the 30-minute cooldown.
+
+Latest code/test commit: c755b20351f28dd5c420d10bce2185f5faf70252.
+CI #961 is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47777738355
+This forced-refresh extension is not yet CI-confirmed and has not been tested on a real device. No release has been created.
