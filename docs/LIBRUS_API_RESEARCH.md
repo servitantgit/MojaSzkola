@@ -97,8 +97,7 @@ The working community client at https://github.com/adrbogacz/WolnaSzkola additio
 - GET /wiadomosci/3/5/{messageId} — reply compose page.
 - POST /wiadomosci/5 — new-message/reply submission. The form carries Librus-generated hidden fields, recipient ID, subject, body, and CSRF/request key where present. A positive Librus success notice is the confirmation; a generic 2xx response is ambiguous and must not trigger an automatic duplicate send.
 
-The exact form shape is account/page dependent. Treat the current compose page as the source of hidden fields and CSRF values. Never guess recipient IDs or tokens. The source reference is https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts and its parser helpers in https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/scrape.ts.
-Porting reference snapshot (2026-12-06): WolnaSzkola `main` at commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`. The reference selects and retains its API root during OAuth login by probing `/Me` in Gateway → API v2 → API v3 order. `/Me` selects the Synergia API root; it is not a check of the separate messages-domain session. TokenInfo/UserInfo activate the messages user on that selected root, while the actual inbox/outbox endpoint response validates the messages session. CookieJar.copyHost copies the source host's full applicable cookie set to the destination host; the Android port mirrors that behavior with its account-scoped OkHttp cookie jar.
+The exact form shape is account/page dependent. Treat the current compose page as the source of hidden fields and CSRF values. Never guess recipient IDs or tokens. The source reference is https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts and its parser helpers in https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/scrape.ts.Porting reference snapshot (2026-12-06): WolnaSzkola `main` at commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`. The reference selects and retains its API root during OAuth login by probing `/Me` in Gateway → API v2 → API v3 order. `/Me` selects the Synergia API root; it is not a check of the separate messages-domain session. TokenInfo/UserInfo activate the messages user on that selected root, while the actual inbox/outbox endpoint response validates the messages session. CookieJar.copyHost copies the source host's full applicable cookie set to the destination host; the Android port mirrors that behavior with its account-scoped OkHttp cookie jar.
 
 ## Current reference update — 2026-12-07
 
@@ -148,3 +147,11 @@ The current Kotlin implementation has begun moving to the pinned librus-synergia
 - refreshToken success requires HTTP 200 plus oauth_token in that response's Set-Cookie; body text alone is not proof.
 - CI #928 ran 320 tests; only a stale User-Agent assertion failed. It was corrected in 55b7142. The rerun for 55b7142 is pending. No new release or real-device verification has occurred.
 - Remaining: CI green confirmation, refresh idle/cooldown coordination, tests for 429/5xx and refresh-without-new-cookie, then real-device test. Do not treat synthetic tests as proof of the user's live mailbox access.
+ 
+## Latest implementation verification — 2026-12-07
+
+The current Kotlin implementation is documented in future_mailbox.md. CI #951 for commit dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0 passed: Android compile, unit tests, and debug APK build/upload succeeded. Release signing/publishing was skipped.
+
+The implementation now uses the current portal → Authorization warm-up → credential POST → manual goTo/Location chain, preserves DeviceCookie across login, validates oauth_token from cookies, and checks /Me separately. The messages client uses /wiadomosci3 bootstrap and bounded recovery; it no longer uses the old AutoLoginToken hand-off. A persistent per-account refresh state applies an 8-minute idle threshold and 30-minute failed-refresh cooldown, with activity updated by account transport responses.
+
+CI green is synthetic verification only. The new flow has not yet been tested on the user's real Librus account, and no new signed release has been published for this code. Live mailbox access remains unconfirmed.
