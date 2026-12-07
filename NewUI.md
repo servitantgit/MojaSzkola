@@ -1,0 +1,239 @@
+# NewUI — MojaSzkola redesign plan
+
+Status: **planning / not yet implemented**  
+Branch: `main`  
+Purpose: persistent product and implementation context for the complete MojaSzkola interface redesign. Read this document before every NewUI task and update it after every implementation stage.
+
+> **Critical distinction:** the goal is a genuinely new interface, not small visual edits to existing screens presented as a redesign. A change limited to colors, padding, labels, or existing cards is not the planned NewUI.
+
+## 1. Why this work exists
+
+Core functionality is now present: accounts and child switching, cached school data, timetable, grades, homework/tests, notices, substitutions, synchronization, and Librus mailbox. The user has confirmed that received and sent mailbox folders work on a real device.
+
+UI work was interrupted while mailbox authentication and API access were being investigated. The app accumulated functional modules, but the broader visual redesign was not completed. NewUI resumes that work without reopening solved protocol/mailbox investigations.
+
+The current implementation on `main` is the functional baseline, not a design that must be preserved unchanged. Reuse working repositories, domain models, cache, synchronization, and user flows. Replace screen composition and visual styling where needed.
+
+## 2. Product direction
+
+Design direction: **Smart school** — a modern, friendly, colorful school planner that feels like one coherent product rather than a collection of technical screens.
+
+The interface should be:
+- clear and contemporary, with strong hierarchy and deliberate whitespace;
+- colorful but controlled, using color to communicate section, subject, state, and urgency;
+- consistent across destinations through shared design tokens and components;
+- compact for everyday phone use without squeezing or clipping labels;
+- understandable at a glance, especially today's schedule and upcoming work;
+- fully usable in Polish and Ukrainian;
+- complete in light and dark themes.
+
+Do not copy another app's interface or assets. Create MojaSzkola's own component system.
+
+## 3. Global design system
+
+Define these before applying the redesign screen by screen.
+
+### Color and themes
+- Semantic tokens: app background, elevated surface, primary/secondary text, outline/divider, primary action, accent, success, warning, error, and informational states.
+- A coherent light palette and a separately tuned dark palette. Dark mode must not be a simple inversion.
+- Preserve per-child color choice as a personalization input without reducing text contrast or overriding semantic status colors.
+- Preserve grade percentage bands: 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, 81–100 green. Letter/behavior marks must never become numeric zero.
+- Never rely on color alone to communicate status.
+
+### Typography and layout
+- Define a type scale for screen title, section title, card title, primary value, body, metadata, and compact labels.
+- Consistent spacing, corner radii, elevation, icon sizes, touch targets, and content widths.
+- Avoid clipped text, forced equal-width chips, and layouts that only work in one language.
+- Support system font scaling and narrow screens.
+
+### Shared components
+Create/reuse coherent components for:
+- app bars and child/language selection;
+- bottom navigation and selected states;
+- section headers and action rows;
+- summary cards;
+- lesson cards and timetable day selectors;
+- grade rows/table cells and grade indicators;
+- homework, exam, and notice rows;
+- empty, loading, offline, stale-data, and error states;
+- icon-only actions with localized accessibility descriptions;
+- dialogs, sheets, filters, and confirmations.
+
+Do not force reuse where interaction or information hierarchy is genuinely different.
+
+## 4. Navigation and app shell
+
+- Keep main navigation obvious and stable, with a modern bottom bar and concise labels.
+- Review actual destinations and information architecture against live code before implementation. Do not silently remove a working destination.
+- Keep the top area focused: active child selection and language selection remain accessible without crowding.
+- Synchronization remains an explicit, understandable action. Do not scatter duplicate sync buttons.
+- Account management (add, switch, remove, logout) remains distinct and predictable.
+- Preserve selected child and account-scoped data behavior on every screen.
+
+## 5. Screen concepts
+
+These are design intentions, not claims about current implementation. Before coding each screen, inspect its composable, state model, and data sources.
+
+### 5.1 Home / Today dashboard
+
+The home screen should answer: **what matters for this student today?**
+
+Proposed hierarchy:
+1. Compact greeting/context area with active child.
+2. Today's date and current-day summary.
+3. Current/next lesson card with subject, time, room, teacher where available, and state/progress.
+4. Upcoming lessons in a compact timeline.
+5. Homework and nearest tests requiring attention.
+6. Relevant notices or substitution alerts.
+7. Small grade summary only if it does not overload the screen.
+
+Use real cached data and explicit empty states. Do not invent production school content. Avoid a long dashboard of equally important cards.
+
+### 5.2 Timetable
+
+- Week navigation Monday–Sunday, current day selected by default.
+- Clear day selector and readable vertical lesson timeline.
+- Distinguish current, upcoming, completed, cancelled, additional, and substituted lessons.
+- Substitution card shows the actual replacement lesson; tapping may reveal original lesson details.
+- Preserve classroom/teacher information and existing timetable semantics.
+- Week download/refresh actions may be icon-based, with accessible descriptions.
+- No ended lessons in the current-time summary.
+- Common sync covers the current week; next-week download remains a separate explicit action. Do not introduce previous-week loading unless requirements change.
+- Timetable navigation remains cache-only and must not trigger hidden network calls.
+
+### 5.3 Grades
+
+- Prefer a readable table/list grouped by subject, not a grid of decorative grade cards.
+- Clearly show grade value, date, category/description, and weight where available.
+- Preserve percentage bands and special letter/behavior values.
+- Provide useful subject summaries without hiding individual grades.
+- Keep sorting/filtering understandable and compact.
+- Do not change grade calculations or source normalization in a visual-only task.
+
+### 5.4 Tasks: homework, tests, notices
+
+- Three clear filters: **Domowe / Домашні**, **Sprawdziany / Контрольні**, **Ogłoszenia / Оголошення**. Use approved resource strings in code.
+- Homework and tests have distinct recognizable icons/markers.
+- Show current and future items first; older items remain available in a collapsed history where supported.
+- Sort tests by nearest date first and show weekday with date.
+- Make due dates and subject prominent without badge overload.
+- Notices are visually distinct from personal tasks.
+
+### 5.5 Mailbox
+
+- Retain the working mailbox transport and account-scoped session architecture unchanged during UI work.
+- Preserve received/sent folders, refresh, new message, details, recipient selection, compose, and reply as currently implemented.
+- Keep the compact single-row folder/action toolbar where usable.
+- Clearly distinguish unread/read, sender, subject, date, and message content.
+- Design empty/loading/error states without confusing authentication failures with an empty inbox.
+- Persistent encrypted mailbox caching is not implemented; do not claim offline mailbox history is cached.
+- Do not add delete/archive/forward/attachment-download features without explicit approval.
+- Any mailbox interaction changes require regression tests and separation from transport code.
+
+### 5.6 Settings and account management
+
+- Group by purpose: accounts, synchronization, appearance, language, and app information.
+- Keep diagnostics collapsed by default and out of the primary user journey.
+- Polish is default; Ukrainian selectable.
+- Keep light/dark theme and per-child accent selection clear.
+- Clearly distinguish removing an account from logging out.
+- Preserve security boundaries and encrypted local credential/session handling.
+
+## 6. Localization and accessibility
+
+- Polish is the default language; Ukrainian is fully supported.
+- Every app-owned visible string uses resources/localization, including dialogs, errors, empty states, tooltips, and accessibility labels.
+- Librus-provided subjects, names, message subjects, and bodies are upstream content and must not be translated by the app.
+- Verify every screen in both languages; resource-key existence alone is not visual verification.
+- Long Polish/Ukrainian labels must wrap, scroll, or adapt; never silently truncate essential actions.
+- Icon-only controls require localized content descriptions.
+- Support TalkBack order, touch target size, font scaling, and sufficient contrast.
+
+## 7. Implementation rules — prevent another fake redesign
+
+1. **Design first, implementation second.** Before changing a destination, record its target hierarchy, layout, components, and states here.
+2. **No cosmetic relabeling.** A real redesign changes composition and information hierarchy where needed, not just colors and spacing.
+3. **Keep the data layer stable.** Reuse ViewModels, repositories, Room cache, and domain models unless a documented UI requirement exposes a real data-contract gap.
+4. **No speculative backend work.** UI tasks must not reopen Librus API/authentication/mailbox experiments without a reproduced user-facing defect.
+5. **One coherent system.** Establish shared tokens/components first, then migrate screens.
+6. **Small reviewable stages.** Implement one coherent stage at a time, inspect diff, run relevant tests/build, and record exact results here.
+7. **Protect working behavior.** Preserve features, child/account switching, offline-first startup, cache behavior, and explicit sync rules.
+8. **No release by implication.** Create a signed GitHub release only when the user explicitly requests it.
+9. **No false verification.** CI success is not real-device UI verification. Record device testing separately.
+10. **Update this file continuously.** Every UI stage records changed screens/files, commit SHA, tests, CI, device status, and remaining gaps.
+
+## 8. Implementation sequence
+
+### Stage 0 — Baseline audit (not started)
+- Inspect current `main`, navigation, theme setup, shared components, and screen composables.
+- Identify which parts of the earlier Smart school direction already exist and which were only partially attempted.
+- Map each destination to its composable, state, and data source.
+- Record a screen-by-screen gap list. Do not change UI during this stage unless a blocking defect is found.
+
+### Stage 1 — Design foundation (not started)
+- Define semantic light/dark palettes, typography, spacing, shapes, elevation, and icon conventions.
+- Build shared app shell, navigation, and reusable UI primitives.
+- Verify on a representative screen in both languages and both themes.
+
+### Stage 2 — Home dashboard (not started)
+- Implement new information hierarchy and visual composition.
+- Connect existing cached state/data only.
+- Verify loading, empty, offline, and populated states.
+
+### Stage 3 — Timetable (not started)
+- Redesign week/day navigation, lesson timeline/cards, current lesson, and substitution presentation.
+- Preserve cache-only navigation and existing download/sync boundaries.
+
+### Stage 4 — Grades (not started)
+- Redesign subject grouping and grade table/list while preserving grade semantics and color bands.
+
+### Stage 5 — Tasks and notices (not started)
+- Redesign homework, tests, and notices with distinct hierarchy and sorting/date presentation.
+
+### Stage 6 — Mailbox (not started)
+- Apply the new visual system to inbox, sent, details, compose, and reply.
+- Keep networking/authentication untouched unless a separate bug is demonstrated.
+
+### Stage 7 — Settings and remaining screens (not started)
+- Apply the system to account management, sync settings, appearance, language, and diagnostics.
+
+### Stage 8 — Consistency and regression pass (not started)
+- Audit Polish and Ukrainian strings on-device.
+- Check light/dark, narrow screens, large fonts, accessibility, and loading/empty/error states.
+- Run unit tests, available UI/instrumentation tests, and full debug/release build gates.
+- Test core flows on a real device before release.
+
+## 9. Definition of done
+
+NewUI is complete only when:
+- all primary destinations use the same intentional design system;
+- home, timetable, grades, tasks, mailbox, and settings are redesigned at composition/hierarchy level;
+- Polish and Ukrainian layouts are checked, not merely compiled;
+- light and dark themes are coherent;
+- loading, empty, offline, stale, and error states are designed;
+- accessibility labels and touch targets are covered;
+- existing data, cache, account, sync, and mailbox behavior has not regressed;
+- automated checks pass and real-device verification is recorded;
+- the user has reviewed the actual result.
+
+A partial migration must be labeled partial. Do not describe the old UI as replaced until all primary destinations are migrated.
+
+## 10. Progress log
+
+Append a dated entry after every stage. Never erase failed attempts; add the correction and outcome.
+
+### 2026-12-07 — Plan created
+- Created this document as the persistent design and implementation brief.
+- Reviewed current `AGENTS.md`, `docs/ARCHITECTURE.md`, and `CHANGELOG.md` on `main`.
+- Confirmed the repository contains Compose screens and theme/account/localization infrastructure. This plan does not assume the previous Smart school concept was fully implemented.
+- No application source code, visual components, or runtime behavior changed in this planning step.
+- Commit SHA / CI: pending.
+- Real-device verification: not applicable; no UI change made.
+
+## 11. Current non-goals
+
+- Do not rewrite Librus authentication, protocol catalog, data repositories, or mailbox API as part of NewUI.
+- Do not add server dependencies or require online access to display cached school data.
+- Do not remove supported functionality to simplify a screen.
+- Do not create mock-only screens disconnected from actual application state.
+- Do not start a parallel UI framework or replace Compose without a concrete technical reason.
