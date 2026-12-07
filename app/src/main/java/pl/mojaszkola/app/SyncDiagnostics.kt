@@ -2,6 +2,16 @@ package pl.mojaszkola.app
 
 import java.util.Locale
 
+object IndependentSyncModules {
+    const val PROFILE = "profile"
+    const val CLASS = "class"
+    const val TIMETABLE = "timetable"
+    const val GRADES = "grades"
+    const val HOMEWORK = "homework"
+
+    val keys = listOf(PROFILE, CLASS, TIMETABLE, GRADES, HOMEWORK)
+}
+
 data class SyncDiagnostic(
     val accountLabel: String,
     val module: String,

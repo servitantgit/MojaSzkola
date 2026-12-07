@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -102,7 +103,9 @@ internal fun SchoolDashboardContent(
     timetableUpdatedAt: Long?,
     syncDiagnostics: List<SyncDiagnostic>,
     refreshingAll: Boolean,
+    refreshingModule: String?,
     onRefreshAll: () -> Unit,
+    onRefreshModule: (String) -> Unit,
     onWeekChange: (String) -> Unit,
     onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
@@ -134,7 +137,7 @@ internal fun SchoolDashboardContent(
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
+                dashboardFreshness, refreshingAll, refreshingModule, onRefreshAll, onRefreshModule, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
             5 -> MailboxContent(activeAccountId, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
         }
@@ -149,7 +152,9 @@ private fun AccountSettingsContent(
     classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
+    refreshingModule: String?,
     onRefreshAll: () -> Unit,
+    onRefreshModule: (String) -> Unit,
     syncDiagnostics: List<SyncDiagnostic>,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
@@ -201,15 +206,37 @@ private fun AccountSettingsContent(
                     )
                 }
                 if (freshnessExpanded) {
-                    listOf(stringResource(R.string.profile) to "profile", stringResource(R.string.school_class) to "class", stringResource(R.string.timetable) to "timetable",
-                        stringResource(R.string.grades) to "grades", stringResource(R.string.tasks) to "homework").forEach { (label, key) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(label, style = MaterialTheme.typography.bodySmall)
+                    listOf(
+                        stringResource(R.string.profile) to IndependentSyncModules.PROFILE,
+                        stringResource(R.string.school_class) to IndependentSyncModules.CLASS,
+                        stringResource(R.string.timetable) to IndependentSyncModules.TIMETABLE,
+                        stringResource(R.string.grades) to IndependentSyncModules.GRADES,
+                        stringResource(R.string.tasks) to IndependentSyncModules.HOMEWORK
+                    ).forEach { (label, key) ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             Text(
                                 dashboardFreshness[key]?.let { formatFreshness(it) } ?: stringResource(R.string.not_updated),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            IconButton(
+                                onClick = { onRefreshModule(key) },
+                                enabled = !refreshingAll && refreshingModule == null,
+                                modifier = Modifier.semantics {
+                                    contentDescription = stringResource(R.string.refresh_section)
+                                }
+                            ) {
+                                if (refreshingModule == key) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Filled.Refresh, contentDescription = null)
+                                }
+                            }
                         }
                     }
                 }

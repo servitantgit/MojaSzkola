@@ -327,4 +327,8 @@
     <string name="home_recent_grades">Ostatnie oceny</string>
     <string name="home_no_grades">Brak ocen do wyświetlenia.</string>
     <string name="home_other_subject">Inny przedmiot</string>
+
+    <string name="refresh_section">Odśwież sekcję</string>
+    <string name="module_refresh_success">Zaktualizowano: %1$s</string>
+    <string name="module_refresh_failed">Nie udało się zaktualizować: %1$s</string>
 </resources>

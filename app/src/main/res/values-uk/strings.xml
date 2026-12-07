@@ -327,4 +327,8 @@
     <string name="home_recent_grades">Останні оцінки</string>
     <string name="home_no_grades">Немає оцінок для показу.</string>
     <string name="home_other_subject">Інший предмет</string>
+
+    <string name="refresh_section">Оновити розділ</string>
+    <string name="module_refresh_success">Оновлено: %1$s</string>
+    <string name="module_refresh_failed">Не вдалося оновити: %1$s</string>
 </resources>
