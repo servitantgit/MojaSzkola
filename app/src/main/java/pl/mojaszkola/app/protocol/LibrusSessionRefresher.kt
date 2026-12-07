@@ -30,6 +30,11 @@ class LibrusSessionRefresher(
     /** Call after successful password login or another confirmed active session operation. */
     fun recordActivity() = synchronized(lock) {
         lastActivityAt = nowMillis()
+    }
+
+    /** A successful password login resets the failed-refresh cooldown. */
+    fun recordSuccessfulLogin() = synchronized(lock) {
+        lastActivityAt = nowMillis()
         lastFailedRefreshAt = null
     }
 
