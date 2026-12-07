@@ -97,8 +97,7 @@ The current recovery mirrors `adrbogacz/WolnaSzkola` (`src/librus/client.ts`, `r
 
 ## Mailbox implementation parity gate
 
-The working protocol reference is https://github.com/adrbogacz/WolnaSzkola, primarily `src/librus/client.ts`, `src/librus/http.ts`, `src/librus/normalize.ts`, and `src/librus/scrape.ts`. Implement the same request order and fallback behavior in Kotlin; do not infer equivalence from matching endpoint names.
-Required invariants:
+The working protocol reference is https://github.com/adrbogacz/WolnaSzkola, primarily `src/librus/client.ts`, `src/librus/http.ts`, `src/librus/normalize.ts`, and `src/librus/scrape.ts`. Implement the same request order and fallback behavior in Kotlin; do not infer equivalence from matching endpoint names.Required invariants:
 - Select the first API root whose Synergia `/Me` succeeds, in order Gateway, API v2, API v3. Use that same root for `TokenInfo`, `UserInfo`, and `AutoLoginToken`.
 - Select the root before `refreshToken` when possible. Keep it through the AutoLoginToken hand-off; do not probe and switch to another root mid-flow.
 - Do not copy Synergia cookies to `wiadomosci.librus.pl` during ordinary bootstrap. Copy them only after a successful `/loguj/{token}` hand-off, matching the reference.
@@ -151,3 +150,17 @@ The pinned current community reference is librus-synergia 0.3.33 at upstream com
 Preserve DeviceCookie for api.librus.pl with Path=/OAuth in the encrypted cookie snapshot. Refresh succeeds only when the refresh response itself sets a new oauth_token. Wiadomości bootstrap is GET Synergia /wiadomosci3; Brak dostępu can mean the school has no message module. Mailbox recovery must be bounded and must not password-login on 404, 429, 5xx, network errors, or timeouts. Only parsed JSON from the requested mailbox endpoint proves mailbox access.
 
 The roadmap records prior failed experiments and exact diagnostic outcomes. Do not repeat them without a specific new hypothesis. After every implementation or test stage, update future_mailbox.md with commit SHA, CI result, and whether the real-device test has happened. Keep architecture and research docs aligned with behavior changes. Preserve the full existing document when editing; never reconstruct a large document from a truncated excerpt.
+ 
+## Librus protocol update — 2026-12-07
+
+The current Kotlin implementation is on main and passed CI #972 (Android compile, unit tests, debug APK build/upload): https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
+
+Confirmed source rules now implemented:
+- Login preserves API-domain DeviceCookie, DZIENNIKSID and SDZIENNIKSID with their original paths, while clearing old Synergia and messages-domain sessions before a new login.
+- Captcha detection runs on the credential POST and OAuth redirect responses, not on the authorization warm-up page.
+- Session refresh is triggered after 8 minutes idle OR 2 hours since the last successful login/refresh. Failed refreshes have a 30-minute cooldown. A protected API 401 can force refresh immediately, but cannot bypass that cooldown.
+- The response must set oauth_token in Set-Cookie and the jar must contain it; a token-like response body is never accepted.
+- The same refresh state is shared per account and activity is updated by completed account transport responses.
+- Mailbox bootstrap is GET /wiadomosci3 followed by parsed JSON from the mail API. 404/429/5xx/network errors do not cause password-login loops; repeated 401 permits one full login and final retry. Brak dostępu is treated as possible missing school module.
+
+CI does not prove live Librus access. The current code still needs a signed release and on-device test of login, refresh, bootstrap and parsed inbox messages. No release for this implementation has yet been published.
