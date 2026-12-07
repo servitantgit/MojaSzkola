@@ -97,8 +97,7 @@ The current recovery mirrors `adrbogacz/WolnaSzkola` (`src/librus/client.ts`, `r
 
 ## Mailbox implementation parity gate
 
-The working protocol reference is https://github.com/adrbogacz/WolnaSzkola, primarily `src/librus/client.ts`, `src/librus/http.ts`, `src/librus/normalize.ts`, and `src/librus/scrape.ts`. Implement the same request order and fallback behavior in Kotlin; do not infer equivalence from matching endpoint names.Required invariants:
-- Select the first API root whose Synergia `/Me` succeeds, in order Gateway, API v2, API v3. Use that same root for `TokenInfo`, `UserInfo`, and `AutoLoginToken`.
+The working protocol reference is https://github.com/adrbogacz/WolnaSzkola, primarily `src/librus/client.ts`, `src/librus/http.ts`, `src/librus/normalize.ts`, and `src/librus/scrape.ts`. Implement the same request order and fallback behavior in Kotlin; do not infer equivalence from matching endpoint names.Required invariants:- Select the first API root whose Synergia `/Me` succeeds, in order Gateway, API v2, API v3. Use that same root for `TokenInfo`, `UserInfo`, and `AutoLoginToken`.
 - Select the root before `refreshToken` when possible. Keep it through the AutoLoginToken hand-off; do not probe and switch to another root mid-flow.
 - Do not copy Synergia cookies to `wiadomosci.librus.pl` during ordinary bootstrap. Copy them only after a successful `/loguj/{token}` hand-off, matching the reference.
 - Treat the real messages SPA inbox/outbox/detail API response as the session check. `/api/me` is not a bootstrap gate. A 401/403 or HTML response triggers OAuth refresh and AutoLoginToken hand-off, then full reauthentication only if the retry still fails.
@@ -164,3 +163,17 @@ Confirmed source rules now implemented:
 - Mailbox bootstrap is GET /wiadomosci3 followed by parsed JSON from the mail API. 404/429/5xx/network errors do not cause password-login loops; repeated 401 permits one full login and final retry. Brak dostępu is treated as possible missing school module.
 
 CI does not prove live Librus access. The current code still needs a signed release and on-device test of login, refresh, bootstrap and parsed inbox messages. No release for this implementation has yet been published.
+ 
+## 2026-12-07 — MojaSzkola 0.1.75 published
+
+Release workflow #979 succeeded: https://github.com/servitantgit/MojaSzkola/actions/runs/47778897826
+
+- versionName 0.1.75 / versionCode 77.
+- Debug build and unit tests passed.
+- Permanent signing key prepared; signed release APK built and signature verified.
+- Public releases repository credential verified and GitHub Release publishing succeeded.
+- Tag: v0.1.75 in servitantgit/MojaSzkola-releases. The workflow uploaded the APK and SHA-256 file.
+
+This release contains the new current Librus OAuth, API cookie preservation, 8-minute idle / 2-hour age refresh, 30-minute cooldown, forced refresh after protected 401, and Wiadomosci bootstrap/recovery.
+
+The mailbox is not yet confirmed on a real account. Next gate is the user's in-app update and real-device test; only a parsed inbox JSON response proves mailbox API access. Do not treat successful Synergia login, HTTP 200 HTML, or green unit tests as live mailbox success.
