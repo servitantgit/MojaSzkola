@@ -233,3 +233,13 @@ The user approved publication after CI passed for the individual synchronization
 ## Independent refresh reauthentication correction (2026-12-07)
 
 Device testing showed that tapping Profile refresh could refresh all data modules and restore mailbox access. Root cause: the `markRequiresLogin()` automatic reauthentication retry called `refreshAccountData()` without forwarding `moduleOnly`, so the retry silently fell through to full synchronization. Fixed by preserving `moduleOnly` through that retry, matching the other retry paths. This keeps independent refresh isolated to the selected module even after automatic login recovery. The previously triggered 0.1.80 workflow was started before this correction and must not be treated as containing this fix. Re-run CI and publish a corrected signed release only after CI passes. Device verification of the corrected build is pending.
+
+
+## Release 0.1.81 preparation (2026-12-07)
+
+- Target Android version: `0.1.81`, `versionCode 83`.
+- Includes the isolated-refresh retry correction from source commit `c65f59696d3a1ef840ffcece59d269347e4b9b7c`: the automatic saved-credential reauthentication branch now forwards `moduleOnly` into the retry, so refreshing one module cannot silently become a full synchronization.
+- CI for final pre-release source/documentation commit `0f6f2c4241c3e55a92af68971aee51740141bc76` passed workflow #1092 (run ID `47856043664`), including `assembleDebug` and `testDebugUnitTest`.
+- Version bump commit: `04f42aae1ef7924d587a292dfdef3a3c08b15298`; changelog commit: `3b29fcfa9aa3eb75aaff3340ff6a23e3c8cc3482`.
+- The 0.1.80 release was built before the retry correction and does not contain it. Do not treat 0.1.80 as the corrected build.
+- Release workflow for 0.1.81 must independently pass debug build/unit tests, signed release build, signature verification, public-release credential verification, and publication. Real-device verification of this correction remains pending.
