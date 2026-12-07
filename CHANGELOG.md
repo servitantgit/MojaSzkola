@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Shorten the homework filter tab to “Domowe” / “Домашні”, keeping the full homework title elsewhere.
+- Replace the timetable week download/refresh text button with a state-dependent download or refresh icon and localized accessibility description.
+
 - Simplify the mailbox toolbar to one row with four controls: received and sent folder tabs, followed by icon-only refresh and new-message actions. Remove the redundant “Received messages” / “Sent messages” heading that duplicated the folder tabs and competed with the compose action for space.
 - Add Compose Material core icons for the refresh and edit actions. Keep localized accessibility descriptions using the existing Polish and Ukrainian resources.
 
