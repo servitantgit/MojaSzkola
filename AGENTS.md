@@ -268,3 +268,12 @@ The metadata-only JSON detail response can affect both Inbox and Sent. The clien
 - Added a regression test that verifies a JSON response-body token is installed and accepted. Source commit: `62f0516901e7ec40c255c26dc151a674b744aa6b`; test commit: `837596422d85ec27ea0d948dff920d553442c678`.
 - This is a targeted restoration of the previously supported refresh contract, not a full rollback. It does not change module refresh, cached data, or mailbox detail fallback.
 - CI and real-device verification are pending. Do not publish a release or claim the mailbox fixed until both are verified. Continue auditing the mailbox handoff separately; this change does not yet prove the AutoLoginToken/messages-domain handoff is healthy.
+
+
+## Mailbox handoff regression and restoration (2026-12-07)
+
+- A comparison against the last pre-regression implementation identified commit `bb5a07249e84e8ebb8601f20321d2e0e7f59521e` (`Replace mailbox handoff with current Wiadomosci bootstrap and bounded recovery`) as the concrete regression point. It removed the first-stage `AutoLoginToken` → `/loguj/{token}` → Synergia-cookie handoff to `wiadomosci.librus.pl` → `/nowy/inbox` sequence, plus the initial `TokenInfo`/`UserInfo` activation and `/wiadomosci2` warm-up. It replaced this with `/wiadomosci3` bootstrap and password-login recovery only.
+- Restored the bounded first-stage handoff in the current account-scoped `LibrusMessagesClient`, while retaining the shared per-account `LibrusSessionRefresher` rather than reintroducing a second independent OAuth implementation. API `/Me` selection is best-effort, not a mailbox access gate; only the real inbox/sent API response confirms access.
+- Recovery order: prepare/select Synergia API root best-effort; shared OAuth refresh; obtain `AutoLoginToken`; visit `/loguj/{token}`; copy unexpired Synergia host cookies to the messages host; visit `/nowy/inbox`; warm `/wiadomosci2` and `/wiadomosci3`; retry the real mailbox API. A bounded full saved-credential login remains the next stage when the handoff is rejected.
+- Regression test added for token handoff, cookie transfer and inbox retry. Code commits: `9854860bb509258b23711d20a6f0893f63935a54` plus follow-up compile/recovery corrections through `9c785285fc12e8a2bc60039f5ad5afb1ab868246`; test commits: `a5e72fd6c6c60eac9f000cf5211b2db682cd586d` and `27f1a43144b9b437e1de9f8d85e4fd6c2057e781`.
+- CI is still running for the final correction chain. Real-device verification is pending. No release is authorized by this change.
