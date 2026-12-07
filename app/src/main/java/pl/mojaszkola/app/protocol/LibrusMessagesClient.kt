@@ -63,7 +63,7 @@ class LibrusMessagesClient internal constructor(
     apiRoots: List<String>,
     private val reauthenticate: (() -> Boolean)? = null,
     private val diagnostics: LibrusMailboxDiagnostics = NoOpLibrusMailboxDiagnostics,
-    private val refreshSession: (() -> LibrusSessionRefreshResult)? = null
+    private val refreshSession: ((Boolean) -> LibrusSessionRefreshResult)? = null
 ) {
     private val roots = apiRoots.map { raw ->
         val url = raw.toHttpUrlOrNull() ?: throw CatalogValidationException("Invalid Librus API root")
@@ -399,7 +399,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     private fun wiadomosciJson(path: String): kotlinx.serialization.json.JsonElement {
-        when (refreshSession?.invoke()) {
+        when (refreshSession?.invoke(false)) {
             LibrusSessionRefreshResult.Refreshed -> {
                 wiadomosciReady = false
                 diagnostics.logEvent("oauth-refresh", "outcome=refreshed; mailboxBootstrap=required")
@@ -592,7 +592,7 @@ class LibrusMessagesClient internal constructor(
 
     private fun recoverSynergiaAccess() {
         wiadomosciReady = false
-        val refreshed = refreshSession?.invoke() == LibrusSessionRefreshResult.Refreshed
+        val refreshed = refreshSession?.invoke(true) == LibrusSessionRefreshResult.Refreshed
         if (!refreshed) {
             if (reauthenticate?.invoke() != true) throw IOException("Synergia session recovery failed")
             receiverContext = null
