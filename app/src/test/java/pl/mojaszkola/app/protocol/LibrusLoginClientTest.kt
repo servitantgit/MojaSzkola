@@ -190,7 +190,7 @@ class LibrusLoginClientTest {
                 request.url == portalUrl ->
                     LibrusAuthenticationHttpResponse(302, "", "text/html", authorizationUrl.toString(), portalUrl)
                 request.url == authorizationUrl ->
-                    LibrusAuthenticationHttpResponse(200, "warmup", "text/html", null, authorizationUrl)
+                    LibrusAuthenticationHttpResponse(200, "captcha helper library loaded", "text/html", null, authorizationUrl)
                 request.method == "POST" ->
                     LibrusAuthenticationHttpResponse(200, "<div class='g-recaptcha'>", "text/html", null, apiLoginUrl)
                 else -> throw AssertionError("Unexpected request")
