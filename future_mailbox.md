@@ -117,8 +117,7 @@
 ### 4.4 Інші проєкти
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
-- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkolaПопередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
-1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.
+- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkolaПопередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.
 2. Помилки `bootstrapWiadomosciToken()` можуть зводитися до загального `outcome=error`, втрачаючи точний етап і HTTP-контекст.
 3. `ensureWiadomosci()` може позначати `wiadomosciReady = true` після HTTP 200, навіть якщо тіло `/wiadomosci2` або `/wiadomosci3` є сторінкою відмови.
 4. Потрібно перевірити, чи HTTP-клієнт автоматично проходить redirects, чи зберігає проміжні Set-Cookie, чи не втрачаються cookies між redirect hops.
@@ -237,8 +236,7 @@ Unit-тести мають покривати:
 - Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.- Не випускати реліз лише тому, що unit-тести зелені: вони не доводять сумісність із реальним Librus.
 ## 9. Історія змін та перевірок
 | Дата | Зміна/подія | Результат |
-|---|---|---|
-| 2026-12-06 | Створено цю дорожню карту на основі попередніх досліджень, поточного звіту з 54 подій та відомих результатів тестування паралельних застосунків | Використовується як робоча карта; наступні етапи фіксуються нижче |
+|---|---|---|| 2026-12-06 | Створено цю дорожню карту на основі попередніх досліджень, поточного звіту з 54 подій та відомих результатів тестування паралельних застосунків | Використовується як робоча карта; наступні етапи фіксуються нижче |
 | 2026-12-06 | `e7649cbcc89163a6766aa1ac51ae95851a30803e`: SPA inbox/outbox/sent і probe-запити доповнено браузерним `sort=date:DESC`; Synergia HTML fallback тепер відхиляє login/access-denied замість успішної порожньої папки | Реалізацію змінено; проміжний CI #873 падав на застарілих очікуваннях тестів |
 | 2026-12-06 | `f3c21d89e3dee42046450b1cb15209cadaba5366`: оновлено регресійні тести для точного inbox URL і access-denied HTML | CI #874 успішний: усі unit-тести пройшли. Це не є підтвердженням авторизації на реальному акаунті |
 | 2026-12-06 | Оновлено `docs/ARCHITECTURE.md` та `AGENTS.md`, щоб прибрати застарілий опис неповної реалізації та зафіксувати актуальні можливості й обмеження | Документація синхронізована з кодом; живий тест пошти ще не пройдено |
@@ -357,7 +355,6 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 
 2. Upstream flow **не виконує як окремі обов'язкові кроки** MojaSzkola PerformLogin → Grant → TokenInfo → UserInfo → /Me. Не можна примусово вставляти ці старі/додаткові кроки у новий flow без окремого доказу. У поточному MojaSzkola це зайві кроки, що можуть ламати послідовність і повинні бути прибрані або винесені з login success path. Після redirect chain перевірка наявності oauth_token — upstream критерій login handshake; захищений /Me можна лишити як окремий тест сесії після handshake, але не як привід змінювати послідовність OAuth.
 3. **Headers мають значення.** Upstream використовує Accept, Accept-Language, Cache-Control, Origin, Pragma, Referer, Sec-Fetch-Dest/Mode/Site, User-Agent і X-Requested-With. Поточний Kotlin transport потрібно звірити по кожному заголовку та не додавати зайві заголовки до наступних redirect GET.
-
 4. **DeviceCookie обов'язково зберігати.** Cookie DeviceCookie належить api.librus.pl, має Path=/OAuth і довгий Max-Age (близько року). Якщо snapshot формується лише через cookies для root URL https://api.librus.pl/, cookie буде пропущена. Upstream обходить увесь cookie jar і зберігає allowlisted cookie names разом із domain та path. Вона вважається маркером відомого пристрою і, ймовірно, допомагає уникати captcha/2FA; причинність позначена upstream як ймовірна, не доведена. Перевірити Kotlin snapshot/export/import, щоб DeviceCookie переживала перезапуск і зберігала Path=/OAuth.
 
 5. **Refresh token — це cookie renewal, не OAuth refresh-token grant.** GET https://synergia.librus.pl/refreshToken успішний тільки якщо відповідь HTTP 200 і саме ця відповідь встановила новий oauth_token. HTTP 200 без нового cookie — невдача. Upstream намагається оновити сесію перед запитом після 8 хвилин без активності, а після невдалого refresh не повторює його 30 хвилин. У MojaSzkola реальні логи показували 401 на refresh; це не можна «виправити» прийняттям порожнього 200 або простим перевірянням старого cookie. Треба знайти різницю в початковому cookie jar, DeviceCookie, headers, redirect policy і стані login.
@@ -478,7 +475,6 @@ Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0
 - Only failure was an obsolete test expectation that still expected the old Windows User-Agent. The implementation and all other tests, including the new login and mailbox tests, passed in that run.
 - Corrected the expected User-Agent in commit 55b714239915f41d188844b75506ec5d141575e0.
 - CI for 55b7142 is pending at the time of this note. Do not mark the stage green until that run completes successfully.
-
 ### Mailbox protocol implementation now on main
 
 - LibrusMessagesClient no longer runs the old AutoLoginToken/API-root activation hand-off before the real mailbox API.
@@ -598,7 +594,6 @@ CI #961 is running: https://github.com/servitantgit/MojaSzkola/actions/runs/4777
 This forced-refresh extension is not yet CI-confirmed and has not been tested on a real device. No release has been created.
  
 ## 2026-12-07 — final source audit corrections before release
-
 A second line-by-line audit of the pinned upstream implementation found three details that need to be reflected before creating a test release:
 
 1. Upstream persists API-domain cookies by domain and name, not just DeviceCookie: api.librus.pl keeps DeviceCookie, DZIENNIKSID and SDZIENNIKSID. The current clearForNewLogin() preserves DeviceCookie but drops the two API-side companion cookies. Update it to preserve all three API-domain cookies with their exact paths, while clearing old Synergia and messages-domain session cookies so an old oauth_token cannot make a failed new login look successful.
@@ -632,3 +627,11 @@ The current source-audit corrections are not CI-confirmed or device-tested yet. 
 - Run: https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
 - This green run includes the API companion-cookie preservation, 8-minute idle OR 2-hour age refresh, 30-minute failed-refresh cooldown, forced refresh after protected 401, and captcha warm-up correction, with their synthetic tests.
 - No new release or real-device validation has happened yet. Next planned step is a normal signed 0.1.75 release for device testing, only after the release workflow itself verifies the signing key and published assets.
+ 
+## 2026-12-07 — release candidate 0.1.75
+
+CI #972 passed for the implementation commit 290928f. The latest source-audit corrections are included in main. Version metadata is now versionCode 77 / versionName 0.1.75.
+
+Release intent: publish the normal signed Android release to the public MojaSzkola-releases repository using the existing release workflow. This is for real-device validation through the app's in-app updater; it is not an ad-hoc/debug APK.
+
+Device verification is still outstanding. The release must not be described as a working mailbox until the user tests login, refresh and receives a parsed inbox JSON response. Any 401/403/Brak dostępu diagnostic must be recorded and compared against this roadmap.
