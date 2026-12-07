@@ -106,6 +106,7 @@ internal fun SchoolDashboardContent(
     onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
+    onOpenTasks: (String) -> Unit,
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
@@ -124,7 +125,7 @@ internal fun SchoolDashboardContent(
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
-            0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
+            0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected, onOpenTasks)
             1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> if (selectedHomeworkKind == "announcements") {
@@ -313,7 +314,8 @@ private fun OverviewContent(
     childName: String,
     restoredStatus: String?,
     dashboardFreshness: Map<String, Long?>,
-    onOpenTab: (Int) -> Unit
+    onOpenTab: (Int) -> Unit,
+    onOpenTasks: (String) -> Unit
 ) {
     val today = LocalDate.now()
     val todayLessons = timetable?.days?.get(today.toString()).orEmpty()
@@ -328,149 +330,364 @@ private fun OverviewContent(
         calculateTodayLessonProgress(todayLessons, currentTime)
     }
     val substitutions = timetable?.days?.values?.flatten().orEmpty().count { it.substitution }
-    val homeworkOnly = homework.filter { it.kind == "homework" }
-    val upcoming = splitHomeworkItems(homeworkOnly).currentAndFuture.sortedBy { it.date.ifBlank { "9999" } }
+    val upcomingTasks = splitHomeworkItems(homework).currentAndFuture
+        .sortedBy { it.date.ifBlank { "9999" } }
+        .take(3)
     val latestGrades = sortGradesNewestFirst(grades).take(3)
-    val needsLogin = restoredStatus?.contains("потрібен повторний вхід", ignoreCase = true) == true
     val updatedAt = dashboardFreshness.values.filterNotNull().maxOrNull()
     val firstName = childName.substringBefore(" ").ifBlank { stringResource(R.string.student_fallback) }
     val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
+    val shortcuts = listOf(
+        Triple("🗓️", stringResource(R.string.timetable), 1),
+        Triple("⭐", stringResource(R.string.grades), 2),
+        Triple("✏️", stringResource(R.string.homework_tab_title), 3),
+        Triple("📝", stringResource(R.string.exams_title), 4),
+        Triple("📢", stringResource(R.string.home_shortcut_announcements), 5),
+        Triple("✉️", stringResource(R.string.home_shortcut_mailbox), 6)
+    )
 
-    Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        // Profile context
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Привіт, $firstName! 👋", style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
-                Text(date.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(R.string.greeting_prefix) + firstName + " 👋",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    date.replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Box(Modifier.size(46.dp).background(Color(0xFFE8EBFF), RoundedCornerShape(15.dp)),
-                contentAlignment = Alignment.Center) { Text("🎒", style = MaterialTheme.typography.titleLarge) }
+            Box(
+                Modifier.size(48.dp).background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    RoundedCornerShape(16.dp)
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("🎒", style = MaterialTheme.typography.titleLarge)
+            }
         }
 
-        Box(Modifier.fillMaxWidth().background(
-            Brush.linearGradient(listOf(Color(0xFF596CF4), Color(0xFF7888FF), Color(0xFF9A91F2))),
-            RoundedCornerShape(26.dp)
-        )) {
-            Box(Modifier.align(Alignment.TopEnd).size(140.dp)
-                .background(Color.White.copy(alpha = 0.09f), CircleShape))
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ПЛАН НА СЬОГОДНІ", color = Color(0xFFE2E6FF),
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    when {
-                        todayLessons.isEmpty() -> "Перевір розклад і завдання на цей тиждень."
-                        lessonProgress.inProgress != null -> {
-                            val subject = lessonProgress.inProgress.subject
-                            if (lessonProgress.upcoming.isEmpty()) {
-                                stringResource(R.string.current_lesson_last, subject)
-                            } else {
-                                stringResource(R.string.current_lesson_more, subject,
-                                    lessonCountPhrase(lessonProgress.upcoming.size))
+        // Reference-inspired 2 x 3 shortcut grid.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                stringResource(R.string.home_shortcuts),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            shortcuts.chunked(2).forEach { rowItems ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowItems.forEach { (icon, label, destination) ->
+                        OverviewShortcutTile(
+                            modifier = Modifier.weight(1f),
+                            icon = icon,
+                            label = label,
+                            onClick = {
+                                when (destination) {
+                                    1, 2 -> onOpenTab(destination)
+                                    3 -> onOpenTasks("homework")
+                                    4 -> onOpenTasks("exam")
+                                    5 -> onOpenTasks("announcements")
+                                    else -> onOpenTab(5)
+                                }
                             }
-                        }
-                        lessonProgress.upcoming.isNotEmpty() -> {
-                            val next = lessonProgress.upcoming.first()
-                            val start = next.start.takeIf { it.isNotBlank() }
-                            if (start == null) stringResource(R.string.next_lesson, next.subject)
-                            else stringResource(R.string.next_lesson_with_time, next.subject, start)
-                        }
-                        lessonProgress.completedCount > 0 -> "Усі заплановані уроки вже минули. Час відпочити!"
-                        else -> "Сьогодні немає активних занять."
-                    },
-                    style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold
-                )
-                Row(Modifier.padding(top = 4.dp).background(Color.White, RoundedCornerShape(13.dp))
-                    .clickable { onOpenTab(1) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text("Відкрити розклад  ↗", color = Color(0xFF4F61DB),
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        )
+                    }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
 
-        Row(Modifier.fillMaxWidth().background(
-            if (needsLogin) Color(0xFFFFF1E6) else Color(0xFFEAF7F1), RoundedCornerShape(15.dp)
-        ).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(if (needsLogin) "⚠️" else "☁️")
+        // Today's schedule, with the current lesson first when one is in progress.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OverviewSectionTitle(
+                stringResource(R.string.home_today_schedule),
+                stringResource(R.string.timetable)
+            ) { onOpenTab(1) }
+
+            val visibleLessons = (listOfNotNull(lessonProgress.inProgress) + lessonProgress.upcoming).take(3)
+            if (visibleLessons.isEmpty()) {
+                EmptyState(
+                    if (todayLessons.isEmpty()) stringResource(R.string.home_no_lessons)
+                    else stringResource(R.string.home_no_upcoming_lessons)
+                )
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().background(
+                        MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(20.dp)
+                    ).padding(horizontal = 14.dp)
+                ) {
+                    visibleLessons.forEachIndexed { index, lesson ->
+                        if (index > 0) HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onOpenTab(1) }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(
+                                Modifier.width(54.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    lesson.start.ifBlank { "—" },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    lesson.end,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Box(
+                                Modifier.width(4.dp).height(42.dp).background(
+                                    if (lesson.substitution) Color(0xFFE59A50)
+                                    else MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(4.dp)
+                                )
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    lesson.subject.ifBlank { stringResource(R.string.subject_prefix) },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    listOf(lesson.room, lesson.teacher).filter { it.isNotBlank() }
+                                        .joinToString(" · ").ifBlank { stringResource(R.string.home_lesson_details_missing) },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (lesson.substitution) {
+                                Text(
+                                    stringResource(R.string.home_substitution_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFB36B25),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else if (lesson.cancelled) {
+                                Text(
+                                    stringResource(R.string.cancelled),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Local data status remains visible, but no longer dominates the page.
+        Row(
+            Modifier.fillMaxWidth().background(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                RoundedCornerShape(15.dp)
+            ).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(if (restoredStatus?.contains("потрібен повторний вхід", ignoreCase = true) == true) "⚠️" else "☁️")
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (needsLogin) "Потрібен вхід для синхронізації" else "Твої дані збережені на пристрої",
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                    color = if (needsLogin) Color(0xFF9A5A2D) else Color(0xFF287B61))
-                Text(updatedAt?.let { "Останнє оновлення: ${formatFreshness(it)}" }
-                    ?: "Показуємо доступні локальні дані",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    restoredStatus ?: stringResource(R.string.home_local_data_available),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    updatedAt?.let { stringResource(R.string.last_update_prefix) + formatFreshness(it) }
+                        ?: stringResource(R.string.home_local_data_status),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
         if (substitutions > 0) {
-            Row(Modifier.fillMaxWidth().background(Color(0xFFFFF2E6), RoundedCornerShape(17.dp))
-                .clickable { onOpenTab(1) }.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().background(
+                    Color(0xFFFFF2E6),
+                    RoundedCornerShape(17.dp)
+                ).clickable { onOpenTab(1) }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text("🔔", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Є зміни у розкладі", fontWeight = FontWeight.Bold,
-                        color = Color(0xFF9A5A2D), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.week_substitutions_summary, substitutions),
-                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF946B4E))
+                    Text(
+                        stringResource(R.string.timetable_changes),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF9A5A2D),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        stringResource(R.string.week_substitutions_summary, substitutions),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF946B4E)
+                    )
                 }
                 Text("›", color = Color(0xFFB66C35), style = MaterialTheme.typography.headlineSmall)
             }
         }
 
-        OverviewSectionTitle("Останні оцінки", "Усі оцінки") { onOpenTab(2) }
-        if (latestGrades.isEmpty()) EmptyState("Оцінок поки немає або вони ще не завантажені.")
-        else Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp)) {
-            latestGrades.forEachIndexed { index, grade ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                Row(Modifier.fillMaxWidth().clickable { onOpenTab(2) }.padding(vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    val (gradeBackground, gradeForeground) = gradeColors(grade)
-                    Box(Modifier.size(42.dp).background(gradeBackground, RoundedCornerShape(14.dp)),
-                        contentAlignment = Alignment.Center) {
-                        Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground,
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OverviewSectionTitle(
+                stringResource(R.string.home_upcoming_tasks),
+                stringResource(R.string.tasks)
+            ) { onOpenTab(3) }
+            if (upcomingTasks.isEmpty()) {
+                EmptyState(stringResource(R.string.home_no_upcoming_tasks))
+            } else {
+                upcomingTasks.forEach { item ->
+                    Row(
+                        Modifier.fillMaxWidth().background(
+                            MaterialTheme.colorScheme.surface,
+                            RoundedCornerShape(18.dp)
+                        ).clickable {
+                            onOpenTasks(if (item.kind == "exam") "exam" else "homework")
+                        }.padding(14.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Box(
+                            Modifier.size(38.dp).background(
+                                if (item.kind == "exam") Color(0xFFECEBFF) else Color(0xFFFFF0E5),
+                                RoundedCornerShape(13.dp)
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(if (item.kind == "exam") "📝" else "✏️")
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                item.subject.ifBlank { stringResource(R.string.home_other_subject) },
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                item.text,
+                                maxLines = 2,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            formatHomeworkDateParts(item.date)?.let { (datePart, weekday) ->
+                                Text(
+                                    "$datePart · $weekday",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } ?: item.date.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(grade.subject.ifBlank { "Без назви предмета" },
-                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(listOf(grade.category, grade.date).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
-        OverviewSectionTitle("Найближчі завдання", "Усі завдання") { onOpenTab(3) }
-        if (upcoming.isEmpty()) EmptyState("Домашніх завдань не знайдено.")
-        else upcoming.take(3).forEach { item ->
-            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
-                .clickable { onOpenTab(3) }.padding(14.dp),
-                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Box(Modifier.size(38.dp).background(Color(0xFFFFF0E5), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center) { Text("✏️") }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodyMedium)
-                    Text(item.text, maxLines = 2, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    formatHomeworkDateParts(item.date)?.let { (date, weekday) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(date, style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
-                            Text(weekday, style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFE18A4C))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OverviewSectionTitle(
+                stringResource(R.string.home_recent_grades),
+                stringResource(R.string.grades)
+            ) { onOpenTab(2) }
+            if (latestGrades.isEmpty()) {
+                EmptyState(stringResource(R.string.home_no_grades))
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().background(
+                        MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(20.dp)
+                    ).padding(horizontal = 14.dp)
+                ) {
+                    latestGrades.forEachIndexed { index, grade ->
+                        if (index > 0) HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onOpenTab(2) }.padding(vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            val (gradeBackground, gradeForeground) = gradeColors(grade)
+                            Box(
+                                Modifier.size(42.dp).background(gradeBackground, RoundedCornerShape(14.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    formatGradeValue(grade.value).ifBlank { "—" },
+                                    color = gradeForeground,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    grade.subject.ifBlank { stringResource(R.string.home_other_subject) },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    listOf(grade.category, grade.date).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    } ?: item.date.takeIf { it.isNotBlank() }?.let { date ->
-                        Text(date, style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun OverviewShortcutTile(
+    modifier: Modifier = Modifier,
+    icon: String,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 13.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            Modifier.size(38.dp).background(
+                MaterialTheme.colorScheme.primaryContainer,
+                RoundedCornerShape(13.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(icon, style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            minLines = 2
+        )
     }
 }
 
