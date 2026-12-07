@@ -311,4 +311,20 @@
     <string name="mail_validation_enter_topic_body">Wpisz temat i treść wiadomości.</string>
     <string name="mail_validation_select_recipient">Wybierz adresata z listy.</string>
     <string name="mail_send_rejected">Librus nie przyjął wiadomości.</string>
+
+    <string name="home_shortcuts">Skróty</string>
+    <string name="home_shortcut_announcements">Ogłoszenia</string>
+    <string name="home_shortcut_mailbox">Poczta</string>
+    <string name="home_today_schedule">Dzisiejszy plan</string>
+    <string name="home_no_lessons">Brak lekcji zapisanych na dziś.</string>
+    <string name="home_no_upcoming_lessons">Wszystkie dzisiejsze lekcje już się zakończyły.</string>
+    <string name="home_lesson_details_missing">Szczegóły niedostępne</string>
+    <string name="home_substitution_badge">Zmiana</string>
+    <string name="home_local_data_available">Dane są zapisane na urządzeniu</string>
+    <string name="home_local_data_status">Dostępne są zapisane dane szkolne</string>
+    <string name="home_upcoming_tasks">Najbliższe zadania</string>
+    <string name="home_no_upcoming_tasks">Brak nadchodzących zadań.</string>
+    <string name="home_recent_grades">Ostatnie oceny</string>
+    <string name="home_no_grades">Brak ocen do wyświetlenia.</string>
+    <string name="home_other_subject">Inny przedmiot</string>
 </resources>
