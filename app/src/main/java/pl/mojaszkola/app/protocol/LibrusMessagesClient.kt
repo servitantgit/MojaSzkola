@@ -175,9 +175,13 @@ class LibrusMessagesClient internal constructor(
         try {
             val payload = wiadomosciJson(apiPath)
             LibrusMessageParser.parseDetail(payload, id, folder)?.let {
-                if (it.body.isNotBlank() || it.summary.subject != "(bez tematu)") {
+                if (it.body.isNotBlank()) {
                     return@synchronized LibrusMessagesDetailResult.Success(it)
                 }
+                diagnostics.logEvent(
+                    "detail-json-empty",
+                    "folder=${folder.name} path=$apiPath; trying legacy HTML detail"
+                )
             }
         } catch (error: Exception) {
             if (isConnectivity(error)) return@synchronized LibrusMessagesDetailResult.Unavailable
