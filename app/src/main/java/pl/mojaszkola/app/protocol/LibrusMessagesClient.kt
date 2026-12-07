@@ -408,7 +408,7 @@ class LibrusMessagesClient internal constructor(
                 diagnostics.logEvent("oauth-refresh", "outcome=unavailable; mailboxProbe=continue")
             LibrusSessionRefreshResult.NotRefreshed, null -> Unit
         }
-        ensureWiadomoszi(force = false)
+        ensureWiadomosci(force = false)
         var response = executeMailboxRequest(path)
         parseMailboxJson(path, response)?.let { return it }
 
