@@ -399,7 +399,16 @@ class LibrusMessagesClient internal constructor(
     }
 
     private fun wiadomosciJson(path: String): kotlinx.serialization.json.JsonElement {
-        ensureWiadomosci(force = false)
+        when (refreshSession?.invoke()) {
+            LibrusSessionRefreshResult.Refreshed -> {
+                wiadomosciReady = false
+                diagnostics.logEvent("oauth-refresh", "outcome=refreshed; mailboxBootstrap=required")
+            }
+            LibrusSessionRefreshResult.Unavailable ->
+                diagnostics.logEvent("oauth-refresh", "outcome=unavailable; mailboxProbe=continue")
+            LibrusSessionRefreshResult.NotRefreshed, null -> Unit
+        }
+        ensureWiadomoszi(force = false)
         var response = executeMailboxRequest(path)
         parseMailboxJson(path, response)?.let { return it }
 
