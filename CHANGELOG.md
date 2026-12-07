@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.79] - 2026-12-07
+
+- Bump Android `versionName` to `0.1.79` and `versionCode` to `81`.
+
+## [0.1.78] - 2026-12-07
+
+- Add independent icon-only refresh actions for profile, class, timetable, grades, and homework in the expanded synchronization details. Each action refreshes only its own module so mailbox access can be checked between requests.
+- Keep the synchronization details expanded during this diagnostic sequence and show a reminder to check the mailbox after each individual refresh.
+- Compact the mailbox toolbar into one row with received/sent tabs and icon-only refresh/new-message actions; remove the duplicate folder heading.
+- Add the Compose Material core icons dependency for the mailbox toolbar.
+
+
 ## [0.1.77] - 2026-12-07
 
 - Shorten the homework filter tab to “Domowe” / “Домашні”.
