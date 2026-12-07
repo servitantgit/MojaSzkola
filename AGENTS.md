@@ -100,3 +100,12 @@ Mailbox localization was extended to cover the client-side validation and reject
 
 
 Release result: MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was successfully built and published by workflow #1022, run ID `47788588979`, from trigger commit `afae07ae719298e373d7b2f9480f9049bf929a45`. `assembleDebug`, `testDebugUnitTest`, `assembleRelease`, and `jarsigner -verify` all passed. The public release contains `mojaszkola-0.1.76.apk` and its SHA-256 file: https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.76. No real-device verification of these tab labels has been performed yet.
+
+
+### 2026-12-07 compact mailbox toolbar
+
+- Removed the redundant folder heading (`Odebrane wiadomości` / `Wysłane wiadomości`) from the inbox/outbox list screen; the selected folder is already identified by its tab.
+- Replaced the text refresh action and text compose action with icon-only Material 3 `IconButton` controls. Toolbar order is received tab, sent tab, spacer, refresh icon, new-message/edit icon. The two folder tabs and two actions now share one row.
+- Added `androidx.compose.material:material-icons-core` for `Icons.Filled.Refresh` and `Icons.Filled.Edit`. Accessibility descriptions reuse existing localized `mail_refresh` and `mail_new_message` resources; no new translation strings required.
+- Implementation commits: `860fb555e075d200e4ed6fc8d4bfa11413a0219f` (toolbar) and `be9913dccc77f652614344b0ed9cf52f3b051911` (icon dependency). Changelog: `be7c1cac5aca35f9e64176441aeae4f89d0f98a7`.
+- No version bump or release requested/performed for this change. CI and real-device verification are pending.
