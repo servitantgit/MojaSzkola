@@ -40,7 +40,7 @@ class LibrusMessagesClientTest {
         assertEquals(
             listOf(
                 "GET https://synergia.librus.pl/wiadomosci3",
-                "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=80&sort=date:DESC"
+                "GET https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=10&sort=date:DESC"
             ),
             hits
         )
@@ -561,6 +561,66 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun inbox404DoesNotBootstrapAgainOrPasswordLogin() {
+        val jar = sessionJar()
+        var bootstrapCalls = 0
+        var inboxCalls = 0
+        var reauthenticationCalls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath == "/wiadomosci3" -> {
+                    bootstrapCalls++
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                }
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                    inboxCalls++
+                    response(request, 404, "not found", "application/json")
+                }
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        LibrusMessagesClient(
+            jar, executor, roots,
+            reauthenticate = { reauthenticationCalls++; true }
+        ).loadInbox()
+
+        assertEquals(1, bootstrapCalls)
+        assertEquals(1, inboxCalls)
+        assertEquals(0, reauthenticationCalls)
+    }
+
+    @Test
+    fun rateLimitAndServerErrorsDoNotTriggerBootstrapOrPasswordLogin() {
+        for (status in listOf(429, 503)) {
+            val jar = sessionJar()
+            var bootstrapCalls = 0
+            var inboxCalls = 0
+            var reauthenticationCalls = 0
+            val executor = LibrusAuthenticationExecutor { request ->
+                when {
+                    request.url.encodedPath == "/wiadomosci3" -> {
+                        bootstrapCalls++
+                        response(request, 200, "<html>bootstrap</html>", "text/html")
+                    }
+                    request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                        inboxCalls++
+                        response(request, status, "temporary", "application/json")
+                    }
+                    else -> response(request, 404, "not found", "text/plain")
+                }
+            }
+            LibrusMessagesClient(
+                jar, executor, roots,
+                reauthenticate = { reauthenticationCalls++; true }
+            ).loadInbox()
+
+            assertEquals(1, bootstrapCalls)
+            assertEquals(1, inboxCalls)
+            assertEquals(0, reauthenticationCalls)
+        }
+    }
+
+    @Test
     fun brakDostepuIsClassifiedAsModuleUnavailableNotExpiredSession() {
         val jar = sessionJar()
         var bootstrapCalls = 0
@@ -574,7 +634,7 @@ class LibrusMessagesClientTest {
                 }
                 request.url.encodedPath.endsWith("/Me") ->
                     response(request, 401, "unauthorized", "application/json")
-                request.url.host == "wiadomos.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
                     inboxCalls++
                     response(request, 401, "unauthorized", "application/json")
                 }
