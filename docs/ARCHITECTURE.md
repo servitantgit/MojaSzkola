@@ -54,20 +54,13 @@ The initial Room cache stores a module identifier, a non-sensitive logical cache
 
 ## Inbox messages
 
-Status as of 2026-12-06: the native Kotlin mailbox client and Compose mailbox UI are implemented as an independent port of the observed WolnaSzkola request flow. This is implementation status only; live Librus authorization and end-to-end mailbox behavior remain unverified after the user's repeated 401 reports.
+The mailbox is implemented natively in Kotlin by the account-scoped `LibrusMessagesClient` and Compose `MailboxContent`. The user has confirmed on a real device that both inbox and sent folders load successfully. Detail, recipient discovery, compose, and reply are implemented in the UI/client, but are not included in the live-device confirmation unless separately tested.
 
-Implemented:
-- Account-scoped `LibrusMessagesClient` with API-root selection in Gateway → API v2 → API v3 order.
-- Initial messages preparation through `refreshToken`, TokenInfo/UserInfo, and Synergia `/wiadomosci2` and `/wiadomosci3`.
-- Received-message loading from the Wiadomości SPA API, followed by selected-root Synergia JSON and legacy HTML fallbacks.
-- Sent-message loading from SPA outbox/alternate sent routes, followed by legacy `/wiadomosci/6` HTML.
-- Message details, recipient-group and recipient discovery, compose, and reply using the legacy Synergia form flow with live hidden fields and CSRF values.
-- Recovery after messages API 401/403 or HTML: OAuth refresh, selected-root AutoLoginToken hand-off, `/loguj/{token}`, cookie host-copy, `/nowy/inbox`, messages preparation, and a real inbox retry; one saved-credential reauthentication stage follows if needed.
-- The actual inbox/outbox/detail JSON response, not `/api/me`, cookies, or a successful HTML page, determines whether the messages-domain session works.
-- SPA list requests preserve the browser-observed `sort=date:DESC` parameter and same-origin inbox Referer.
-- Synergia HTML fallback rejects login and access-denied pages rather than interpreting them as an empty folder.
+The messages service maintains a separate session from ordinary Synergia API access. The client bootstraps it through Synergia `GET /wiadomosci3`, uses the cookies naturally scoped to the messages host, and validates access with parsed JSON from the requested inbox/outbox endpoint. It does not use `/api/me`, a cookie-presence check, or an HTML 200 response as proof of mailbox authorization.
 
-Not implemented: a persistent encrypted mailbox cache. Automated tests are synthetic protocol simulations and do not prove that Librus accepts the live account's SSO hand-off. The user's latest device diagnostics still report unauthorized responses during mailbox recovery. Do not claim the mailbox works or publish a release until inbox, sent, details, recipient lookup, send, and reply have been verified against a real Librus account. Tokens, cookie values, credentials, identifiers, response bodies, and message content must never enter logs or diagnostics.
+The account-scoped session refresher is shared with the rest of the account runtime. If refresh rotates the OAuth session, the mailbox bootstrap is repeated. Authentication recovery is bounded to a bootstrap retry and, only after the applicable repeated authentication failure, one saved-credential re-login and final retry. Non-authentication failures do not cause login loops.
+
+The implemented endpoints, fallback order, compose form boundary, privacy constraints, and localization contract are specified in the authoritative **Mailbox architecture and current status** section near the end of this document. There is no persistent encrypted mailbox cache yet.
 
 ## User-created additional weekly activities
 
@@ -271,128 +264,45 @@ The Settings destination groups controls into distinct cards: synchronization st
 
 The Tasks destination includes a third filter for school notices alongside homework and tests. Notices are fetched from the Synergia gateway using the existing account-scoped session and the bundled GET-only `school-notices` endpoint (`/SchoolNotices`). The supported fields are the string identifier, subject, content, creation date, validity start/end dates, and Librus' `WasRead` flag. The app displays notice content and available dates in descending creation-date order. It does not call Librus' mark-as-read operation; viewing a notice is read-only. The notice collection is stored in the account-scoped encrypted Room cache under module `announcements`, and remains available offline. Manual all-account synchronization refreshes this module with the other dashboard data. HTTP 401 follows the existing session-validation path; HTTP 403 is reported as access forbidden; transient failures retain cached notices.
 
-## Mailbox session and fallback architecture
+## Mailbox architecture and current status
 
-Protocol behavior is tracked against the working reference project: https://github.com/adrbogacz/WolnaSzkola. Source points: `src/librus/client.ts` (API root selection, inbox/sent/detail, recovery, compose/reply), `src/librus/http.ts` (session cookies and redirects), `src/librus/normalize.ts` (message normalization), and `src/librus/scrape.ts` (legacy HTML parsing).
+<The current architecture below supersedes older mailbox/authentication descriptions previously recorded in this file.>
 
-The WolnaSzkola reference selects its API root from the first successful `/Me` response in Gateway → API v2 → API v3 order during login. The Android mailbox client performs the same ordered `/Me` probes before mailbox bootstrap because its existing login/session model does not retain that root. `/Me` selects the Synergia API root; it does not validate the separate messages-domain session. The selected root is reused for TokenInfo, UserInfo, AutoLoginToken, and the JSON fallback endpoints.
+### Live verification
 
-Cookie transfer is a hand-off operation, not ordinary bootstrap behavior: do not proactively clone Synergia cookies to the messages host. After a successful AutoLoginToken visit to `wiadomosci.librus.pl/loguj/{token}`, copy the Synergia cookies to the messages host, visit `/nowy/inbox`, and re-activate the messages session. Validate recovery with the actual messages SPA inbox/outbox endpoint, never with `/api/me` alone.
+As of 2026-12-07, the user confirmed on a real device that both received and sent messages load. The production implementation is on `main`. The last published signed release containing the working mailbox is MojaSzkola `0.1.75` (versionCode 77, tag `v0.1.75`). The subsequent removal of the temporary authentication experiment panel and the mailbox localization changes are source changes after that release and require their own CI/release cycle. Only inbox and outbox are currently confirmed by the user's device report; do not overstate live verification of detail, recipient lookup, compose, or reply.
 
-The Kotlin mailbox port follows the working WolnaSzkola sequence (reference commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`):
-1. Select the API root by probing `/Me` in Gateway → API v2 → API v3 order; use that root for subsequent authentication resources.
-2. Prepare Wiadomości: `/refreshToken` → `/Auth/TokenInfo` → `/Auth/UserInfo/{identifier}` → Synergia `/wiadomosci2` → `/wiadomosci3`.
-3. Inbox: `/api/inbox/messages?page=1&limit=80`; sent: `/api/outbox/messages?page=1&limit=80`, then `/api/sent/messages?page=1&limit=80`; details use inbox/outbox detail endpoints, then legacy Synergia HTML and `/Messages/{id}` fallback.
-4. On messages API 401/403/HTML: refresh OAuth → `/Auth/AutoLoginToken` → `/loguj/{token}` → copy the complete unexpired Synergia cookie set to the messages host → visit `/nowy/inbox` → repeat Wiadomości preparation → retry. If retry fails, perform one saved-credential re-login and retry.
-5. Recipient discovery uses the compose page and `POST /getRecipients`; compose/reply uses the Librus-generated hidden fields, CSRF request key, `GET /wiadomosci/3/5/{id}` for replies, and `POST /wiadomosci/5`. Only a positive Librus success notice confirms sending.
+### Account/session wiring
 
-The current Android implementation includes inbox, sent, details, recipient groups/recipients, compose/reply, and UI. Mailbox caching is not implemented. Automated tests are protocol simulations and do not establish live-account authorization. **Publication remains blocked** until the user verifies inbox, sent, detail, and send/reply on a real Librus account.
+- `AppContainer` creates one `LibrusMessagesClient` per account runtime and passes that account's cookie jar, transport, saved-credential reauthentication callback, and shared session-refresh callback.
+- The same account-scoped `LibrusSessionRefresher` is used by ordinary protected API requests and mailbox requests. It is not recreated for each mailbox operation.
+- OAuth login follows the current portal → authorization warm-up → credential POST → bounded manual redirect chain. API-domain `DeviceCookie`, `DZIENNIKSID`, and `SDZIENNIKSID` are preserved with their original cookie attributes.
+- Mailbox bootstrap is `GET https://synergia.librus.pl/wiadomosci3`. The resulting cookie jar retains host/path scoping; there is no separate experimental AutoLoginToken hand-off or manual cross-host cookie-copy step in the current production flow.
+- The messages API response itself is the access check. `/api/me`, Synergia API success, HTTP 200 HTML, and cookie presence are not sufficient.
 
-## 2026-12-07 — ізольований тест трьох способів поштової авторизації
-У main додано тимчасову діагностичну панель у вікні пошти з трьома незалежними кнопками:
+### Request flow
 
-1. **OAuth AutoLoginToken** — вибір API root через /Me, refreshToken, /Auth/AutoLoginToken, перехід /loguj/{token}, cookie host-copy і /nowy/inbox.
-2. **Legacy MultiDomainLogon / AutoLogon** — ручне проходження redirect chain, починаючи з /wiadomosci2, з фіксацією кожного hop і Set-Cookie. Це перевіряє протокольну гіпотезу з dziennikGG; не вважається підтвердженим успішним flow.
-3. **Direct /wiadomosci3** — ручне проходження redirect chain від /wiadomosci3, додаткова перевірка /api/me лише як діагностичного показника.
+1. Before mailbox JSON requests, consult the shared per-account refresh coordinator. If OAuth refresh succeeds, mark the messages session unprepared and bootstrap again.
+2. Bootstrap `/wiadomosci3`; distinguish a login/access-denied page from the school's possible `Brak dostępu` (mail module unavailable) result.
+3. Inbox: request `/api/inbox/messages?page=1&limit=10&sort=date:DESC`.
+4. Sent: request `/api/outbox/messages?page=1&limit=10&sort=date:DESC`, then `/api/sent/messages?page=1&limit=80&sort=date:DESC`.
+5. On an authentication-shaped response, bootstrap once and retry the same request. A repeated 401 allows one full saved-credential re-login, bootstrap, and final retry. 403 and other 4xx after bootstrap are returned as failures. 404, 429, 5xx, connectivity errors, and timeouts do not initiate password-login loops.
+6. Inbox fallback order is selected-root Synergia `/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80`, then legacy HTML `/wiadomosci/5` and `/wiadomosci`. Sent fallback is legacy HTML `/wiadomosci/6`.
+7. Message details try the SPA inbox/outbox detail endpoint, then legacy Synergia HTML, then selected-root Synergia `/Messages/{id}`.
+8. Recipient discovery loads the legacy compose form and CSRF/hidden fields, then calls `POST /getRecipients`.
+9. Compose/reply posts the form to `/wiadomosci/5`, using Librus-generated hidden fields and CSRF. It first submits `DoKogo[]` and retries an ambiguous successful response with scalar `DoKogo`. A positive Librus success notice is required to report send success.
 
-Після кожного сценарію виконується однакова контрольна перевірка /api/inbox/messages. Кожен запуск створює окремий LibrusCookieJar, початково скопійований зі знімка поточної сесії; жоден тест не змінює основний jar акаунта. Тести read-only: не надсилають повідомлень і не змінюють стан скриньки. У результаті показуються тільки статуси, host/path, назви cookies, HTML/JSON класифікація та кількість розібраних повідомлень. Значення cookies, токени, паролі й тіла відповідей не показуються.
+### UI and localization
 
-**Що потрібно від реального тесту:** натиснути кожну кнопку окремо та передати три окремі результати. Позитивним результатом вважати не HTTP 200 на HTML-сторінці і не успішний /api/me, а успішний JSON-відгук inbox API з коректним розбором відповіді. На момент додавання функції CI ще виконується, а реальний тест на обліковому записі не проведено. Це діагностична збірка, не реліз пошти.
+The mailbox Compose UI provides received/sent folder switching, refresh, message list/detail, recipient group and recipient selection, new-message composition, and reply. The UI is account-scoped. Persistent encrypted mailbox caching is not implemented, so offline display of prior mailbox contents is not guaranteed.
 
-## Current Librus authentication and Wiadomości protocol (2026-12-07)
+All mailbox UI labels, actions, empty states, and errors must use the app's localized `Text` wrapper from `AppText.kt`. Polish is the base resource set in `res/values/strings.xml`; Ukrainian translations are in `res/values-uk/strings.xml`. Directly importing `androidx.compose.material3.Text` inside mailbox composables bypasses this mapping and is prohibited. Librus-provided message subjects, names, and message bodies remain in the language supplied by Librus.
 
-This section supersedes older authentication/mailbox flow descriptions above where they conflict. The reference is the unofficial librus-synergia 0.3.33 client, source revision 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c:
-- https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/authentication.md
-- https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md
-- https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/src/librus_synergia/client.py
-- https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/src/librus_synergia/const.py
+### Security and maintenance
 
-This is observed community behavior, not official Librus API documentation and not a runtime dependency.
-
-### Required Synergia login sequence
-
-1. GET https://synergia.librus.pl/loguj/portalRodzina with automatic redirects disabled; read Authorization URL from Location.
-2. GET that Authorization URL with redirects disabled to initialize API-side cookies.
-3. POST https://api.librus.pl/OAuth/Authorization?client_id=46 with action=login, login, pass, and the upstream browser-like XHR headers.
-4. Parse JSON goTo. Resolve it against https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata.
-5. Manually follow every redirect hop as GET, preserving one account-scoped cookie jar and all intermediate Set-Cookie values; maximum 10 hops.
-6. Treat the login handshake as established only when the redirect chain terminates and a new oauth_token cookie exists for synergia.librus.pl.
-
-Do not insert the older explicit PerformLogin → Grant → TokenInfo → UserInfo sequence into this handshake unless new upstream evidence requires it. A protected /Me request may validate the resulting data session separately, but is not an extra OAuth redirect step. Credential POST itself is not proof of login.
-
-The Kotlin request builder must match upstream headers: Accept, Accept-Language, Cache-Control, Origin, Pragma, Referer, Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site, User-Agent and X-Requested-With. Redirect GETs must not forward credential form bodies or arbitrary credential headers.
-
-### Cookie persistence and session renewal
-
-- Keep one cookie jar per Librus account.
-- Persist allowlisted DeviceCookie from api.librus.pl with exact Path=/OAuth; it is not visible when filtering cookies only for https://api.librus.pl/.
-- Persist cookie domain, host-only/domain flag, path, expiry, Secure and HttpOnly through the existing encrypted session store. Test export/import round-trip for DeviceCookie explicitly.
-- GET https://synergia.librus.pl/refreshToken is successful only when it returns HTTP 200 and that response sets a new oauth_token. An old cookie already present in the jar is not evidence of renewal.
-- Upstream refreshes after about 8 minutes idle and applies a 30-minute cooldown after a failed refresh. Keep retries bounded and persist rotated cookies.
-- The upstream explanation that DeviceCookie likely marks a known device and helps avoid captcha is a hypothesis, not a confirmed causal guarantee.
-
-### Wiadomości bootstrap and recovery
-
-1. Use the main Synergia cookie jar for GET https://synergia.librus.pl/wiadomosci3.
-2. Preserve cookies set by this response for wiadomosci.librus.pl.
-3. Classify the response body. Brak dostępu may mean that the school has no messages module enabled; it is not automatically an expired-session marker. Distinguish it from login HTML and other access errors.
-4. Call the real messages API. /api/me is supplementary identity/diagnostic data, not the bootstrap gate.
-5. On messages API 401/403/other 4xx except 404, bootstrap once and retry the same request. If the retry is still 401, perform one full password login, bootstrap and retry once more. Do not loop.
-6. Do not trigger password login for 404, 429, 5xx, network failures or timeouts without an independent signal that the Synergia session expired.
-7. A successful mailbox result requires valid parsed JSON from the requested mailbox endpoint. HTTP 200 HTML, a bootstrap page, cookie presence or /api/me alone is not success.
-
-Relevant endpoints include inbox/unread count, /inbox/messages, /outbox/messages, /<mailbox>/messages/{id}, /me, recipient types/groups/student-subjects, and /messages/reply. Listing messages does not mark them read; fetching a message detail does. Upstream docs mark reply as live-tested, while new-message sending is described from the web application's request shape but not yet live-confirmed. Keep destructive operations, archive/withdrawal and attachment download out of scope unless separately approved.
-
-### Implementation status and gate
-
-At the time this protocol was recorded, MojaSzkola's LibrusLoginClient and LibrusMessagesClient still implemented an older handshake/AutoLoginToken recovery design and therefore did not yet match this reference. This documentation entry does not imply the Kotlin implementation is already corrected. Follow future_mailbox.md in order: verify encrypted cookie snapshot and DeviceCookie path; port login; correct refresh lifecycle; port mailbox bootstrap/recovery; add synthetic regression tests; run CI; then use a normal signed Release for real-device validation. Do not publish a mailbox fix based only on green synthetic tests.
- 
-## Implementation status — 2026-12-07
-
-The current Kotlin implementation has begun moving to the pinned librus-synergia 0.3.33 reference. The implementation and synthetic regression tests are recorded in future_mailbox.md. Latest code/test correction: 55b714239915f41d188844b75506ec5d141575e0.
-
-- DeviceCookie is retained across new login attempts; encrypted session snapshot already preserves its domain/path attributes. The previous defect was clearing the whole jar before login, not a root-only snapshot.- Login now follows portal Location, authorization warm-up, credential POST, and the manual goTo/Location chain. The legacy explicit PerformLogin/Grant/TokenInfo/UserInfo sequence has been removed from the login handshake. /Me remains a separate protected-session check.
-- Mailbox bootstrap now starts at Synergia /wiadomosci3 and the messages API is checked by parsed JSON. Old AutoLoginToken hand-off is no longer used.
-- Recovery is bounded: one bootstrap retry, then at most one full login after a repeated 401 or rejected bootstrap. 404/429/5xx/network errors do not trigger password login. Brak dostępu is distinguished as possible missing school module.- refreshToken success requires HTTP 200 plus oauth_token in that response's Set-Cookie; body text alone is not proof.
-- CI #928 ran 320 tests; only a stale User-Agent assertion failed. It was corrected in 55b7142. The rerun for 55b7142 is pending. No new release or real-device verification has occurred.
-- Remaining: CI green confirmation, refresh idle/cooldown coordination, tests for 429/5xx and refresh-without-new-cookie, then real-device test. Do not treat synthetic tests as proof of the user's live mailbox access. 
-## Latest implementation verification — 2026-12-07
-
-The current Kotlin implementation is documented in future_mailbox.md. CI #951 for commit dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0 passed: Android compile, unit tests, and debug APK build/upload succeeded. Release signing/publishing was skipped.
-
-The implementation now uses the current portal → Authorization warm-up → credential POST → manual goTo/Location chain, preserves DeviceCookie across login, validates oauth_token from cookies, and checks /Me separately. The messages client uses /wiadomosci3 bootstrap and bounded recovery; it no longer uses the old AutoLoginToken hand-off. A persistent per-account refresh state applies an 8-minute idle threshold and 30-minute failed-refresh cooldown, with activity updated by account transport responses.
-
-CI green is synthetic verification only. The new flow has not yet been tested on the user's real Librus account, and no new signed release has been published for this code. Live mailbox access remains unconfirmed.
- 
-## Librus protocol update — 2026-12-07
-
-The current Kotlin implementation is on main and passed CI #972 (Android compile, unit tests, debug APK build/upload): https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
-
-Confirmed source rules now implemented:
-- Login preserves API-domain DeviceCookie, DZIENNIKSID and SDZIENNIKSID with their original paths, while clearing old Synergia and messages-domain sessions before a new login.
-- Captcha detection runs on the credential POST and OAuth redirect responses, not on the authorization warm-up page.
-- Session refresh is triggered after 8 minutes idle OR 2 hours since the last successful login/refresh. Failed refreshes have a 30-minute cooldown. A protected API 401 can force refresh immediately, but cannot bypass that cooldown.
-- The response must set oauth_token in Set-Cookie and the jar must contain it; a token-like response body is never accepted.
-- The same refresh state is shared per account and activity is updated by completed account transport responses.
-- Mailbox bootstrap is GET /wiadomosci3 followed by parsed JSON from the mail API. 404/429/5xx/network errors do not cause password-login loops; repeated 401 permits one full login and final retry. Brak dostępu is treated as possible missing school module.
-
-CI does not prove live Librus access. The current code still needs a signed release and on-device test of login, refresh, bootstrap and parsed inbox messages. No release for this implementation has yet been published.
- 
-## 2026-12-07 — MojaSzkola 0.1.75 published
-
-Release workflow #979 succeeded: https://github.com/servitantgit/MojaSzkola/actions/runs/47778897826
-
-- versionName 0.1.75 / versionCode 77.
-- Debug build and unit tests passed.
-- Permanent signing key prepared; signed release APK built and signature verified.
-- Public releases repository credential verified and GitHub Release publishing succeeded.
-- Tag: v0.1.75 in servitantgit/MojaSzkola-releases. The workflow uploaded the APK and SHA-256 file.
-
-This release contains the new current Librus OAuth, API cookie preservation, 8-minute idle / 2-hour age refresh, 30-minute cooldown, forced refresh after protected 401, and Wiadomosci bootstrap/recovery.
-
-The mailbox is not yet confirmed on a real account. Next gate is the user's in-app update and real-device test; only a parsed inbox JSON response proves mailbox API access. Do not treat successful Synergia login, HTTP 200 HTML, or green unit tests as live mailbox success.
-
-
-## Mailbox operational status — 2026-12-07
-
-The user has confirmed that received and sent messages both work on a real account. The temporary three-button authentication experiment panel and its dedicated experiment runner were removed. The production mailbox flow remains in place; this cleanup only removes diagnostic UI and its unused callback/service plumbing.
+- Credentials, tokens, cookies, CSRF values, recipient identifiers, message content, and raw response bodies must not be logged or included in diagnostics.
+- Keep mailbox POST operations inside the dedicated mailbox client/transport boundary; do not enable general-purpose POST in the protocol engine.
+- Delete, archive, trash, forwarding, and attachment download remain out of scope unless explicitly approved.
+- Do not reintroduce the removed three-button authentication experiment panel or its runner without explicit user request.
+- Behavioral reference: `https://github.com/adrbogacz/WolnaSzkola` (request order and fallback behavior, not source to copy). Current login/refresh reference: `https://github.com/MichalZaniewicz/librus-synergia`. Both are unofficial references, not official API specifications or runtime dependencies.
+- Keep `AGENTS.md` and this section aligned after every change. Record implementation commit, CI result, and real-device validation status. The former `future_mailbox.md` roadmap has been retired; do not recreate it.
