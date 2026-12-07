@@ -8,6 +8,8 @@
 - Bump Android `versionName` to `0.1.82` and `versionCode` to `84`.
 
 ## [Unreleased]
+- Fix the sent-message detail handoff regression test so it recognizes `AutoLoginToken` regardless of which Synergia API root was selected.
+
 
 - Strengthen mailbox authentication regression coverage: verify that a successful OAuth refresh forces a fresh messages-domain bootstrap, and that unauthorized Sent message-detail requests use the full AutoLoginToken/cookie-handoff/retry chain. Document the required mailbox auth contract for future changes. User device check confirms Inbox, Sent, and message details work with the current session; expired-session recovery remains unverified.
 
