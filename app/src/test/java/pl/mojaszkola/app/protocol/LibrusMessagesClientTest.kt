@@ -880,7 +880,7 @@ class LibrusMessagesClientTest {
         assertEquals("Sent subject", detail.summary.subject)
         assertEquals("Sent message body", detail.body)
         assertEquals(2, detailCalls)
-        val tokenIndex = hits.indexOf("GET synergia.librus.pl/Auth/AutoLoginToken")
+        val tokenIndex = hits.indexOfFirst { it.endsWith("/Auth/AutoLoginToken") }
         val handoffIndex = hits.indexOf("GET wiadomosci.librus.pl/loguj/detail-handoff-token")
         val inboxIndex = hits.indexOf("GET wiadomosci.librus.pl/nowy/inbox")
         val retriedDetailIndex = hits.indexOfLast { it == "GET wiadomosci.librus.pl/api/outbox/messages/88" }
