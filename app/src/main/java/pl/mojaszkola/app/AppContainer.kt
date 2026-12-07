@@ -724,15 +724,7 @@ class AppContainer(
             LibrusModuleRefreshResult(
                 updated = outcome == AccountSyncOutcome.Updated,
                 diagnostics = diagnostics
-            ).let { result ->
-                if (result.updated) {
-                    module.takeIf { it == IndependentSyncModules.PROFILE }?.let {
-                        loadCachedLibrusDashboard(accountId, weekStart).profile?.displayName
-                            ?.let { name -> librusAccountRegistry.updateDisplayName(accountId, name) }
-                    }
-                }
-                result
-            }
+            )
         } catch (_: Exception) {
             failed("request_exception")
         } finally {
