@@ -118,7 +118,6 @@
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
 - Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkolaПопередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
-
 1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.
 2. Помилки `bootstrapWiadomosciToken()` можуть зводитися до загального `outcome=error`, втрачаючи точний етап і HTTP-контекст.
 3. `ensureWiadomosci()` може позначати `wiadomosciReady = true` після HTTP 200, навіть якщо тіло `/wiadomosci2` або `/wiadomosci3` є сторінкою відмови.
@@ -237,7 +236,6 @@ Unit-тести мають покривати:
 - Чітко розділяти: підтверджений факт, спостереження з логів, гіпотезу та невідоме.- Не повторювати невдалі експерименти без нової причини.
 - Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.- Не випускати реліз лише тому, що unit-тести зелені: вони не доводять сумісність із реальним Librus.
 ## 9. Історія змін та перевірок
-
 | Дата | Зміна/подія | Результат |
 |---|---|---|
 | 2026-12-06 | Створено цю дорожню карту на основі попередніх досліджень, поточного звіту з 54 подій та відомих результатів тестування паралельних застосунків | Використовується як робоча карта; наступні етапи фіксуються нижче |
@@ -358,7 +356,6 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
    - goTo резолвиться відносно https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata; усі подальші Location проходяться вручну як GET, з тим самим cookie jar, максимум 10 hops.   - Після завершення ланцюга обов'язково має існувати oauth_token для synergia.librus.pl.
 
 2. Upstream flow **не виконує як окремі обов'язкові кроки** MojaSzkola PerformLogin → Grant → TokenInfo → UserInfo → /Me. Не можна примусово вставляти ці старі/додаткові кроки у новий flow без окремого доказу. У поточному MojaSzkola це зайві кроки, що можуть ламати послідовність і повинні бути прибрані або винесені з login success path. Після redirect chain перевірка наявності oauth_token — upstream критерій login handshake; захищений /Me можна лишити як окремий тест сесії після handshake, але не як привід змінювати послідовність OAuth.
-
 3. **Headers мають значення.** Upstream використовує Accept, Accept-Language, Cache-Control, Origin, Pragma, Referer, Sec-Fetch-Dest/Mode/Site, User-Agent і X-Requested-With. Поточний Kotlin transport потрібно звірити по кожному заголовку та не додавати зайві заголовки до наступних redirect GET.
 
 4. **DeviceCookie обов'язково зберігати.** Cookie DeviceCookie належить api.librus.pl, має Path=/OAuth і довгий Max-Age (близько року). Якщо snapshot формується лише через cookies для root URL https://api.librus.pl/, cookie буде пропущена. Upstream обходить увесь cookie jar і зберігає allowlisted cookie names разом із domain та path. Вона вважається маркером відомого пристрою і, ймовірно, допомагає уникати captcha/2FA; причинність позначена upstream як ймовірна, не доведена. Перевірити Kotlin snapshot/export/import, щоб DeviceCookie переживала перезапуск і зберігала Path=/OAuth.
@@ -477,8 +474,7 @@ Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0
 - Synthetic tests cover portal redirect, authorization warm-up, JSON goTo, POST Location, multiple redirect hops, cookie preservation, missing oauth_token, captcha and protected /Me rejection.
 ### First CI results and correction
 
-- CI run #928: https://github.com/servitantgit/MojaSzkola/actions/runs/47775944960
-- Android compile completed; 320 unit tests ran.
+- CI run #928: https://github.com/servitantgit/MojaSzkola/actions/runs/47775944960- Android compile completed; 320 unit tests ran.
 - Only failure was an obsolete test expectation that still expected the old Windows User-Agent. The implementation and all other tests, including the new login and mailbox tests, passed in that run.
 - Corrected the expected User-Agent in commit 55b714239915f41d188844b75506ec5d141575e0.
 - CI for 55b7142 is pending at the time of this note. Do not mark the stage green until that run completes successfully.
@@ -597,7 +593,6 @@ Implemented on main:
 - AppContainer uses forced refresh after a confirmed protected API 401; ordinary sync and mailbox preflight continue to use idle-only refresh.
 - LibrusMessagesClient requests idle-only refresh before mailbox operations and forced refresh for a denied legacy Synergia page.
 - Added tests for forced refresh dispatch and for forced refresh still respecting the 30-minute cooldown.
-
 Latest code/test commit: c755b20351f28dd5c420d10bce2185f5faf70252.
 CI #961 is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47777738355
 This forced-refresh extension is not yet CI-confirmed and has not been tested on a real device. No release has been created.
@@ -629,3 +624,11 @@ Latest implementation commit: 290928f224088f3e0a6855f2cac4cd1209f4e1d6.
 
 CI #972 for 290928f is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
 The current source-audit corrections are not CI-confirmed or device-tested yet. No release has been created.
+ 
+## 2026-12-07 — CI #972 confirmation
+
+- CI #972 for commit 290928f224088f3e0a6855f2cac4cd1209f4e1d6 completed the Android compile and unit-test step successfully.
+- The debug APK build/upload step succeeded. Release signing, signature verification and publishing were skipped because this was a normal CI run.
+- Run: https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
+- This green run includes the API companion-cookie preservation, 8-minute idle OR 2-hour age refresh, 30-minute failed-refresh cooldown, forced refresh after protected 401, and captcha warm-up correction, with their synthetic tests.
+- No new release or real-device validation has happened yet. Next planned step is a normal signed 0.1.75 release for device testing, only after the release workflow itself verifies the signing key and published assets.
