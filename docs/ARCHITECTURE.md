@@ -297,3 +297,16 @@ The Kotlin mailbox port follows the working WolnaSzkola sequence (reference comm
 5. Recipient discovery uses the compose page and `POST /getRecipients`; compose/reply uses the Librus-generated hidden fields, CSRF request key, `GET /wiadomosci/3/5/{id}` for replies, and `POST /wiadomosci/5`. Only a positive Librus success notice confirms sending.
 
 The current Android implementation includes inbox, sent, details, recipient groups/recipients, compose/reply, and UI. Mailbox caching is not implemented. Automated tests are protocol simulations and do not establish live-account authorization. **Publication remains blocked** until the user verifies inbox, sent, detail, and send/reply on a real Librus account.
+
+
+## 2026-12-07 — ізольований тест трьох способів поштової авторизації
+
+У main додано тимчасову діагностичну панель у вікні пошти з трьома незалежними кнопками:
+
+1. **OAuth AutoLoginToken** — вибір API root через /Me, refreshToken, /Auth/AutoLoginToken, перехід /loguj/{token}, cookie host-copy і /nowy/inbox.
+2. **Legacy MultiDomainLogon / AutoLogon** — ручне проходження redirect chain, починаючи з /wiadomosci2, з фіксацією кожного hop і Set-Cookie. Це перевіряє протокольну гіпотезу з dziennikGG; не вважається підтвердженим успішним flow.
+3. **Direct /wiadomosci3** — ручне проходження redirect chain від /wiadomosci3, додаткова перевірка /api/me лише як діагностичного показника.
+
+Після кожного сценарію виконується однакова контрольна перевірка /api/inbox/messages. Кожен запуск створює окремий LibrusCookieJar, початково скопійований зі знімка поточної сесії; жоден тест не змінює основний jar акаунта. Тести read-only: не надсилають повідомлень і не змінюють стан скриньки. У результаті показуються тільки статуси, host/path, назви cookies, HTML/JSON класифікація та кількість розібраних повідомлень. Значення cookies, токени, паролі й тіла відповідей не показуються.
+
+**Що потрібно від реального тесту:** натиснути кожну кнопку окремо та передати три окремі результати. Позитивним результатом вважати не HTTP 200 на HTML-сторінці і не успішний /api/me, а успішний JSON-відгук inbox API з коректним розбором відповіді. На момент додавання функції CI ще виконується, а реальний тест на обліковому записі не проведено. Це діагностична збірка, не реліз пошти.
