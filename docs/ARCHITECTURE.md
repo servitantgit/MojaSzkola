@@ -391,8 +391,13 @@ The first implementation of the five individual refresh actions intentionally sk
 
 The current implementation routes an individual refresh through `refreshAccountData(moduleOnly=...)`. It now performs the same account-scoped encrypted-session restore, idle-session refresh, and bounded unauthorized recovery used by full sync, then invokes only the selected module repository. It does not fetch the other four data modules, does not call the mailbox client, and does not change mailbox transport/authentication behavior. Homework still derives its teacher/subject mapping from the locally cached timetable.
 
-The previous paragraph above describing the intentional omission of session preflight is historical and superseded by this correction. Source fix commits: `49d485d7a6a57ccf4586953d838e8744dd78cd56` (shared preflight) and `9be12e2717fa4b6588e860781dfd44f267605c8b` (remove redundant cache read). CI and real-device verification are pending.
+The previous paragraph above describing the intentional omission of session preflight is historical and superseded by this correction. Source fix commits: `49d485d7a6a57ccf4586953d838e8744dd78cd56` (shared preflight) and `9be12e2717fa4b6588e860781dfd44f267605c8b` (remove redundant cache read). Final source/documentation commit `eaf2ff8341a410b1c594b59dfd609e1a6678ddae` passed Android CI workflow #1084 (run ID `47848097271`). Real-device verification remains pending.
 
 ## Release 0.1.79 result
 
 Release workflow #1077 (run ID `47843801300`) completed successfully for trigger commit `006f0dff03bb8492e304370f48f706ba86bce8ab`. The workflow logs confirm signed release build and signature verification, then upload of `mojaszkola-0.1.79.apk` and `mojaszkola-0.1.79.apk.sha256` to https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.79. Direct release API lookup returned 404; the successful authenticated publish-step log is the evidence for the uploaded assets.
+
+
+## Release 0.1.80 preparation (2026-12-07)
+
+The user approved a production release after the individual-module session-preflight correction passed CI. Target version: `0.1.80`, Android `versionCode 82`. The release includes the shared account-scoped session restore/refresh/authorization preflight for individual profile, class, timetable, grades, and homework refresh actions; each action still fetches only its selected module and does not invoke the mailbox client. Mailbox transport/authentication is unchanged. Final source commit `eaf2ff8341a410b1c594b59dfd609e1a6678ddae` passed Android workflow #1084 (run ID `47848097271`). The signed release workflow must independently pass build, unit tests, release assembly, signature verification, and publication before the release is considered available. Real-device verification is pending.
