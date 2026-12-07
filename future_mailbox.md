@@ -118,7 +118,6 @@
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
 - Kajecik: перевірено користувачем, пошта не працює.
-
 Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.
 
 ## 5. Поточна проблема в MojaSzkola
@@ -237,7 +236,6 @@ Unit-тести мають покривати:
 - reply;
 - send message;
 - recovery після втрати сесії.
-
 ## 8. Робочі правила для майбутніх сесій
 
 - Перед кожною зміною перечитувати цей файл і актуальний код `main`. Файл — карта, а не заміна перевірки репозиторію.
@@ -357,8 +355,7 @@ Commit з версією: `999fc6478664889eeadb81e6fb5c6a084df8485b`. Release-tr
 
 Основний актуальний протокольний орієнтир замінено з попередніх старих клієнтів на:
 - PyPI: https://pypi.org/project/librus-synergia/0.3.33/
-- upstream repository: https://github.com/MichalZaniewicz/librus-synergia
-- зафіксована ревізія вихідного коду: 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c
+- upstream repository: https://github.com/MichalZaniewicz/librus-synergia- зафіксована ревізія вихідного коду: 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c
 - Authentication docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/authentication.md
 - Messages docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md
 - implementation: src/librus_synergia/client.py, src/librus_synergia/const.py.
@@ -477,8 +474,7 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
 - unit tests для всіх login, cookie, refresh, bootstrap, retry і error branches;
 - regression test на те, що DeviceCookie survives app restart;
 - перевірити, що діагностика не містить секретів;
-- CI green;
-- штатний підписаний Release лише після code review і тестів;
+- CI green;- штатний підписаний Release лише після code review і тестів;
 - на пристрої спершу перевірити login/refresh та inbox; після позитивного inbox окремо перевірити sent/detail/recipient/reply. Не вважати відправлення нового листа підтвердженим без окремого безпечного тесту.
 
 ### Історія цього оновлення
@@ -558,3 +554,39 @@ The refresher must be a persistent per-account instance, not recreated for every
 - repeated sync/mail operations share one cooldown and one refresh state;
 - separate child accounts never share refresh state.
 Do not start a new release until this integration and its CI pass.
+ 
+## 2026-12-07 — refresh lifecycle integration
+
+### Changes now on main
+
+Latest code commit: 37656cb5f230db7ea2ca32750251651cf092d0e8.
+
+- LibrusSessionRefresher now enforces the upstream 8-minute idle threshold and 30-minute failed-refresh cooldown.
+- Refresh success requires HTTP 200 and oauth_token in the response's Set-Cookie metadata, with that cookie present in the jar. A token-like body is ignored.
+- recordActivity updates idle time without clearing a failed-refresh cooldown. recordSuccessfulLogin updates activity and clears the cooldown.
+- AppContainer now holds one refresher instance per account and shares it between account sync and mailbox requests. The refresher is not reconstructed for each call.
+- LibrusAuthenticationTransport's onResponse callback updates the account's activity timestamp on every completed HTTP response. The refresher's own transport is excluded from that callback to avoid recursion.
+- Successful password login resets the per-account refresh state.
+- LibrusMessagesClient now consults the shared refresher before mailbox API operations; if the session was renewed, it bootstraps /wiadomosci3 again before using the mail API.
+- Account logout/removal drops the corresponding refresher instance. Child accounts do not share refresh state.
+- The no-module result is not cached indefinitely; a later explicit mailbox attempt can check again without triggering a password-login loop.
+- Inbox/outbox list requests now use the documented limit=10.
+
+### Regression tests added
+
+- strict Set-Cookie requirement; body token ignored;
+- refresh only after 8 minutes idle;
+- failed refresh cooldown prevents repeated attempts for 30 minutes;
+- 404 does not trigger a second bootstrap or password login;
+- 429 and 5xx do not trigger bootstrap or password login;
+- 403 after one bootstrap retry does not trigger full login;
+- Brak dostępu is a separate no-module result;
+- repeated 401 permits exactly one full login and final retry;
+- mailbox uses cookies established by /wiadomosci3 on the mail host.
+
+### CI history for this stage
+
+- CI #937 failed at compile because an obsolete refreshOauth call remained after moving recovery to the shared refresher. The unresolved call was removed and the method now uses the shared refresh callback.
+- Latest commit 37656cb5 starts CI #948: https://github.com/servitantgit/MojaSzkola/actions/runs/47777153401
+- CI #948 is still running. Do not mark the refresh integration green until it completes.
+- No new release or real-device test has been done for this protocol rewrite.
