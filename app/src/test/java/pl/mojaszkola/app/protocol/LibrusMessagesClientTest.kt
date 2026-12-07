@@ -156,7 +156,7 @@ class LibrusMessagesClientTest {
 
         assertTrue(result is LibrusMessagesInboxResult.Success)
         assertEquals(listOf("42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
-        assertEquals(3, inboxCalls)
+        assertEquals(2, inboxCalls)
         assertTrue(hits.indexOfFirst { it.endsWith("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80") } >
             hits.indexOfLast { it.contains("/api/inbox/messages?") })
     }
