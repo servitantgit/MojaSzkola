@@ -97,8 +97,7 @@
 ### 4.2 Librusek — еталон читання
 
 Репозиторій: https://github.com/SimonB50/librusek  
-Файли, які були визначені для дослідження:- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts- https://github.com/SimonB50/librusek/blob/master/src/client/request.ts
-- https://github.com/SimonB50/librusek/blob/master/src/client/paths.ts
+Файли, які були визначені для дослідження:- https://github.com/SimonB50/librusek/blob/master/src/client/session.ts- https://github.com/SimonB50/librusek/blob/master/src/client/request.ts- https://github.com/SimonB50/librusek/blob/master/src/client/paths.ts
 
 За попереднім аналізом:
 - поштову сесію ініціалізує окремо від основної;
@@ -198,7 +197,6 @@
 5. Не виставляти `wiadomosciReady=true` до успішного завершення поштового bootstrap і позитивного inbox probe.6. `/api/me` використовувати як діагностичну/додаткову перевірку поштової сесії, а не єдину умову готовності.
 7. Не робити AutoLoginToken обов'язковим, доки upstream реалізація не підтверджує його обов'язковість для цього flow.8. Не робити безкінечних повторів: один контрольований recovery цикл, потім чітка помилка з діагностикою.
 9. Не видаляти працездатний механізм входу Synergia і не змінювати сторонні функції застосунку.
-
 ### Етап D — тести
 
 Unit-тести мають покривати:
@@ -298,7 +296,6 @@ Unit-тести мають покривати:
 - Librusek окремо відкриває GET /OAuth/Authorization?client_id=46 перед POST із логіном/паролем. У MojaSzkola цього GET не було.- У MojaSzkola Grant був необов'язковим: помилки ковталися через runCatching, після чого успіх визначався за наявністю cookies. Librusek вимагає успішний Grant, а потім виконує Auth/TokenInfo → Auth/UserInfo/{UserIdentifier}. Ця активація користувача в MojaSzkola також була відсутня.
 
 Уточнення до попередніх записів: PerformLogin уже був присутній і виконувався перед Grant; попередня відповідь асистента помилково назвала його відсутнім. Production LibrusAuthenticationTransport уже проходить довірені redirects для звичайного GET Grant. Виправлення не дублює цей механізм: воно робить Grant обов'язковим і відхиляє неуспішну кінцеву відповідь.
-
 Новий login flow:
 1. GET /loguj/portalRodzina
 2. GET /OAuth/Authorization?client_id=46
@@ -397,8 +394,7 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
    - 404 означає відсутній endpoint/mailbox, а не автоматичну причину для re-login. 429/5xx/network/timeout не повинні запускати парольний login без окремої підстави.   - Паралельні mailbox requests мають спільно використовувати один bootstrap/refresh, а не одночасно логінити акаунт.
 
 9. **Endpoints підтверджені документацією та upstream кодом:**
-   - GET /api/inbox/unreadMessagesCount
-   - GET /api/<mailbox>/messages?limit=10[&unreadOnly=1]; відповідь може бути {"data":[...],"total":N} або bare JSON array для окремих mailbox.
+   - GET /api/inbox/unreadMessagesCount   - GET /api/<mailbox>/messages?limit=10[&unreadOnly=1]; відповідь може бути {"data":[...],"total":N} або bare JSON array для окремих mailbox.
    - GET /api/<mailbox>/messages/{id}; відкриття повідомлення позначає його прочитаним.
    - GET /api/me — окрема поштова ідентичність, корисна для діагностики, але не є bootstrap gate.
    - GET /api/outbox/messages
@@ -497,8 +493,7 @@ Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0
 
 - LibrusCookieJar now has clearForNewLogin(): it removes old short-lived session cookies but retains only a valid DeviceCookie for api.librus.pl with Path=/OAuth. This fixes the previous behavior that erased the known-device cookie at every login.
 - The encrypted session snapshot already serializes the whole cookie jar, including cookie domain/path/hostOnly/expiry/Secure/HttpOnly attributes. DeviceCookie was not being lost by the snapshot codec; the actual loss was the full cookieJar.clear() at login. A round-trip persistence test now asserts DeviceCookie is restored and is sent only to /OAuth paths.
-- ProtocolAuthenticationRequestFactory now requires the Authorization URL obtained from portal Location, validates api.librus.pl + client_id=46 + response_type=code + scope=mydata, and builds the manual portal/auth warm-ups.
-- Login POST now uses the current browser-like XHR headers from pinned upstream; X-Baner is no longer sent.
+- ProtocolAuthenticationRequestFactory now requires the Authorization URL obtained from portal Location, validates api.librus.pl + client_id=46 + response_type=code + scope=mydata, and builds the manual portal/auth warm-ups.- Login POST now uses the current browser-like XHR headers from pinned upstream; X-Baner is no longer sent.
 - LibrusAuthenticationTransport allows the required current headers, uses the pinned Chrome 146 Linux User-Agent, and creates clean GET redirect requests without forwarding Origin, Referer, X-Requested-With or credential form headers.
 - LibrusLoginClient now follows portal Location → authorization warm-up → login POST → goTo/Location GET chain (max 10), requires oauth_token on Synergia, and checks /Me separately as a protected data-session validation. The older explicit PerformLogin/Grant/TokenInfo/UserInfo handshake is removed.
 - Login detects captcha markers and stops instead of treating a challenge as a valid session.
@@ -532,3 +527,34 @@ Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0
 - Refresh lifecycle still needs idle-time coordination (upstream 8-minute threshold and 30-minute failed-refresh cooldown) outside the strict response validation added here. The current refresh helper is only used during recovery of legacy Synergia message pages; mailbox API recovery uses bootstrap first.
 - Add explicit tests for 429/5xx no-relogin behavior and for refresh 200-without-new-oauth-cookie.
 - After CI is green, update docs with exact CI result, then continue remaining refresh lifecycle and on-device validation. No release has been created for these new changes.
+ 
+## 2026-12-07 — CI confirmation and next refresh stage
+
+### Confirmed CI and previous release
+
+- CI #929 for commit 55b714239915f41d188844b75506ec5d141575e0 completed successfully: https://github.com/servitantgit/MojaSzkola/actions/runs/47776212866
+- The build and all 320 unit tests passed. This confirms the current OAuth flow, DeviceCookie preservation, mailbox bootstrap/recovery implementation and their synthetic tests compile and pass. It does not confirm the user's live Librus account/mailbox.
+- The previous normal signed release 0.1.74 was successfully published by workflow #910: https://github.com/servitantgit/MojaSzkola/actions/runs/47774117090. That release contains the earlier credential redirect-chain fix, not the new librus-synergia 0.3.33 implementation.
+- No new release has been created for the current protocol rewrite.
+
+### Refresh lifecycle audit
+
+The prior LibrusSessionRefresher accepted an oauth_token-like string from the response body and manually inserted it into the cookie jar. This contradicted the current upstream contract. It has now been changed to:
+- accept refresh only for HTTP 200 with oauth_token explicitly present in that response's Set-Cookie metadata and in the current cookie jar;
+- ignore token-like response body text;
+- wait at least 8 minutes after recorded activity before attempting renewal;
+- apply a 30-minute cooldown after a failed refresh;
+- serialize concurrent refresh attempts under one per-instance lock.
+
+Code commit: 5742f9eecc22e44247577a7c4e64c6927f0221dc.
+Synthetic tests for strict Set-Cookie, idle threshold and cooldown: 8ab7a12dba1433a9d88d227054ebaf64499a7c86.
+These two commits were made after CI #929 and have not yet been tested by CI.
+
+### Next required integration
+
+The refresher must be a persistent per-account instance, not recreated for every refreshSession call. Integrate it into AppContainer's account-scoped lifecycle and expose the same refresh action to the mailbox client before mailbox requests. Record activity after successful password login. Remove refresher state when an account is permanently removed. Add tests proving:
+- a cold restored account attempts refresh before the next network operation;
+- a just-logged-in account does not immediately refresh;
+- repeated sync/mail operations share one cooldown and one refresh state;
+- separate child accounts never share refresh state.
+Do not start a new release until this integration and its CI pass.
