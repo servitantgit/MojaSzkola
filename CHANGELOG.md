@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Fix individual profile, class, timetable, grades, and homework refresh actions to restore and refresh the selected account's Librus session before requesting the chosen module. Keep each action limited to that one data module and preserve the mailbox client/session isolation.
+
+
 ## [0.1.79] - 2026-12-07
 
 - Bump Android `versionName` to `0.1.79` and `versionCode` to `81`.
