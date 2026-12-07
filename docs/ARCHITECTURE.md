@@ -118,7 +118,6 @@ Failures in one data module must not block other modules.## Security and privacy
 Do not run frequent automated logins against the upstream service.
 
 ## Delivery sequence
-
 1. Initialize the Android project and CI baseline.
 2. Bundle the protocol catalog, validate its schema/version, and enforce safe compatibility handling.
 3. Implement local transport, cookies, redirect protections, and authentication.
@@ -237,7 +236,6 @@ Android always owns the final installation confirmation for an ordinary app inst
 An in-place update preserves the app's private Room database, encrypted sessions, account registry, and preferences when the APK uses the same application ID (pl.mojaszkola.app), is signed with the same release certificate, and has a higher versionCode. Uninstalling the app, clearing its storage, changing the signing certificate, or publishing a non-increasing version code is not an in-place update and must not be used for normal releases. The release pipeline must keep the signing key stable and increment versionCode for each published APK.
 
 Update discovery runs only when manually requested from Settings. It does not poll GitHub continuously while the app is closed and does not send background update notifications. After download and SHA-256 verification, the Android package installer is opened automatically; there is no separate installer button in the app.
-
 ### Synchronization diagnostics
 
 A foreground manual synchronization returns structured `SyncDiagnostic` entries alongside the account totals. Each entry identifies the account label, affected module, stable three-digit code, user-facing explanation, and safe technical detail. The dashboard displays these entries across all tabs until the next manual synchronization or logout. Diagnostics never include credentials, cookie values, account IDs, request URLs, or response bodies. Session diagnostics may include only cookie names and remaining TTL (or `session` for session cookies); cookie values, domains, and paths are never included.
@@ -357,10 +355,17 @@ At the time this protocol was recorded, MojaSzkola's LibrusLoginClient and Libru
 
 The current Kotlin implementation has begun moving to the pinned librus-synergia 0.3.33 reference. The implementation and synthetic regression tests are recorded in future_mailbox.md. Latest code/test correction: 55b714239915f41d188844b75506ec5d141575e0.
 
-- DeviceCookie is retained across new login attempts; encrypted session snapshot already preserves its domain/path attributes. The previous defect was clearing the whole jar before login, not a root-only snapshot.
-- Login now follows portal Location, authorization warm-up, credential POST, and the manual goTo/Location chain. The legacy explicit PerformLogin/Grant/TokenInfo/UserInfo sequence has been removed from the login handshake. /Me remains a separate protected-session check.
+- DeviceCookie is retained across new login attempts; encrypted session snapshot already preserves its domain/path attributes. The previous defect was clearing the whole jar before login, not a root-only snapshot.- Login now follows portal Location, authorization warm-up, credential POST, and the manual goTo/Location chain. The legacy explicit PerformLogin/Grant/TokenInfo/UserInfo sequence has been removed from the login handshake. /Me remains a separate protected-session check.
 - Mailbox bootstrap now starts at Synergia /wiadomosci3 and the messages API is checked by parsed JSON. Old AutoLoginToken hand-off is no longer used.
 - Recovery is bounded: one bootstrap retry, then at most one full login after a repeated 401 or rejected bootstrap. 404/429/5xx/network errors do not trigger password login. Brak dostępu is distinguished as possible missing school module.
 - refreshToken success requires HTTP 200 plus oauth_token in that response's Set-Cookie; body text alone is not proof.
 - CI #928 ran 320 tests; only a stale User-Agent assertion failed. It was corrected in 55b7142. The rerun for 55b7142 is pending. No new release or real-device verification has occurred.
 - Remaining: CI green confirmation, refresh idle/cooldown coordination, tests for 429/5xx and refresh-without-new-cookie, then real-device test. Do not treat synthetic tests as proof of the user's live mailbox access.
+ 
+## Latest implementation verification — 2026-12-07
+
+The current Kotlin implementation is documented in future_mailbox.md. CI #951 for commit dd06ad7745d4aaf887e9c7ecd4c605de645c3ac0 passed: Android compile, unit tests, and debug APK build/upload succeeded. Release signing/publishing was skipped.
+
+The implementation now uses the current portal → Authorization warm-up → credential POST → manual goTo/Location chain, preserves DeviceCookie across login, validates oauth_token from cookies, and checks /Me separately. The messages client uses /wiadomosci3 bootstrap and bounded recovery; it no longer uses the old AutoLoginToken hand-off. A persistent per-account refresh state applies an 8-minute idle threshold and 30-minute failed-refresh cooldown, with activity updated by account transport responses.
+
+CI green is synthetic verification only. The new flow has not yet been tested on the user's real Librus account, and no new signed release has been published for this code. Live mailbox access remains unconfirmed.
