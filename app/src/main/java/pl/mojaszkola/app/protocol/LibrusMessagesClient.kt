@@ -527,7 +527,7 @@ class LibrusMessagesClient internal constructor(
         if (force) wiadomosciReady = false
         if (wiadomosciReady) return
         when (val outcome = prepareWiadomosciSession(refreshSessionFirst)) {
-            BootstrapOutcome.AVAILABLE -> wiadomosziReady = true
+            BootstrapOutcome.AVAILABLE -> wiadomosciReady = true
             BootstrapOutcome.NO_MODULE -> requireMailboxBootstrap(outcome)
             BootstrapOutcome.SESSION_REJECTED ->
                 requireMailboxBootstrap(fullMailboxReauthentication())
@@ -541,7 +541,7 @@ class LibrusMessagesClient internal constructor(
      */
     private fun prepareWiadomosciSession(refreshSessionFirst: Boolean): BootstrapOutcome {
         runCatching { selectApiRoot() }.onFailure {
-            diagnostics.logEvent("messages-api-root", "outcome=unavailable type=\${it::class.simpleName ?: "Exception"}")
+            diagnostics.logEvent("messages-api-root", "outcome=unavailable type=${it::class.simpleName ?: "Exception"}")
         }
         if (refreshSessionFirst) {
             when (refreshSession?.invoke(false)) {
@@ -563,7 +563,7 @@ class LibrusMessagesClient internal constructor(
     private fun recoverWiadomosciHandoff(): BootstrapOutcome {
         wiadomosciReady = false
         runCatching { selectApiRoot() }.onFailure {
-            diagnostics.logEvent("messages-api-root", "recovery=unavailable type=\${it::class.simpleName ?: "Exception"}")
+            diagnostics.logEvent("messages-api-root", "recovery=unavailable type=${it::class.simpleName ?: "Exception"}")
         }
         when (refreshSession?.invoke(true)) {
             LibrusSessionRefreshResult.Refreshed ->
@@ -602,12 +602,12 @@ class LibrusMessagesClient internal constructor(
             }
             if (!token.isNullOrBlank()) {
                 diagnostics.logEvent("autologin-token", "outcome=present")
-                visit("$MESSAGES/loguj/\${encodePath(token)}")
+                visit("$MESSAGES/loguj/${encodePath(token)}")
             } else {
                 diagnostics.logEvent("autologin-token", "outcome=missing")
             }
         }.onFailure {
-            diagnostics.logEvent("autologin-token", "outcome=error type=\${it::class.simpleName ?: "Exception"}")
+            diagnostics.logEvent("autologin-token", "outcome=error type=${it::class.simpleName ?: "Exception"}")
         }
     }
 
@@ -618,10 +618,10 @@ class LibrusMessagesClient internal constructor(
             val data = tokenInfo["data"] as? JsonObject ?: tokenInfo
             val identifier = data["UserIdentifier"]?.jsonPrimitive?.content ?: return
             if (identifier.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
-                apiJson("/Auth/UserInfo/\${encodePath(identifier)}")
+                apiJson("/Auth/UserInfo/${encodePath(identifier)}")
             }
         }.onFailure {
-            diagnostics.logEvent("messages-user-activation", "outcome=best-effort-failed type=\${it::class.simpleName ?: "Exception"}")
+            diagnostics.logEvent("messages-user-activation", "outcome=best-effort-failed type=${it::class.simpleName ?: "Exception"}")
         }
     }
 
@@ -659,7 +659,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     private fun fullMailboxReauthentication(): BootstrapOutcome {
-        wiadomosziReady = false
+        wiadomosciReady = false
         if (reauthenticate?.invoke() != true) {
             throw IOException("Wiadomosci session unauthorized")
         }
