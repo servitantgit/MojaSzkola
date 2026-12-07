@@ -109,6 +109,7 @@
     <string name="grades_not_found">Оцінок не знайдено.</string>
     <string name="grades_oldest_first">Оцінки · від старих до нових</string>
     <string name="homework_title">Домашні завдання</string>
+    <string name="homework_tab_title">Домашні</string>
     <string name="exams_title">Контрольні</string>
     <string name="homework_and_exams">Домашні та контрольні</string>
     <string name="loading">Завантаження…</string>
