@@ -360,3 +360,11 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Do not remove supported functionality to simplify a screen.
 - Do not create mock-only screens disconnected from actual application state.
 - Do not start a parallel UI framework or replace Compose without a concrete technical reason.
+
+
+### 2026-12-07 — Release version bump
+
+- The current app configuration was verified on `main`: `versionName = 0.1.77`, `versionCode = 79`.
+- For the requested next release, the app version is incremented to `0.1.78` / `versionCode = 80`.
+- This is a version-only change; the dashboard implementation and mailbox transport are unchanged.
+- The previously verified CI run for the dashboard was green before this version bump. A new CI run must validate this exact version-bump commit before publishing.
