@@ -99,5 +99,41 @@ The working community client at https://github.com/adrbogacz/WolnaSzkola additio
 
 The exact form shape is account/page dependent. Treat the current compose page as the source of hidden fields and CSRF values. Never guess recipient IDs or tokens. The source reference is https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/client.ts and its parser helpers in https://github.com/adrbogacz/WolnaSzkola/blob/main/src/librus/scrape.ts.
 
-
 Porting reference snapshot (2026-12-06): WolnaSzkola `main` at commit `061c5b20e6d3cee22aad85e1d75e900f0e052088`. The reference selects and retains its API root during OAuth login by probing `/Me` in Gateway → API v2 → API v3 order. `/Me` selects the Synergia API root; it is not a check of the separate messages-domain session. TokenInfo/UserInfo activate the messages user on that selected root, while the actual inbox/outbox endpoint response validates the messages session. CookieJar.copyHost copies the source host's full applicable cookie set to the destination host; the Android port mirrors that behavior with its account-scoped OkHttp cookie jar.
+
+## Current reference update — 2026-12-07
+
+The current primary community reference is librus-synergia 0.3.33, published 2026-11-18. PyPI provenance ties that release to upstream commit 669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c.
+
+- Package: https://pypi.org/project/librus-synergia/0.3.33/
+- Authentication docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/authentication.md
+- Messages docs: https://github.com/MichalZaniewicz/librus-synergia/blob/669ebc6365a91fd2ee6da5998fa5b3f0f09c4f0c/docs/messages.md
+- Implementation: src/librus_synergia/client.py and src/librus_synergia/const.py.
+
+### Authentication findings
+
+The current flow is portal redirect → authorization URL warm-up → login-form POST → manual goTo/Location redirect chain. The authorization URL used to resolve goTo includes client_id=46&response_type=code&scope=mydata. Login is established only when the final chain has completed and the Synergia oauth_token cookie exists.
+
+The upstream does not add separate mandatory PerformLogin, Grant, TokenInfo, or UserInfo calls after the redirect chain. MojaSzkola's older explicit sequence is therefore not protocol parity and must not be kept in the handshake without new evidence. A protected /Me probe can remain a separate validation after the handshake.
+
+The exact login headers in pinned upstream const.py are Accept, Accept-Language, Cache-Control, Origin, Pragma, Referer, Sec-Fetch-Dest/Mode/Site, User-Agent and X-Requested-With.
+
+### DeviceCookie and refresh
+
+DeviceCookie is set for api.librus.pl with Path=/OAuth and a long lifetime. The upstream exports the whole cookie jar by allowlisted domain/name rather than asking for cookies matching the root URL. A root-only filter loses DeviceCookie. Its likely role as a known-device marker / captcha avoidance is explicitly a hypothesis in upstream comments.
+
+refreshToken is cookie renewal, not a refresh-token OAuth grant. A refresh is accepted only when HTTP 200 and the response itself sets a new oauth_token. The upstream checks idle time (8 minutes), shares renewal among concurrent requests and applies a 30-minute cooldown after failed renewal. A 200 with no new cookie is a failed refresh.
+
+### Messages findings
+
+The messages subsystem has a separate session. GET Synergia /wiadomosci3 bootstraps the messages-domain cookies. Brak dostępu may mean the school has no messages module, and should not be collapsed into expired-session state.
+
+Messages session recovery is deliberately bounded: on API 401/403/other 4xx except 404, bootstrap once and retry; if the retry remains 401, perform one full login, bootstrap and retry once. Do not trigger password login for 404, 429, 5xx or network/timeout failures. /api/me is a diagnostic/account endpoint, not the gate for bootstrap success. Only a valid parsed JSON response from the requested mailbox endpoint proves mailbox access.
+
+Documented mailbox endpoints include inbox, unread count, sent/outbox, message detail, mail /me, recipient groups and reply. Bare JSON arrays are observed for some mailbox list responses in addition to the usual data/total envelope. Fetching one message detail marks it read; listing does not. Reply is marked live-tested in upstream docs; new-message POST is described from web-app behavior but not yet live-tested.
+
+### Contrast with current MojaSzkola code
+
+At the start of this audit, MojaSzkola's LibrusLoginClient.kt still performed explicit 2FA/PerformLogin/Grant/TokenInfo/UserInfo steps, and LibrusMessagesClient.kt still used the older AutoLoginToken hand-off / API-root recovery design. This conflicts with the pinned 0.3.33 client and is the target of the new implementation roadmap in future_mailbox.md.
+
+This is an unofficial community reference, not an official Librus API contract. Do not claim that it proves the user's own account has mailbox access or that the school has the module enabled.
