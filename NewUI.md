@@ -332,6 +332,7 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Source commits: `7bae5cf72901d19de95affea3058bdf52bca43f5`, `0efa7cba6ef30c2a8928dd85bcc5cc42258f5f8b`, `23b8b7f707645089a62c30c9f40e6664d09aa708`, `601fa96680b82848960551f45ead315fcf43985c`.
 - CI run #1056 was triggered by the source changes; build and unit tests were still running at the time of this entry. No release was requested or published.
 - CI follow-up: run #1056 failed at Kotlin compilation because the new timeline used `Modifier.height` without importing the extension. Added the missing `androidx.compose.foundation.layout.height` import in commit `2fda3aaec907ef1d12f4501ba867b8459f0dcc5f`. This was a compile-only correction; no behavior or layout changed. A new CI run is required to verify the fix.
+- Follow-up refinement: home tasks now use the existing parsed-date comparator with `nearestFirst = true`, avoiding incorrect lexicographic ordering for localized date strings. Commit: `7d9e21611196412f64e7c82fc1b234d874c1c0c9`. This is a presentation-order change only.
 - Real-device verification: not yet performed. Stage remains in progress pending CI and user review of the actual screen.
 
 ### 2026-12-07 — Design selection workflow clarified
