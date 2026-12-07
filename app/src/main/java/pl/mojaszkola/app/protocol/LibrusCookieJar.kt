@@ -170,6 +170,22 @@ class LibrusCookieJar : CookieJar {
             .forEach { messagesCookieIdentities.add(CookieIdentity(it.name, it.domain, it.path)) }
     }
 
+    /** Clears transient session state before a new login while retaining Librus's long-lived known-device cookie. */
+    @Synchronized
+    fun clearForNewLogin() {
+        val now = System.currentTimeMillis()
+        val deviceCookies = cookies.filter {
+            it.name == "DeviceCookie" &&
+                it.domain == "api.librus.pl" &&
+                it.path == "/OAuth" &&
+                it.expiresAt > now
+        }
+        cookies.clear()
+        cookies.addAll(deviceCookies)
+        messagesCookieIdentities.clear()
+        explicitCookies = false
+    }
+
     @Synchronized
     fun clear() {
         cookies.clear()
