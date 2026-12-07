@@ -88,7 +88,7 @@ class LibrusMessagesClient internal constructor(
         var spaSessionLost = false
         var spaExceptionType: String? = null
         try {
-            val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=80&sort=date:DESC")
+            val payload = wiadomosciJson("/api/inbox/messages?page=1&limit=10&sort=date:DESC")
             val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
                 .map { it.copy(id = "w-" + it.id.removePrefix("w-")) }
             spaParsedCount = parsed.size
@@ -149,7 +149,7 @@ class LibrusMessagesClient internal constructor(
     }
 
     fun loadSent(): LibrusMessagesInboxResult = synchronized(lock) {
-        for (path in listOf("/api/outbox/messages?page=1&limit=80&sort=date:DESC", "/api/sent/messages?page=1&limit=80&sort=date:DESC")) {
+        for (path in listOf("/api/outbox/messages?page=1&limit=10&sort=date:DESC", "/api/sent/messages?page=1&limit=80&sort=date:DESC")) {
             try {
                 val payload = wiadomosciJson(path)
                 val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.SENT)
