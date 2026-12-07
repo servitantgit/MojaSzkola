@@ -259,3 +259,12 @@ Device testing showed that tapping Profile refresh could refresh all data module
 ## Mailbox detail fallback covers both folders (2026-12-07)
 
 The metadata-only JSON detail response can affect both Inbox and Sent. The client must accept a JSON detail only when its parsed body is nonblank; otherwise it continues to the matching legacy Synergia detail page (`/wiadomosci/1/5/{id}` for Inbox and `/wiadomosci/1/6/{id}` for Sent). A manual mailbox refresh may reload the list but is not a guaranteed remedy for a detail response that contains only the header. Regression coverage includes both folders. The inbox test addition is pending CI and real-device verification. Partial module-refresh work remains frozen.
+
+
+## OAuth refresh response-body token regression (2026-12-07)
+
+- Comparing the shared `LibrusSessionRefresher` with the tested WolnaSzkola session flow identified a concrete regression: commit `5742f9eecc22e44247577a7c4e64c6927f0221dc` removed support for Librus returning `oauth_token` in the `/refreshToken` response body and accepted only `Set-Cookie`. WolnaSzkola explicitly extracts the body token and stores it as a host-only `synergia.librus.pl` cookie.
+- Restored bounded body-token extraction and cookie insertion while retaining the requirements for HTTP 200, a usable OAuth cookie, and both required Synergia session cookies. The token is never logged.
+- Added a regression test that verifies a JSON response-body token is installed and accepted. Source commit: `62f0516901e7ec40c255c26dc151a674b744aa6b`; test commit: `837596422d85ec27ea0d948dff920d553442c678`.
+- This is a targeted restoration of the previously supported refresh contract, not a full rollback. It does not change module refresh, cached data, or mailbox detail fallback.
+- CI and real-device verification are pending. Do not publish a release or claim the mailbox fixed until both are verified. Continue auditing the mailbox handoff separately; this change does not yet prove the AutoLoginToken/messages-domain handoff is healthy.
