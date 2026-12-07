@@ -117,8 +117,7 @@ Failures in one data module must not block other modules.## Security and privacy
 
 Do not run frequent automated logins against the upstream service.
 
-## Delivery sequence
-1. Initialize the Android project and CI baseline.
+## Delivery sequence1. Initialize the Android project and CI baseline.
 2. Bundle the protocol catalog, validate its schema/version, and enforce safe compatibility handling.
 3. Implement local transport, cookies, redirect protections, and authentication.
 4. Add local encrypted session storage.
@@ -237,7 +236,6 @@ An in-place update preserves the app's private Room database, encrypted sessions
 
 Update discovery runs only when manually requested from Settings. It does not poll GitHub continuously while the app is closed and does not send background update notifications. After download and SHA-256 verification, the Android package installer is opened automatically; there is no separate installer button in the app.
 ### Synchronization diagnostics
-
 A foreground manual synchronization returns structured `SyncDiagnostic` entries alongside the account totals. Each entry identifies the account label, affected module, stable three-digit code, user-facing explanation, and safe technical detail. The dashboard displays these entries across all tabs until the next manual synchronization or logout. Diagnostics never include credentials, cookie values, account IDs, request URLs, or response bodies. Session diagnostics may include only cookie names and remaining TTL (or `session` for session cookies); cookie values, domains, and paths are never included.
 
 The stable code catalog is: `001` empty response, `002` confirmed expired session, `003` forbidden, `004` rate limited, `005` Librus server error, `006` temporary unavailability, `007` unsupported/invalid response, `008` partial sync, `009` local storage error, and `010` internal app error. Current repository result types expose confirmed session expiry (`002`), generic unavailability (`006`), and unknown/unsupported results (`007`). Codes `001`, `003`-`005`, and `008`-`010` are reserved in the catalog but are not emitted until the lower layers expose enough evidence to distinguish them reliably. In particular, `006` deliberately does not claim whether the cause was network failure or HTTP 5xx: the current repository result API conflates those cases and does not retain the status code. No HTTP status is guessed. A module-specific HTTP 401 still triggers `/Me` validation; only confirmed expiry produces `002`.
@@ -357,8 +355,7 @@ The current Kotlin implementation has begun moving to the pinned librus-synergia
 
 - DeviceCookie is retained across new login attempts; encrypted session snapshot already preserves its domain/path attributes. The previous defect was clearing the whole jar before login, not a root-only snapshot.- Login now follows portal Location, authorization warm-up, credential POST, and the manual goTo/Location chain. The legacy explicit PerformLogin/Grant/TokenInfo/UserInfo sequence has been removed from the login handshake. /Me remains a separate protected-session check.
 - Mailbox bootstrap now starts at Synergia /wiadomosci3 and the messages API is checked by parsed JSON. Old AutoLoginToken hand-off is no longer used.
-- Recovery is bounded: one bootstrap retry, then at most one full login after a repeated 401 or rejected bootstrap. 404/429/5xx/network errors do not trigger password login. Brak dostępu is distinguished as possible missing school module.
-- refreshToken success requires HTTP 200 plus oauth_token in that response's Set-Cookie; body text alone is not proof.
+- Recovery is bounded: one bootstrap retry, then at most one full login after a repeated 401 or rejected bootstrap. 404/429/5xx/network errors do not trigger password login. Brak dostępu is distinguished as possible missing school module.- refreshToken success requires HTTP 200 plus oauth_token in that response's Set-Cookie; body text alone is not proof.
 - CI #928 ran 320 tests; only a stale User-Agent assertion failed. It was corrected in 55b7142. The rerun for 55b7142 is pending. No new release or real-device verification has occurred.
 - Remaining: CI green confirmation, refresh idle/cooldown coordination, tests for 429/5xx and refresh-without-new-cookie, then real-device test. Do not treat synthetic tests as proof of the user's live mailbox access.
  
@@ -369,3 +366,17 @@ The current Kotlin implementation is documented in future_mailbox.md. CI #951 fo
 The implementation now uses the current portal → Authorization warm-up → credential POST → manual goTo/Location chain, preserves DeviceCookie across login, validates oauth_token from cookies, and checks /Me separately. The messages client uses /wiadomosci3 bootstrap and bounded recovery; it no longer uses the old AutoLoginToken hand-off. A persistent per-account refresh state applies an 8-minute idle threshold and 30-minute failed-refresh cooldown, with activity updated by account transport responses.
 
 CI green is synthetic verification only. The new flow has not yet been tested on the user's real Librus account, and no new signed release has been published for this code. Live mailbox access remains unconfirmed.
+ 
+## Librus protocol update — 2026-12-07
+
+The current Kotlin implementation is on main and passed CI #972 (Android compile, unit tests, debug APK build/upload): https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
+
+Confirmed source rules now implemented:
+- Login preserves API-domain DeviceCookie, DZIENNIKSID and SDZIENNIKSID with their original paths, while clearing old Synergia and messages-domain sessions before a new login.
+- Captcha detection runs on the credential POST and OAuth redirect responses, not on the authorization warm-up page.
+- Session refresh is triggered after 8 minutes idle OR 2 hours since the last successful login/refresh. Failed refreshes have a 30-minute cooldown. A protected API 401 can force refresh immediately, but cannot bypass that cooldown.
+- The response must set oauth_token in Set-Cookie and the jar must contain it; a token-like response body is never accepted.
+- The same refresh state is shared per account and activity is updated by completed account transport responses.
+- Mailbox bootstrap is GET /wiadomosci3 followed by parsed JSON from the mail API. 404/429/5xx/network errors do not cause password-login loops; repeated 401 permits one full login and final retry. Brak dostępu is treated as possible missing school module.
+
+CI does not prove live Librus access. The current code still needs a signed release and on-device test of login, refresh, bootstrap and parsed inbox messages. No release for this implementation has yet been published.
