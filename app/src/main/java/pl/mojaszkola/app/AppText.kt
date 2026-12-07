@@ -260,6 +260,9 @@ private val textResources = mapOf(
     "Librus odrzucił wysłanie wiadomości." to R.string.mail_send_denied,
     "Nie udało się połączyć z Librus." to R.string.mail_send_unavailable,
     "Nie udało się wysłać wiadomości." to R.string.mail_send_failed,
+    "Wpisz temat i treść wiadomości." to R.string.mail_validation_enter_topic_body,
+    "Wybierz adresata z listy." to R.string.mail_validation_select_recipient,
+    "Librus nie przyjął wiadomości." to R.string.mail_send_rejected,
     "Wyślij" to R.string.mail_send,
     "Anuluj" to R.string.mail_cancel,
 )
