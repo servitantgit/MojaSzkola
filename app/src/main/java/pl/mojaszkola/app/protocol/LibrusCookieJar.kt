@@ -174,14 +174,17 @@ class LibrusCookieJar : CookieJar {
     @Synchronized
     fun clearForNewLogin() {
         val now = System.currentTimeMillis()
-        val deviceCookies = cookies.filter {
-            it.name == "DeviceCookie" &&
-                it.domain == "api.librus.pl" &&
-                it.path == "/OAuth" &&
-                it.expiresAt > now
+        val apiSessionCookies = cookies.filter { cookie ->
+            cookie.domain == "api.librus.pl" &&
+                cookie.expiresAt > now &&
+                when (cookie.name) {
+                    "DeviceCookie" -> cookie.path == "/OAuth"
+                    "DZIENNIKSID", "SDZIENNIKSID" -> true
+                    else -> false
+                }
         }
         cookies.clear()
-        cookies.addAll(deviceCookies)
+        cookies.addAll(apiSessionCookies)
         messagesCookieIdentities.clear()
         explicitCookies = false
     }
