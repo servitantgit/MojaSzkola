@@ -36,10 +36,18 @@ Do not invent a visual direction from scratch when suitable established UI patte
 - Collect concrete visual references for the actual screen being designed.
 - Present a small, comparable shortlist to the user and let the user choose the preferred reference. Do not treat a search keyword or a broad mood-board label as an approved design.
 - Prefer selecting a complete screen or a coherent set of screens from one design system. If references from different products are combined, document which parts are taken from each and check that they form one coherent interface.
-- Once selected, reproduce the chosen composition, hierarchy, navigation, component placement, and interaction patterns in Compose, adapted to MojaSzkola's real data, functionality, localization, and accessibility requirements.
+- Once selected, reproduce the chosen composition, hierarchy, navigation, component placement, and interaction patterns in Compose, adapted to MojaSzkola's real data, functionality, localization, and accessibility requirements. The currently selected primary reference is recorded in the progress log below.
 - Do not copy proprietary assets, logos, or source code. Recreate the approved visual structure with the app's own components and assets.
 - Do not replace the selected reference with a simpler interpretation or revert to the old screen layout unless the user explicitly approves the change.
 - The user approves the design direction before implementation. Implementation is reviewed against the selected reference, not against the previous MojaSzkola screen.
+
+### 2026-12-07 — Primary visual reference selected
+
+- User selected [Vidyalaya LMS — Learning Management App](https://dribbble.com/shots/26376793-Vidyalaya-LMS-Learning-Management-App) as the primary visual reference because its broader learning-management structure is closer to MojaSzkola's feature set.
+- Treat this as the main reference for visual language, navigation, information hierarchy, and reusable screen patterns. Adapt it to MojaSzkola's actual destinations and workflows: grades, timetable, homework, tests, notices, and mailbox.
+- Do not copy it literally or remove/rename MojaSzkola functionality to match the reference. Recreate the approved design structure with native Compose components and the app's real data.
+- The earlier [Smart School Diary Dribbble concept](https://dribbble.com/shots/20428885-Education-mobile-app-I-Smart-school-diary-for-students) was reviewed and the user concluded that it does not fit the app's functionality. It is not the primary reference.
+- This is a design-reference decision only. No application source code or runtime behavior changed.
 
 ## 3. Global design system
 
