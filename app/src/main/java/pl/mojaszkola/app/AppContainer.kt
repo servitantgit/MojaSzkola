@@ -340,6 +340,7 @@ class AppContainer(
     private val accountCoordinators = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusAuthenticationCoordinator>()
     private val accountSyncLocks = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, java.util.concurrent.locks.ReentrantLock>()
     private val accountMessagesClients = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusMessagesClient>()
+    private val accountSessionRefreshers = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusSessionRefresher>()
 
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
@@ -361,7 +362,8 @@ class AppContainer(
                 transport = accountTransport(id, mailboxDiagnostics = true),
                 apiRoots = roots,
                 reauthenticate = { tryAutomaticLibrusReauthentication(id) },
-                diagnostics = LibrusMailboxDebugLogger
+                diagnostics = LibrusMailboxDebugLogger,
+                refreshSession = { accountCoordinator(id).refreshSession() }
             )
         }
     }
@@ -422,6 +424,12 @@ class AppContainer(
         }
     }
 
+    /** One persistent refresh policy per account, shared by sync and mailbox requests. */
+    private fun accountSessionRefresher(accountId: LibrusAccountId): LibrusSessionRefresher =
+        accountSessionRefreshers.computeIfAbsent(accountId) { id ->
+            LibrusSessionRefresher(accountRuntime(id).cookieJar, accountTransport(id))
+        }
+
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
     private fun accountCoordinator(accountId: LibrusAccountId): LibrusAuthenticationCoordinator =
         accountCoordinators.computeIfAbsent(accountId) { id ->
@@ -449,7 +457,7 @@ class AppContainer(
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
                     val gateway = ProtocolRequestFactory(endpoints, resolver)
                         .create(LibrusSessionValidator.ME_ENDPOINT_ID).url
-                    LibrusSessionRefresher(runtime.cookieJar, accountTransport(id)).refresh(gateway)
+                    accountSessionRefresher(id).refresh(gateway)
                 }
             )
         }
@@ -473,8 +481,10 @@ class AppContainer(
                 librusAccountRegistry.snapshot().accounts.size < 3) { "Maximum number of Librus accounts reached" }
             try {
                 accountCoordinator(accountId).login(login, password)
+                accountSessionRefresher(accountId).recordActivity()
             } catch (error: Exception) {
                 accountRuntime(accountId).clear()
+                accountSessionRefreshers.remove(accountId)
                 throw error
             }
             librusAccountRegistry.add(login)
@@ -526,6 +536,7 @@ class AppContainer(
             }
             accountCoordinator(id).logout()
             accountMessagesClients.remove(id)
+            accountSessionRefreshers.remove(id)
             librusAccountRegistry.markRequiresLogin(accountId)
         } finally {
             lock.unlock()
@@ -544,6 +555,7 @@ class AppContainer(
             val scoped = accountScopedModuleCache(id)
             listOf("timetable", "homework", "grades", "profile", "class", "announcements", "additional_lessons").forEach(scoped::clearModule)
             accountMessagesClients.remove(id)
+            accountSessionRefreshers.remove(id)
             accountRuntimes.remove(id)
             accountCoordinators.remove(id)
             librusAccountRegistry.remove(accountId)
