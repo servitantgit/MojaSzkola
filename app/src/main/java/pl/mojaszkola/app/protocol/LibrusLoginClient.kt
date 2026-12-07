@@ -50,7 +50,7 @@ class LibrusLoginClient(
         val authorizationWarmup = transport.execute(
             requestFactory.createAuthorizationWarmupRequest(authorizationUrl)
         )
-        requireSuccessful(authorizationWarmup.statusCode)
+        requireWarmupResponse(authorizationWarmup.statusCode)
         rejectCaptcha(authorizationWarmup.body)
 
         var response = transport.execute(requestFactory.createLoginRequest(login, password))
@@ -142,6 +142,11 @@ class LibrusLoginClient(
         if (statusCode !in SUCCESS_STATUS_RANGE) {
             throw LibrusSessionNotEstablishedException(statusCode)
         }
+    }
+
+    private fun requireWarmupResponse(statusCode: Int) {
+        // Upstream reads the authorization warm-up response without following its redirects.
+        if (statusCode !in 200..399) throw LibrusSessionNotEstablishedException(statusCode)
     }
 
     private fun requireJsonObject(response: LibrusAuthenticationHttpResponse) {
