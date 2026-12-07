@@ -215,3 +215,6 @@ If an earlier assistant message conflicts with this procedure, this procedure an
 - Feature scope carried forward from 0.1.78: independent refresh controls for profile, class, timetable, grades, and homework, plus the compact mailbox toolbar. No mailbox authentication/transport change is included.
 - The underlying feature commit `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25` has successful Android CI #1069 (run ID `47832417829`). Version bump commit: `a9e432f6ca66d20b70820eb982609d519c203a09`; changelog commit: `c447f09bd19a2cf7adec1758ff689d22fddcc0d4`.
 - Release is pending. Before publication, confirm CI for the exact final source state and follow every step in the mandatory release procedure. Do not treat this preparation record or the earlier 0.1.78 workflow as proof that 0.1.79 has been published.
+
+
+- Release trigger commit on `main`: this documentation update is being committed with `[publish-release]` to invoke the standard signed-release workflow for `0.1.79`. Publication remains pending until that workflow's complete result and public assets are verified.
