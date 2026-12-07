@@ -1,5 +1,6 @@
 package pl.mojaszkola.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -32,10 +33,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -627,10 +629,21 @@ private fun TimetableContent(
                     contentDescription = weekActionDescription
                 }
             ) {
-                Icon(
-                    imageVector = if (timetable == null) Icons.Filled.Download else Icons.Filled.Refresh,
-                    contentDescription = null
-                )
+                if (timetable == null) {
+                    Canvas(Modifier.size(24.dp)) {
+                        val stroke = 2.dp.toPx()
+                        val centerX = size.width / 2f
+                        val color = MaterialTheme.colorScheme.onSurface
+                        drawLine(color, Offset(centerX, size.height * 0.12f), Offset(centerX, size.height * 0.62f), stroke, cap = StrokeCap.Round)
+                        drawLine(color, Offset(size.width * 0.30f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
+                        drawLine(color, Offset(size.width * 0.70f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
+                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.76f), stroke, cap = StrokeCap.Round)
+                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.76f), Offset(size.width * 0.18f, size.height * 0.88f), stroke, cap = StrokeCap.Round)
+                        drawLine(color, Offset(size.width * 0.82f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.88f), stroke, cap = StrokeCap.Round)
+                    }
+                } else {
+                    Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+                }
             }
         }
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
