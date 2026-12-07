@@ -170,7 +170,7 @@ class LibrusCookieJar : CookieJar {
             .forEach { messagesCookieIdentities.add(CookieIdentity(it.name, it.domain, it.path)) }
     }
 
-    /** Clears transient session state before a new login while retaining Librus's long-lived known-device cookie. */
+    /** Clears old Synergia/mail sessions while retaining the API-domain DeviceCookie and companion session cookies. */
     @Synchronized
     fun clearForNewLogin() {
         val now = System.currentTimeMillis()
