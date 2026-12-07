@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.82] - 2026-12-07
+
+- Restore the Wiadomości mailbox session handoff removed during the authentication refactor: best-effort Synergia activation, AutoLoginToken, `/loguj/{token}`, cookie transfer to the messages host, `/nowy/inbox`, and a retry against the actual Inbox/Sent API.
+- Restore support for a valid `oauth_token` returned in the `/refreshToken` response body, while retaining Set-Cookie handling and bounded recovery.
+- Add regression tests for initial mailbox preparation, unauthorized Inbox handoff and retry, and bounded fallback behavior. Pre-release CI passed on source commit `67f5cef6b40b4d286391479af82d65e7e0d0e4e8` (run `47889822186`). Real-device verification is still required.
+- Bump Android `versionName` to `0.1.82` and `versionCode` to `84`.
+
 ## [Unreleased]
 
 - Restored Librus OAuth refresh handling when `/refreshToken` returns `oauth_token` in its response body instead of a Set-Cookie header; validate and store it as a host-only Synergia cookie, with regression coverage.
