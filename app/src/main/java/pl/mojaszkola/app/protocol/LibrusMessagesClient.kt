@@ -62,7 +62,8 @@ class LibrusMessagesClient internal constructor(
     private val transport: LibrusAuthenticationExecutor,
     apiRoots: List<String>,
     private val reauthenticate: (() -> Boolean)? = null,
-    private val diagnostics: LibrusMailboxDiagnostics = NoOpLibrusMailboxDiagnostics
+    private val diagnostics: LibrusMailboxDiagnostics = NoOpLibrusMailboxDiagnostics,
+    private val refreshSession: (() -> LibrusSessionRefreshResult)? = null
 ) {
     private val roots = apiRoots.map { raw ->
         val url = raw.toHttpUrlOrNull() ?: throw CatalogValidationException("Invalid Librus API root")
@@ -594,29 +595,6 @@ class LibrusMessagesClient internal constructor(
             if (reauthenticate?.invoke() != true) throw IOException("Synergia session recovery failed")
             receiverContext = null
             messagesModuleUnavailable = false
-        }
-    }
-
-    private fun refreshOauth(): Boolean {
-        return try {
-            val response = execute(
-                SYNERGIA + "/refreshToken",
-                "GET",
-                mapOf("Accept" to "application/json, text/html, */*")
-            )
-            val renewed = response.statusCode == 200 &&
-                "oauth_token" in response.setCookieNames &&
-                cookieJar.hasCookie(SYNERGIA_URL, "oauth_token")
-            diagnostics.logEvent(
-                "oauth-refresh",
-                "status=" + response.statusCode +
-                    " tokenSetCookie=" + ("oauth_token" in response.setCookieNames) +
-                    " renewed=" + renewed
-            )
-            renewed
-        } catch (error: Exception) {
-            diagnostics.logEvent("oauth-refresh", "outcome=error type=" + (error::class.simpleName ?: "Exception"))
-            false
         }
     }
 
