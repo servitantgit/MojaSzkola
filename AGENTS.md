@@ -89,3 +89,11 @@ Mailbox localization was extended to cover the client-side validation and reject
 - The Ukrainian resources were added in commit `d9708bc18e30ecc55c90594027ff02a1c80b4487`; workflow #1010 passed (run ID `47784493977`).
 - Therefore #1008 is the only failed run in this localization sequence; it was a transient commit-order/resource-availability failure, not a remaining source error. The latest resource-bearing commit has a successful CI build.
 - No new release was created and the translated UI has not yet been confirmed on a real device.
+
+
+### 2026-12-07 task filter tab labels
+
+- Fixed the three filters in the Tasks destination: homework and exam chips now use the localized static tab labels (`homework_title`, `exams_title`) instead of long count-based plural strings; the notices chip uses the localized `school_notices` label without appending a count.
+- Removed the forced equal-width layout and enabled horizontal scrolling so Polish and Ukrainian labels are not clipped on narrow screens. The existing Polish and Ukrainian resources already contain the correct complete strings; no resource text change was needed.
+- Implementation commit: `5e416f97a2740bed3caa807736fafe9a41a0d4c8`. Version bump: `3a5b18f2554bb1f282c6cad60ab8dab121454c7e` (`0.1.76`, versionCode 78). Changelog: `20f458617734aaea5fb2fcee46d87e201a3e2c3c`.
+- CI for the latest source changes is pending at the time of this documentation update. The UI change has not been confirmed on a real device yet.
