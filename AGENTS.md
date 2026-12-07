@@ -109,3 +109,10 @@ Release result: MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was succes
 - Added `androidx.compose.material:material-icons-core` for `Icons.Filled.Refresh` and `Icons.Filled.Edit`. Accessibility descriptions reuse existing localized `mail_refresh` and `mail_new_message` resources; no new translation strings required.
 - Implementation commits: `860fb555e075d200e4ed6fc8d4bfa11413a0219f` (toolbar) and `be9913dccc77f652614344b0ed9cf52f3b051911` (icon dependency). Changelog: `be7c1cac5aca35f9e64176441aeae4f89d0f98a7`.
 - Android workflow #1025 for the first UI-only commit failed at Kotlin compilation because the icon imports were pushed before the dependency commit (`material-icons-core` was not yet present). This was a commit-order issue, not a remaining source failure. The dependency was added in `be9913d`; workflows #1026, #1027, #1028, and #1029 all passed `assembleDebug` and `testDebugUnitTest` with the complete source state (run IDs `47790121660`, `47790153195`, `47790179809`, `47790205632`). No version bump or release requested/performed. Real-device verification is still pending.
+
+
+### 2026-12-07 concise task and timetable controls
+
+- The homework filter tab uses a dedicated short localized label (“Domowe” in Polish, “Домашні” in Ukrainian); the full homework title remains unchanged for headings and explanatory text.
+- The timetable week action is now icon-only: download icon when the selected week has no timetable data, refresh icon when data exists. The existing localized download_week / refresh_week strings provide its accessibility description. Action callback, loading/account enablement, and week-selection behavior are unchanged.
+- Implementation and CI results will be recorded after the source commits and workflow complete. No release or real-device verification is implied by this source change.
