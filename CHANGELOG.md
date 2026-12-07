@@ -2,7 +2,8 @@
 
 ## [Unreleased]
 
-- Fixed mailbox detail loading: a successful JSON response containing only message metadata no longer blocks fallback retrieval of the actual message body from the legacy Librus page. Added a regression test for sent messages.
+- Restored Librus OAuth refresh handling when `/refreshToken` returns `oauth_token` in its response body instead of a Set-Cookie header; validate and store it as a host-only Synergia cookie, with regression coverage.
+- Fixed mailbox detail loading: a successful JSON response containing only message metadata no longer blocks fallback retrieval of the actual message body from the legacy Librus page. Added regression tests for Inbox and Sent.
 
 ## [0.1.81] - 2026-12-07
 
