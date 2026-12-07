@@ -331,4 +331,5 @@
     <string name="refresh_section">Оновити: %1$s</string>
     <string name="module_refresh_success">Оновлено: %1$s</string>
     <string name="module_refresh_failed">Не вдалося оновити: %1$s</string>
+    <string name="module_refresh_test_hint">Після кожного оновлення перевір пошту, перш ніж запускати наступний розділ.</string>
 </resources>

@@ -164,7 +164,7 @@ private fun AccountSettingsContent(
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val selectedLanguage = AppLocale.language(context)
-    var freshnessExpanded by remember(dashboardFreshness) { mutableStateOf(false) }
+    var freshnessExpanded by remember { mutableStateOf(false) }
     val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,6 +206,11 @@ private fun AccountSettingsContent(
                     )
                 }
                 if (freshnessExpanded) {
+                    Text(
+                        stringResource(R.string.module_refresh_test_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     listOf(
                         stringResource(R.string.profile) to IndependentSyncModules.PROFILE,
                         stringResource(R.string.school_class) to IndependentSyncModules.CLASS,
