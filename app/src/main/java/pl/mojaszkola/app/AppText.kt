@@ -219,6 +219,7 @@ private val textResources = mapOf(
     "Змінити" to R.string.edit,
     "Зберегти" to R.string.save,
     "Шкільних уроків немає." to R.string.no_school_lessons,
+    "Zamknij" to R.string.close,
     "Nie wybrano konta Librus." to R.string.mail_no_account,
     "Folder wysłanych wiadomości jest pusty." to R.string.mail_sent_empty,
     "Skrzynka odbiorcza jest pusta." to R.string.mail_inbox_empty,
@@ -264,6 +265,10 @@ private val textResources = mapOf(
 )
 
 private val dynamicPrefixes = listOf(
+    "Liczba zapisanych zdarzeń: " to R.string.mail_diagnostics_count,
+    "Wynik: " to R.string.mail_diagnostics_result,
+    "Od: " to R.string.mail_sender_prefix,
+    "Do: " to R.string.mail_reply_to_prefix,
     "Учитель: " to R.string.teacher_label,
     "Місце: " to R.string.place_label,
     "Кабінет: " to R.string.room_label,
