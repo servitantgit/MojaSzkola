@@ -213,6 +213,7 @@ private fun AccountSettingsContent(
                         stringResource(R.string.grades) to IndependentSyncModules.GRADES,
                         stringResource(R.string.tasks) to IndependentSyncModules.HOMEWORK
                     ).forEach { (label, key) ->
+                        val refreshDescription = stringResource(R.string.refresh_section, label)
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +229,7 @@ private fun AccountSettingsContent(
                                 onClick = { onRefreshModule(key) },
                                 enabled = !refreshingAll && refreshingModule == null,
                                 modifier = Modifier.semantics {
-                                    contentDescription = stringResource(R.string.refresh_section)
+                                    contentDescription = refreshDescription
                                 }
                             ) {
                                 if (refreshingModule == key) {
