@@ -126,3 +126,10 @@ Release result: MojaSzkola `0.1.76` (`versionCode 78`, tag `v0.1.76`) was succes
 - Includes the short homework tab label and icon-only timetable week download/refresh action documented above.
 - Source CI #1040 passed build and unit tests; follow-up documentation CI #1041 and #1042 also passed. Release workflow must independently rebuild, run tests, assemble the signed release APK, verify its signature, and publish to `servitantgit/MojaSzkola-releases`.
 - No real-device verification has been performed.
+
+
+## NewUI redesign context
+
+- Before any visual redesign task, read `NewUI.md` in full. It is the canonical, continuously maintained product/design brief and progress log for the MojaSzkola redesign.
+- Do not treat cosmetic edits to the existing screens as completion of the redesign. Follow the staged plan and definition of done in `NewUI.md`.
+- After every UI implementation stage, update `NewUI.md` with actual screen/file changes, commit SHA, tests/CI, device verification, and remaining work. Keep planned and implemented work clearly distinguished.
