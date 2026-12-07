@@ -227,7 +227,9 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Reviewed current `AGENTS.md`, `docs/ARCHITECTURE.md`, and `CHANGELOG.md` on `main`.
 - Confirmed the repository contains Compose screens and theme/account/localization infrastructure. This plan does not assume the previous Smart school concept was fully implemented.
 - No application source code, visual components, or runtime behavior changed in this planning step.
-- Commit SHA / CI: pending.
+- Initial document commit: `059b625e0446a6a3caa401dcdbc2f6de4c1b1cc0`. Repository instructions now point to this brief in commit `683f38a2d7bac60555f3c50b5f5c96ed102a8368`.
+- CI: documentation-only changes; workflow status will be checked separately.
+- Real-device verification: not applicable; no UI change made.
 - Real-device verification: not applicable; no UI change made.
 
 ## 11. Current non-goals
