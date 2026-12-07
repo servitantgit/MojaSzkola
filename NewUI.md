@@ -29,6 +29,18 @@ The interface should be:
 
 Do not copy another app's interface or assets. Create MojaSzkola's own component system.
 
+## 2.1 Design sourcing and selection
+
+Do not invent a visual direction from scratch when suitable established UI patterns and ready-made design references already exist. Search existing school diary, student planner, timetable, homework tracker, and education app interfaces (including visual galleries and design showcases).
+
+- Collect concrete visual references for the actual screen being designed.
+- Present a small, comparable shortlist to the user and let the user choose the preferred reference. Do not treat a search keyword or a broad mood-board label as an approved design.
+- Prefer selecting a complete screen or a coherent set of screens from one design system. If references from different products are combined, document which parts are taken from each and check that they form one coherent interface.
+- Once selected, reproduce the chosen composition, hierarchy, navigation, component placement, and interaction patterns in Compose, adapted to MojaSzkola's real data, functionality, localization, and accessibility requirements.
+- Do not copy proprietary assets, logos, or source code. Recreate the approved visual structure with the app's own components and assets.
+- Do not replace the selected reference with a simpler interpretation or revert to the old screen layout unless the user explicitly approves the change.
+- The user approves the design direction before implementation. Implementation is reviewed against the selected reference, not against the previous MojaSzkola screen.
+
 ## 3. Global design system
 
 Define these before applying the redesign screen by screen.
@@ -151,16 +163,18 @@ Use real cached data and explicit empty states. Do not invent production school 
 
 ## 7. Implementation rules — prevent another fake redesign
 
-1. **Design first, implementation second.** Before changing a destination, record its target hierarchy, layout, components, and states here.
-2. **No cosmetic relabeling.** A real redesign changes composition and information hierarchy where needed, not just colors and spacing.
-3. **Keep the data layer stable.** Reuse ViewModels, repositories, Room cache, and domain models unless a documented UI requirement exposes a real data-contract gap.
-4. **No speculative backend work.** UI tasks must not reopen Librus API/authentication/mailbox experiments without a reproduced user-facing defect.
-5. **One coherent system.** Establish shared tokens/components first, then migrate screens.
-6. **Small reviewable stages.** Implement one coherent stage at a time, inspect diff, run relevant tests/build, and record exact results here.
-7. **Protect working behavior.** Preserve features, child/account switching, offline-first startup, cache behavior, and explicit sync rules.
-8. **No release by implication.** Create a signed GitHub release only when the user explicitly requests it.
-9. **No false verification.** CI success is not real-device UI verification. Record device testing separately.
-10. **Update this file continuously.** Every UI stage records changed screens/files, commit SHA, tests, CI, device status, and remaining gaps.
+1. **Choose a real reference first.** Find existing design examples, show concrete options, and get the user's selection before implementation. Record the chosen reference and target screen structure here.
+2. **Implement the selected design faithfully.** Match its composition, hierarchy, navigation, component placement, and interaction patterns while connecting real app data. Do not silently simplify or substitute it.
+3. **No fake redesign.** Changing only colors, padding, dimensions, labels, or spacing of the old screen is not a redesign. The old UI is a source of working functionality and data flows, not a layout scaffold. Reject an implementation that is merely the old screen restyled.
+4. **Review against the approved reference.** Compare the implemented screen with the selected reference and its recorded specification before considering the stage complete. Any deviation that changes the design requires user approval.
+5. **Keep the data layer stable.** Reuse ViewModels, repositories, Room cache, and domain models unless a documented UI requirement exposes a real data-contract gap.
+6. **No speculative backend work.** UI tasks must not reopen Librus API/authentication/mailbox experiments without a reproduced user-facing defect.
+7. **One coherent system.** Establish shared tokens/components first, then migrate screens.
+8. **Small reviewable stages.** Implement one coherent stage at a time, inspect diff, run relevant tests/build, and record exact results here.
+9. **Protect working behavior.** Preserve features, child/account switching, offline-first startup, cache behavior, and explicit sync rules.
+10. **No release by implication.** Create a signed GitHub release only when the user explicitly requests it.
+11. **No false verification.** CI success is not real-device UI verification. Record device testing separately.
+12. **Update this file continuously.** Every UI stage records changed screens/files, commit SHA, tests, CI, device status, and remaining gaps.
 
 ## 8. Implementation sequence
 
@@ -221,6 +235,12 @@ A partial migration must be labeled partial. Do not describe the old UI as repla
 ## 10. Progress log
 
 Append a dated entry after every stage. Never erase failed attempts; add the correction and outcome.
+
+### 2026-12-07 — Design selection workflow clarified
+- User clarified that there is no need to invent a visual design from scratch: search the large range of existing ready-made school/student app designs, present concrete references, and implement the one the user likes.
+- Added a mandatory reference-selection step and a prohibition on substituting the approved design with a cosmetic restyle of the old screens.
+- The old UI remains a source of functioning data and workflows only, not a layout template.
+- No application source code or runtime behavior changed.
 
 ### 2026-12-07 — Plan created
 - Created this document as the persistent design and implementation brief.
