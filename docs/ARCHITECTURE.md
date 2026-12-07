@@ -319,3 +319,5 @@ All mailbox UI labels, actions, empty states, and errors must use the app's loca
 
 
 Mailbox roadmap retirement: `future_mailbox.md` was deleted in commit `ccd4d9652e5332b2091ebfa752b945726c175752`. The verified architecture and ongoing maintenance rules now live in this file and `docs/ARCHITECTURE.md`; do not recreate the roadmap.
+
+Mailbox localization follow-up: commit `050cf3d18d2d4e408ca88ffc562243a134da0193` keeps the event count in the localized diagnostic header while retaining the translated prefix. CI for the complete current source state is pending; translated UI has not yet been device-tested.
