@@ -391,7 +391,7 @@ The first implementation of the five individual refresh actions intentionally sk
 
 The current implementation routes an individual refresh through `refreshAccountData(moduleOnly=...)`. It now performs the same account-scoped encrypted-session restore, idle-session refresh, and bounded unauthorized recovery used by full sync, then invokes only the selected module repository. It does not fetch the other four data modules, does not call the mailbox client, and does not change mailbox transport/authentication behavior. Homework still derives its teacher/subject mapping from the locally cached timetable.
 
-The previous paragraph above describing the intentional omission of session preflight is historical and superseded by this correction. Source fix commit: `49d485d7a6a57ccf4586953d838e8744dd78cd56`. CI and real-device verification are pending.
+The previous paragraph above describing the intentional omission of session preflight is historical and superseded by this correction. Source fix commits: `49d485d7a6a57ccf4586953d838e8744dd78cd56` (shared preflight) and `9be12e2717fa4b6588e860781dfd44f267605c8b` (remove redundant cache read). CI and real-device verification are pending.
 
 ## Release 0.1.79 result
 
