@@ -650,3 +650,24 @@ This is the normal signed release intended for the in-app updater. It contains t
 ### Device test is now the next gate
 
 No real-device mailbox result exists yet. The user must update through the app and test the mailbox. A successful login or HTTP 200 HTML page is not enough; success requires a parsed JSON inbox response and actual messages (or a valid empty-list JSON if the inbox is genuinely empty). Record the full redacted diagnostics and do not repeat already completed synthetic tests.
+
+
+## 2026-12-07 — пошта підтверджена користувачем; тестовий UI прибрано
+
+**Результат реального тесту на пристрої:** користувач підтвердив, що пошта тепер працює: отримані та надіслані повідомлення завантажуються. Це перше пряме підтвердження роботи inbox і outbox на його обліковому записі. Попередні записи про те, що пошта не підтверджена, історичні й більше не описують поточний стан.
+
+За запитом користувача прибрано тимчасову панель «Тест способів авторизації пошти» з трьома кнопками:
+- OAuth AutoLoginToken;
+- Legacy MultiDomainLogon;
+- Direct Wiadomosci3.
+
+Прибрано UI кнопок і результатів експериментів, callback-и через MainActivity/SchoolDashboardContent, метод runLibrusMailboxAuthExperiment() та окремий клас LibrusMailboxAuthExperiment.kt. Основний робочий механізм пошти, inbox/outbox, відкриття повідомлень, відповіді та відправлення не змінювалися.
+
+Зміни послідовно зафіксовано в комітах:
+- MailboxContent.kt: b264398deadd1e6efa1faaab0f0a2eebcd84df92
+- SchoolDashboardContent.kt: f2d954e42d5992495d063b13af3cf14e09f3c2d3
+- MainActivity.kt: 3066dfd705b59111cf1a6dffdb15918c1f2add39
+- AppContainer.kt: dd29b52273e7e8423dc9f26998eba7316de4c02a
+- LibrusMailboxAuthExperiment.kt deleted: b1fc51cbae48014d99b72c600ccd922372ac918b
+
+Після цих змін потрібен CI, щоб підтвердити компіляцію та тести. Це UI-cleanup commit set, не новий реліз; робочий поштовий протокол не чіпали.
