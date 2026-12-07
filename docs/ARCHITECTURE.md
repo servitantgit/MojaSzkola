@@ -360,3 +360,11 @@ Implementation commits: `860fb555e075d200e4ed6fc8d4bfa11413a0219f`, `be9913dccc7
 - Implementation commits: `31c174cf718cc3495f3b0f39dd78caacff924d03` (initial icon/tab implementation), `1b90f4eaaaaa0eb14942f9ef1d616ade1611d80d` (move localized accessibility description into composition), `7babfb459d4857aaa6c11af9c90ae0951f47f255` (replace unavailable core Download icon with a drawn download glyph), and `3da5bdcdf7757a7ce8a00463e2a89a369466b335` (read icon tint outside the Canvas draw scope). Polish and Ukrainian resource commits: `c517b6b3dd46cb05ed8231694d0521718b9c61f7` and `1fdcd16055f9a92a934e7c9c7ad2681aa6ecbda2`. Changelog commit: `634f5cb5a48eecb16282c9106270c81816b03eae`.
 - CI corrections: workflow #1038 failed because `Icons.Filled.Download` is not present in the existing `material-icons-core` dependency; workflow #1039 then failed because `MaterialTheme` was read inside the non-composable Canvas draw lambda. Both were corrected without adding the large extended-icons dependency. Workflow #1040 for final source commit `3da5bdcdf7757a7ce8a00463e2a89a369466b335` passed `Build debug APK and run unit tests` (run ID `47792384793`).
 - No release was created and no real-device verification has been performed.
+
+
+### Release 0.1.77
+
+- Android versionName: `0.1.77`; versionCode: `79`.
+- Includes the short homework tab label and icon-only timetable week download/refresh action documented above.
+- Source CI #1040 passed build and unit tests; follow-up documentation CI #1041 and #1042 also passed. Release workflow must independently rebuild, run tests, assemble the signed release APK, verify its signature, and publish to `servitantgit/MojaSzkola-releases`.
+- No real-device verification has been performed.
