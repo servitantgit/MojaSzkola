@@ -556,7 +556,7 @@ class LibrusMessagesClient internal constructor(
 
     /** First recovery stage: AutoLoginToken, host-scoped cookie handoff, inbox visit, then bootstrap. */
     private fun recoverWiadomosziHandoff(): BootstrapOutcome {
-        wiadomosziReady = false
+        wiadomosciReady = false
         runCatching { selectApiRoot() }.onFailure {
             diagnostics.logEvent("messages-api-root", "recovery=unavailable type=\${it::class.simpleName ?: "Exception"}")
         }
