@@ -207,14 +207,19 @@ If an earlier assistant message conflicts with this procedure, this procedure an
 
 
 
-### Release 0.1.79 preparation (2026-12-07)
+### Release 0.1.79 result (2026-12-07)
 
-- User requested the next production release specifically as `0.1.79`; do not publish or label it `0.1.78`.
-- Last verified production release remains `0.1.78` (`versionCode 80`), published by workflow #1070 as recorded above. The exact target release lookup for `v0.1.79` returned 404, and the source repository has no `v0.1.79` tag.
-- Target for this release: `versionName 0.1.79`, `versionCode 81`, tag `v0.1.79`, title `MojaSzkola 0.1.79`, assets `mojaszkola-0.1.79.apk` and `mojaszkola-0.1.79.apk.sha256`.
-- Feature scope carried forward from 0.1.78: independent refresh controls for profile, class, timetable, grades, and homework, plus the compact mailbox toolbar. No mailbox authentication/transport change is included.
-- The underlying feature commit `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25` has successful Android CI #1069 (run ID `47832417829`). Version bump commit: `a9e432f6ca66d20b70820eb982609d519c203a09`; changelog commit: `c447f09bd19a2cf7adec1758ff689d22fddcc0d4`.
-- Release is pending. Before publication, confirm CI for the exact final source state and follow every step in the mandatory release procedure. Do not treat this preparation record or the earlier 0.1.78 workflow as proof that 0.1.79 has been published.
+- Target: `versionName 0.1.79`, `versionCode 81`, tag `v0.1.79`, title `MojaSzkola 0.1.79`.
+- Feature commit: `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25`; version bump commit: `a9e432f6ca66d20b70820eb982609d519c203a09`; changelog commit: `c447f09bd19a2cf7adec1758ff689d22fddcc0d4`.
+- Release trigger commit on `main`: `006f0dff03bb8492e304370f48f706ba86bce8ab`, message `Trigger signed release 0.1.79 [publish-release]`.
+- Release workflow #1077, run ID `47843801300`, completed with conclusion `success`. Debug build/unit tests, signed release build, signature verification, public-repository credential verification, and publish all passed.
+- Workflow logs confirm creation of tag `v0.1.79`, upload of `mojaszkola-0.1.79.apk.sha256` and `mojaszkola-0.1.79.apk`, and report `Release ready` at https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.79. The direct release API lookup returned 404; the successful authenticated publish-step log is the available evidence for the exact uploaded assets.
 
 
-- Release trigger commit on `main`: this documentation update is being committed with `[publish-release]` to invoke the standard signed-release workflow for `0.1.79`. Publication remains pending until that workflow's complete result and public assets are verified.
+### Individual module refresh session-preflight correction (2026-12-07)
+
+- Device report: all five individual refresh actions returned diagnostic code `006`.
+- Root cause found in `refreshLibrusModule`: it called the selected data repository directly and explicitly skipped session restore, session refresh, session validation, and bounded recovery, unlike `refreshAccountData` used by full sync.
+- Correction: individual refreshes now pass through the same account-scoped restore/refresh/recovery preflight as full sync, then request only the selected module. Unrelated data modules and the mailbox client are not invoked.
+- Preserve the existing one-module isolation purpose; do not revert to full data synchronization as a workaround.
+- Source fix commit: `49d485d7a6a57ccf4586953d838e8744dd78cd56`. CI and on-device verification are pending. Do not claim the reported device error is fixed until a signed build is tested on the user's device.
