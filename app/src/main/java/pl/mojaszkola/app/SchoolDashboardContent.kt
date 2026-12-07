@@ -29,6 +29,11 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
@@ -612,8 +617,21 @@ private fun TimetableContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedButton(onClick = onRefreshTimetableWeek, enabled = !loading && activeAccountId != null) {
-                Text(if (timetable == null) "Завантажити тиждень" else "Оновити тиждень")
+            IconButton(
+                onClick = onRefreshTimetableWeek,
+                enabled = !loading && activeAccountId != null,
+                modifier = Modifier.semantics {
+                    contentDescription = if (timetable == null) {
+                        context.getString(R.string.download_week)
+                    } else {
+                        context.getString(R.string.refresh_week)
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = if (timetable == null) Icons.Filled.Download else Icons.Filled.Refresh,
+                    contentDescription = null
+                )
             }
         }
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1032,7 +1050,7 @@ internal fun HomeworkTypeSwitcher(
         FilterChip(
             selected = selectedKind == "homework",
             onClick = { onSelected("homework") },
-            label = { Text(stringResource(R.string.homework_title)) }
+            label = { Text(stringResource(R.string.homework_tab_title)) }
         )
         FilterChip(
             selected = selectedKind == "exam",
