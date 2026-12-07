@@ -60,7 +60,8 @@ internal fun MailboxContent(
     onLoadDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
     onLoadReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
     onLoadReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
-    onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult
+    onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult,
+    onRunAuthExperiment: suspend (String, String) -> String
 ) {
     var sent by remember(accountId) { mutableStateOf(false) }
     var messages by remember(accountId, sent) { mutableStateOf<List<LibrusMessageSummary>>(emptyList()) }
@@ -83,6 +84,8 @@ internal fun MailboxContent(
     var sending by remember { mutableStateOf(false) }
     var sendStatus by remember { mutableStateOf<String?>(null) }
     var diagnosticsText by remember { mutableStateOf<String?>(null) }
+    var experimentResults by remember(accountId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var experimentRunning by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -160,6 +163,45 @@ internal fun MailboxContent(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Тест способів авторизації пошти", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Кожна спроба використовує окрему копію cookies і не змінює основну сесію.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("oauth" to "OAuth", "legacy" to "MultiDomain", "direct" to "Wiadomosci3").forEach { (method, label) ->
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = experimentRunning == null && accountId != null,
+                            onClick = {
+                                val id = accountId ?: return@OutlinedButton
+                                experimentRunning = method
+                                scope.launch {
+                                    val result = runCatching { onRunAuthExperiment(id, method) }
+                                        .getOrElse { "Помилка тесту: ${it::class.simpleName ?: "Exception"}" }
+                                    experimentResults = experimentResults + (method to result)
+                                    experimentRunning = null
+                                }
+                            }
+                        ) { Text(if (experimentRunning == method) "…" else label) }
+                    }
+                }
+                experimentResults.forEach { (method, result) ->
+                    val label = when (method) {
+                        "oauth" -> "OAuth AutoLoginToken"
+                        "legacy" -> "Legacy MultiDomainLogon"
+                        else -> "Direct Wiadomosci3"
+                    }
+                    Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                    Text(result, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clip.setPrimaryClip(ClipData.newPlainText("mail-auth-$method", result))
+                        Toast.makeText(context, "Результат скопійовано", Toast.LENGTH_SHORT).show()
+                    }) { Text("Скопіювати результат") }
+                }
+            }
+        }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !sent, onClick = {
                 if (sent) { sent = false; selected = null; detail = null }

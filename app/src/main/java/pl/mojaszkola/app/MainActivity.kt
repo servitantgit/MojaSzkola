@@ -695,6 +695,9 @@ private fun MojaSzkolaApp(
                         onLoadMessageReceiverGroups = onLoadMessageReceiverGroups,
                         onLoadMessageReceivers = onLoadMessageReceivers,
                         onSendMessage = onSendMessage,
+                        onRunMailboxAuthExperiment = { accountId, method ->
+                            withContext(Dispatchers.IO) { container.runLibrusMailboxAuthExperiment(accountId, method) }
+                        },
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
