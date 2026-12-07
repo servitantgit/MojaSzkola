@@ -367,4 +367,5 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - The current app configuration was verified on `main`: `versionName = 0.1.77`, `versionCode = 79`.
 - For the requested next release, the app version is incremented to `0.1.78` / `versionCode = 80`.
 - This is a version-only change; the dashboard implementation and mailbox transport are unchanged.
-- The previously verified CI run for the dashboard was green before this version bump. A new CI run must validate this exact version-bump commit before publishing.
+- The previously verified CI run for the dashboard was green before this version bump. This version bump must pass the Android workflow's build, unit tests, signed release build, and APK signature verification before publication.
+- The release is triggered by the dedicated `[publish-release]` commit marker on `main`; the workflow publishes the signed APK and SHA-256 file to `servitantgit/MojaSzkola-releases`.
