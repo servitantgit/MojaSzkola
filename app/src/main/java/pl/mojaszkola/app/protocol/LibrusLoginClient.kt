@@ -1,20 +1,21 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.Request
 
-data class LibrusLoginSession(
-    val gatewayUrl: HttpUrl
-)
+data class LibrusLoginSession(val gatewayUrl: HttpUrl)
 
-class LibrusSessionNotEstablishedException(
-    val lastStatusCode: Int
-) : Exception("Librus did not establish a complete session")
+class LibrusSessionNotEstablishedException(val lastStatusCode: Int) :
+    Exception("Librus did not establish a complete session")
 
 /**
- * Executes the observed Synergia OAuth flow:
- * portal warm-up, credential POST, optional goTo, 2FA completion and optional grant.
+ * Executes the complete observed Librus OAuth login:
+ * portal warm-up, authorization-page warm-up, credential POST, 2FA,
+ * PerformLogin, mandatory Grant, TokenInfo, UserInfo and protected /Me.
  * Credentials are never persisted by this class.
  */
 class LibrusLoginClient(
@@ -23,82 +24,101 @@ class LibrusLoginClient(
     private val cookieJar: LibrusCookieJar,
     private val responseParser: LibrusLoginResponseParser = LibrusLoginResponseParser()
 ) {
-    @Throws(
-        IOException::class,
-        LibrusLoginRejectedException::class,
-        LibrusSessionNotEstablishedException::class
-    )
+    @Throws(IOException::class, LibrusLoginRejectedException::class, LibrusSessionNotEstablishedException::class)
     fun login(login: String, password: String, sessionValidationUrl: HttpUrl): LibrusLoginSession {
-        // Do not let cookies from an earlier attempt make a failed login look successful.
         cookieJar.clear()
 
-        val warmup = transport.execute(requestFactory.createPortalWarmupRequest())
-        if (warmup.statusCode !in SUCCESS_STATUS_RANGE) {
-            throw LibrusSessionNotEstablishedException(warmup.statusCode)
-        }
+        val portalWarmup = transport.execute(requestFactory.createPortalWarmupRequest())
+        requireSuccessful(portalWarmup.statusCode)
+
+        // The working Librusek flow initializes the OAuth authorization page separately.
+        val authorizationWarmup = transport.execute(requestFactory.createAuthorizationWarmupRequest())
+        requireSuccessful(authorizationWarmup.statusCode)
 
         var response = transport.execute(requestFactory.createLoginRequest(login, password))
         val visitedDestinations = linkedSetOf(response.finalUrl.toString())
         var destinationHops = 0
 
         while (true) {
-            // The credential POST must not follow its Location: Librus expects the
-            // explicit 2FA -> PerformLogin -> Grant sequence to run afterwards.
-            val destination = if (response.statusCode in 300..399) null
+            // Keep the credential POST redirect manual until the explicit OAuth steps finish.
+            val destination = if (response.statusCode in REDIRECT_STATUS_RANGE) null
                 else responseParser.parse(response.body, null).destination
-
             if (destination == null || destination == response.finalUrl) {
-                val pendingPostRedirect = response.statusCode in 300..399 && !response.location.isNullOrBlank()
+                val pendingPostRedirect = response.statusCode in REDIRECT_STATUS_RANGE && !response.location.isNullOrBlank()
                 if (response.statusCode !in SUCCESS_STATUS_RANGE && !pendingPostRedirect) {
                     throw LibrusSessionNotEstablishedException(response.statusCode)
                 }
                 break
             }
-
             if (!visitedDestinations.add(destination.toString())) {
                 throw CatalogValidationException("Librus login destination loop detected")
             }
             if (destinationHops >= MAX_DESTINATION_HOPS) {
                 throw CatalogValidationException("Librus login destination limit exceeded")
             }
-
             destinationHops++
-            response = transport.execute(
-                Request.Builder()
-                    .url(destination)
-                    .get()
-                    .build()
-            )
+            response = transport.execute(Request.Builder().url(destination).get().build())
         }
 
-        // Librus only completes the Synergia session after this explicit OAuth step.
         val twoFactorResponse = transport.execute(requestFactory.createTwoFactorCompletionRequest())
-        if (twoFactorResponse.statusCode !in SUCCESS_STATUS_RANGE) {
-            throw LibrusSessionNotEstablishedException(twoFactorResponse.statusCode)
-        }
+        requireSuccessful(twoFactorResponse.statusCode)
 
-        // The official OAuth sequence performs this step before the optional grant.
         val performLoginResponse = transport.execute(requestFactory.createPerformLoginRequest())
-        if (performLoginResponse.statusCode !in SUCCESS_STATUS_RANGE) {
-            throw LibrusSessionNotEstablishedException(performLoginResponse.statusCode)
-        }
+        requireSuccessful(performLoginResponse.statusCode)
 
-        // Grant is optional because not every deployment requires it.
-        runCatching {
-            transport.execute(requestFactory.createGrantRequest())
-        }
+        // Grant is mandatory. The production transport follows its trusted redirects.
+        val grantResponse = transport.execute(requestFactory.createGrantRequest())
+        requireSuccessful(grantResponse.statusCode)
 
-        // Validate cookies against the actual protected gateway resource, not the
-        // OAuth endpoint: session cookies are commonly scoped to /gateway.
+        // A cookie snapshot alone is not proof of an activated Synergia user.
+        activateSynergiaUser(sessionValidationUrl)
+
         if (!cookieJar.hasRequiredSessionCookies(sessionValidationUrl)) {
-            throw LibrusSessionNotEstablishedException(twoFactorResponse.statusCode)
+            throw LibrusSessionNotEstablishedException(grantResponse.statusCode)
         }
-
         return LibrusLoginSession(sessionValidationUrl)
+    }
+
+    private fun activateSynergiaUser(sessionValidationUrl: HttpUrl) {
+        val apiRoot = sessionValidationUrl.newBuilder()
+            .removePathSegment(sessionValidationUrl.encodedPathSegments.lastIndex)
+            .build()
+
+        val tokenInfoUrl = apiRoot.newBuilder().addPathSegment("Auth").addPathSegment("TokenInfo").build()
+        val tokenInfo = transport.execute(jsonGet(tokenInfoUrl))
+        requireSuccessful(tokenInfo.statusCode)
+        val identifier = runCatching {
+            Json.parseToJsonElement(tokenInfo.body.orEmpty()).jsonObject["UserIdentifier"]?.jsonPrimitive?.content
+        }.getOrNull()?.takeIf { it.isNotBlank() && it.length <= 256 }
+            ?: throw LibrusSessionNotEstablishedException(tokenInfo.statusCode)
+
+        val userInfoUrl = apiRoot.newBuilder()
+            .addPathSegment("Auth").addPathSegment("UserInfo").addPathSegment(identifier).build()
+        val userInfo = transport.execute(jsonGet(userInfoUrl))
+        requireSuccessful(userInfo.statusCode)
+        requireJsonResponse(userInfo)
+
+        val me = transport.execute(jsonGet(sessionValidationUrl))
+        requireSuccessful(me.statusCode)
+        requireJsonResponse(me)
+    }
+
+    private fun jsonGet(url: HttpUrl): Request =
+        Request.Builder().url(url).header("Accept", "application/json").get().build()
+
+    private fun requireSuccessful(statusCode: Int) {
+        if (statusCode !in SUCCESS_STATUS_RANGE) throw LibrusSessionNotEstablishedException(statusCode)
+    }
+
+    private fun requireJsonResponse(response: LibrusAuthenticationHttpResponse) {
+        if (runCatching { Json.parseToJsonElement(response.body.orEmpty()) }.isFailure) {
+            throw LibrusSessionNotEstablishedException(response.statusCode)
+        }
     }
 
     private companion object {
         val SUCCESS_STATUS_RANGE = 200..299
+        val REDIRECT_STATUS_RANGE = 300..399
         const val MAX_DESTINATION_HOPS = 10
     }
 }

@@ -20,6 +20,14 @@ class ProtocolAuthenticationRequestFactory(
             .get()
             .build()
 
+    fun createAuthorizationWarmupRequest(): Request =
+        Request.Builder()
+            .url(urlResolver.resolve(LOGIN_ENDPOINT_ID))
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Referer", PORTAL_REFERER)
+            .get()
+            .build()
+
     fun createLoginRequest(login: String, password: String): Request {
         if (login.isBlank() || password.isEmpty()) {
             throw CatalogValidationException("Login and password must not be empty")

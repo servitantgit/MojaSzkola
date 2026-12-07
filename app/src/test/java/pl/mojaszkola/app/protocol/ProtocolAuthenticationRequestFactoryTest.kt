@@ -12,6 +12,15 @@ class ProtocolAuthenticationRequestFactoryTest {
     private val validator = ProtocolCatalogValidator()
 
     @Test
+    fun createsSeparateAuthorizationPageWarmupRequest() {
+        val request = factory(catalogJson()).createAuthorizationWarmupRequest()
+        assertEquals("GET", request.method)
+        assertEquals("https://api.librus.pl/OAuth/Authorization?client_id=46", request.url.toString())
+        assertEquals("text/html,application/xhtml+xml", request.header("Accept"))
+        assertEquals("https://portal.librus.pl/", request.header("Referer"))
+    }
+
+    @Test
     fun createsOnlyTheExplicitLibrusLoginFormRequest() {
         val factory = factory(catalogJson())
         val request = factory.createLoginRequest("student@example.test", "synthetic password")
