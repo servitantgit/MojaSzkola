@@ -78,3 +78,5 @@ Mailbox UI must use the app's localized `Text` wrapper from `AppText.kt`, with P
 Mailbox roadmap retirement: `future_mailbox.md` was deleted in commit `ccd4d9652e5332b2091ebfa752b945726c175752`. The verified architecture and ongoing maintenance rules now live in this file and `docs/ARCHITECTURE.md`; do not recreate the roadmap.
 
 Mailbox localization follow-up: commit `050cf3d18d2d4e408ca88ffc562243a134da0193` keeps the event count in the localized diagnostic header while retaining the translated prefix. CI for the complete current source state is pending; translated UI has not yet been device-tested.
+
+Mailbox localization was extended to cover the client-side validation and rejected-send messages. Commits: `1553c9f1f764f00d44bedf254c310d08a2e96840` (`AppText.kt`), `8590d0b5cbd557bdffb960c6d7e5e6e30e5d29c3` (Polish strings), `d9708bc18e30ecc55c90594027ff02a1c80b4487` (Ukrainian strings). Latest CI must include these additions before the translation change is considered build-verified.
