@@ -32,6 +32,31 @@ class LibrusAuthenticationCoordinatorTest {
     )
 
     @Test
+    fun forcedRefreshUsesDedicatedRefreshAction() {
+        var normalCalled = false
+        var forcedCalled = false
+        val coordinator = LibrusAuthenticationCoordinator(
+            loadCatalog = { CatalogLoadResult.Cached(catalog, "cached") },
+            loginAction = { _, _, _ -> error("login must not run") },
+            sessionPersistence = persistence(LibrusCookieJar()),
+            loadCachedCatalog = { CatalogLoadResult.Cached(catalog, "cached") },
+            refreshSessionAction = {
+                normalCalled = true
+                LibrusSessionRefreshResult.NotRefreshed
+            },
+            forceRefreshSessionAction = {
+                forcedCalled = true
+                LibrusSessionRefreshResult.Refreshed
+            }
+        )
+
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, coordinator.refreshSession())
+        assertTrue(normalCalled)
+        assertEquals(LibrusSessionRefreshResult.Refreshed, coordinator.refreshSession(force = true))
+        assertTrue(forcedCalled)
+    }
+
+    @Test
     fun persistsSessionOnlyAfterLoginActionEstablishesIt() {
         val jar = LibrusCookieJar()
         val persistence = persistence(jar)
