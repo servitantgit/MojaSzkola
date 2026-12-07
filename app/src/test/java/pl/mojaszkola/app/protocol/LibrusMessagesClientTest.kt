@@ -755,6 +755,140 @@ class LibrusMessagesClientTest {
         assertEquals(0, reauthenticationCalls)
     }
 
+    @Test
+    fun oauthRefreshOfAnExistingMailboxSessionForcesMessagesBootstrapAgain() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val refreshForceFlags = mutableListOf<Boolean>()
+        var inboxCalls = 0
+        var bootstrap2Calls = 0
+        var bootstrap3Calls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.method + " " + request.url.encodedPath
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/wiadomosci2" -> {
+                    bootstrap2Calls++
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                }
+                request.url.encodedPath == "/wiadomosci3" -> {
+                    bootstrap3Calls++
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                }
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath == "/api/inbox/messages" -> {
+                    inboxCalls++
+                    response(
+                        request, 200,
+                        """{"data":[{"id":"${inboxCalls}","Subject":"Inbox ${inboxCalls}","Sender":"Sekretariat"}]}""",
+                        "application/json"
+                    )
+                }
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val client = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            refreshSession = { force ->
+                refreshForceFlags += force
+                if (refreshForceFlags.size == 2) LibrusSessionRefreshResult.Refreshed
+                else LibrusSessionRefreshResult.NotRefreshed
+            }
+        )
+
+        val first = client.loadInbox()
+        val second = client.loadInbox()
+
+        assertTrue(first is LibrusMessagesInboxResult.Success)
+        assertTrue(second is LibrusMessagesInboxResult.Success)
+        assertEquals(2, inboxCalls)
+        assertEquals(2, bootstrap2Calls)
+        assertEquals(2, bootstrap3Calls)
+        assertEquals(listOf(false, false), refreshForceFlags)
+        val secondInbox = hits.indexOfLast { it == "GET /api/inbox/messages" }
+        val secondBootstrap = hits.indexOfLast { it == "GET /wiadomosci3" }
+        assertTrue("A refreshed OAuth session must be followed by a fresh mailbox bootstrap", secondBootstrap in 0 until secondInbox)
+    }
+
+    @Test
+    fun sentMessageDetailUnauthorizedUsesTheSameAutoLoginHandoffAndRetriesDetailApi() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        var detailCalls = 0
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.method + " " + request.url.host + request.url.encodedPath
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
+                    response(request, 200, """{"Token":"detail-handoff-token"}""", "application/json")
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath.startsWith("/loguj/") -> {
+                    jar.saveFromResponse(
+                        "https://wiadomosci.librus.pl/".toHttpUrl(),
+                        listOf(cookie("messages-session", "detail-session", "wiadomosci.librus.pl"))
+                    )
+                    response(request, 200, "<html>handoff</html>", "text/html")
+                }
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath == "/nowy/inbox" ->
+                    response(request, 200, "<html>inbox</html>", "text/html")
+                request.url.encodedPath == "/wiadomosci2" || request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath == "/api/outbox/messages/88" -> {
+                    detailCalls++
+                    if (detailCalls == 1) {
+                        response(request, 401, "unauthorized", "application/json")
+                    } else {
+                        assertTrue(jar.cookieNamesForRequest(request.url).contains("DZIENNIKSID"))
+                        assertTrue(jar.cookieNamesForRequest(request.url).contains("SDZIENNIKSID"))
+                        assertTrue(jar.cookieNamesForRequest(request.url).contains("messages-session"))
+                        response(
+                            request, 200,
+                            """{"data":{"messageId":"88","Subject":"Sent subject","Sender":{"Name":"Me"},"Body":"Sent message body"}}""",
+                            "application/json"
+                        )
+                    }
+                }
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val client = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            reauthenticate = { false },
+            refreshSession = { LibrusSessionRefreshResult.NotRefreshed }
+        )
+
+        val result = client.loadMessageDetail("w-88", LibrusMessageFolder.SENT)
+
+        assertTrue(result is LibrusMessagesDetailResult.Success)
+        val detail = (result as LibrusMessagesDetailResult.Success).detail
+        assertEquals("Sent subject", detail.summary.subject)
+        assertEquals("Sent message body", detail.body)
+        assertEquals(2, detailCalls)
+        val tokenIndex = hits.indexOf("GET synergia.librus.pl/Auth/AutoLoginToken")
+        val handoffIndex = hits.indexOf("GET wiadomosci.librus.pl/loguj/detail-handoff-token")
+        val inboxIndex = hits.indexOf("GET wiadomosci.librus.pl/nowy/inbox")
+        val retriedDetailIndex = hits.indexOfLast { it == "GET wiadomosci.librus.pl/api/outbox/messages/88" }
+        assertTrue(tokenIndex >= 0 && tokenIndex < handoffIndex)
+        assertTrue(handoffIndex < inboxIndex)
+        assertTrue(inboxIndex < retriedDetailIndex)
+    }
+
     private fun response(request: Request, status: Int, body: String, type: String) =
         LibrusAuthenticationHttpResponse(status, body, type, null, request.url)
 
