@@ -410,7 +410,7 @@ class LibrusMessagesClient internal constructor(
                 LibrusSessionRefreshResult.Refreshed -> {
                     wiadomosciReady = false
                     diagnostics.logEvent("oauth-refresh", "outcome=refreshed; mailboxBootstrap=required")
-                    requireMailboxBootstrap(prepareWiadomosciSession(refreshSessionFirst = false))
+                    ensureWiadomosci(force = true, refreshSessionFirst = false)
                 }
                 LibrusSessionRefreshResult.Unavailable ->
                     diagnostics.logEvent("oauth-refresh", "outcome=unavailable; mailboxProbe=continue")
