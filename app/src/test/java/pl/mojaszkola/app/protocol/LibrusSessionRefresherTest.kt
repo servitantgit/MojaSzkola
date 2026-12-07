@@ -35,7 +35,7 @@ class LibrusSessionRefresherTest {
     }
 
     @Test
-    fun acceptsOauthTokenReturnedInRefreshResponseBody() {
+    fun ignoresOauthTokenLookalikeInRefreshResponseBody() {
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
         val executor = LibrusAuthenticationExecutor { request ->
             LibrusAuthenticationHttpResponse(
@@ -49,9 +49,8 @@ class LibrusSessionRefresherTest {
 
         val result = LibrusSessionRefresher(jar, executor).refresh(gateway)
 
-        assertEquals(LibrusSessionRefreshResult.Refreshed, result)
-        assertTrue(jar.hasCookie(gateway, "oauth_token"))
-        assertTrue(jar.snapshotCookies().any { it.name == "oauth_token" && it.value == "body-token" })
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, result)
+        assertTrue(jar.snapshotCookies().none { it.name == "oauth_token" })
     }
 
     @Test
@@ -70,6 +69,64 @@ class LibrusSessionRefresherTest {
             LibrusAuthenticationHttpResponse(401, "", "text/plain", null, request.url)
         }
         assertEquals(LibrusSessionRefreshResult.NotRefreshed, LibrusSessionRefresher(jar, executor).refresh(gateway))
+    }
+
+    @Test
+    fun refreshesOnlyAfterEightMinutesWithoutActivity() {
+        var now = 1_000L
+        var refreshCalls = 0
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            refreshCalls++
+            saveRefreshedCookies(jar, request.url)
+            LibrusAuthenticationHttpResponse(
+                200, "", "text/plain", null, request.url,
+                setCookieNames = setOf("oauth_token", "SDZIENNIKSID")
+            )
+        }
+        val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
+        refresher.recordActivity()
+
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, refresher.refresh(gateway))
+        assertEquals(0, refreshCalls)
+
+        now += LibrusSessionRefresher.DEFAULT_IDLE_THRESHOLD_MILLIS
+        assertEquals(LibrusSessionRefreshResult.Refreshed, refresher.refresh(gateway))
+        assertEquals(1, refreshCalls)
+    }
+
+    @Test
+    fun failedRefreshIsNotRepeatedDuringThirtyMinuteCooldown() {
+        var now = 1_000L
+        var refreshCalls = 0
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            refreshCalls++
+            if (refreshCalls == 1) {
+                LibrusAuthenticationHttpResponse(401, "", "text/plain", null, request.url)
+            } else {
+                saveRefreshedCookies(jar, request.url)
+                LibrusAuthenticationHttpResponse(
+                    200, "", "text/plain", null, request.url,
+                    setCookieNames = setOf("oauth_token", "SDZIENNIKSID")
+                )
+            }
+        }
+        val refresher = LibrusSessionRefresher(jar, executor, nowMillis = { now })
+        refresher.recordActivity()
+        now += LibrusSessionRefresher.DEFAULT_IDLE_THRESHOLD_MILLIS
+
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, refresher.refresh(gateway))
+        assertEquals(1, refreshCalls)
+
+        now += 5 * 60 * 1000L
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, refresher.refresh(gateway))
+        assertEquals(1, refreshCalls)
+
+        now += LibrusSessionRefresher.DEFAULT_FAILED_REFRESH_COOLDOWN_MILLIS -
+            5 * 60 * 1000L
+        assertEquals(LibrusSessionRefreshResult.Refreshed, refresher.refresh(gateway))
+        assertEquals(2, refreshCalls)
     }
 
     @Test
