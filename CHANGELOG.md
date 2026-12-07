@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Simplify the mailbox toolbar to one row with four controls: received and sent folder tabs, followed by icon-only refresh and new-message actions. Remove the redundant “Received messages” / “Sent messages” heading that duplicated the folder tabs and competed with the compose action for space.
+- Add Compose Material core icons for the refresh and edit actions. Keep localized accessibility descriptions using the existing Polish and Ukrainian resources.
+
 ## [0.1.76] - 2026-12-07
 
 - Fix task filter tabs so homework, tests, and school notices always show their complete Polish or Ukrainian labels. Replace count-based labels with localized tab names and allow horizontal scrolling instead of forcing three clipped equal-width chips.
