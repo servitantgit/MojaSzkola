@@ -307,4 +307,7 @@
     <string name="mail_send_failed">Nie udało się wysłać wiadomości.</string>
     <string name="mail_send">Wyślij</string>
     <string name="mail_cancel">Anuluj</string>
+    <string name="mail_validation_enter_topic_body">Wpisz temat i treść wiadomości.</string>
+    <string name="mail_validation_select_recipient">Wybierz adresata z listy.</string>
+    <string name="mail_send_rejected">Librus nie przyjął wiadomości.</string>
 </resources>
