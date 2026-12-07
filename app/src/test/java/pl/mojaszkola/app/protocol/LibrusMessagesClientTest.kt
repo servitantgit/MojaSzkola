@@ -113,7 +113,7 @@ class LibrusMessagesClientTest {
         assertTrue(result is LibrusMessagesInboxResult.Success)
         assertEquals(2, inboxCalls)
         assertEquals(2, refreshCalls)
-        assertTrue(hits.indexOf("GET /Auth/AutoLoginToken") < hits.indexOf("GET /loguj/one-time-token"))
+        assertTrue(hits.indexOfFirst { it.endsWith("/Auth/AutoLoginToken") } < hits.indexOf("GET /loguj/one-time-token"))
         assertTrue(hits.indexOf("GET /loguj/one-time-token") < hits.indexOf("GET /nowy/inbox"))
         assertTrue(jar.snapshotCookies().any { it.name == "DZIENNIKSID" && it.domain == "wiadomosci.librus.pl" })
     }
