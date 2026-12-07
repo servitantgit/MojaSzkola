@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.76] - 2026-12-07
+
+- Fix task filter tabs so homework, tests, and school notices always show their complete Polish or Ukrainian labels. Replace count-based labels with localized tab names and allow horizontal scrolling instead of forcing three clipped equal-width chips.
+- Bump Android `versionName` to `0.1.76` and `versionCode` to `78`.
+
 ## [0.1.61] - 2026-12-05
 
 - Fix mailbox fallback for the Gateway API root: allow `/gateway/api/2.0/Messages` and `/gateway/api/2.0/Messages/{id}` in the mailbox transport allowlist. They were rejected and the failure was silently swallowed, so the Synergia inbox/detail fallback never ran for the default root.
