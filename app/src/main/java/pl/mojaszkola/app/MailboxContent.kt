@@ -110,7 +110,7 @@ internal fun MailboxContent(
                     val events = LibrusMailboxRingBuffer.dump()
                     diagnosticsText = buildString {
                         appendLine(context.getString(R.string.mail_diagnostics_header))
-                        appendLine(context.getString(R.string.mail_diagnostics_count, LibrusMailboxRingBuffer.totalCount()))
+                        appendLine(context.getString(R.string.mail_diagnostics_count) + LibrusMailboxRingBuffer.totalCount())
                         appendLine(context.getString(R.string.mail_diagnostics_result) + context.getString(R.string.mail_diagnostics_unauthorized))
                         appendLine()
                         if (events.isEmpty()) appendLine(context.getString(R.string.mail_diagnostics_empty)) else events.forEach { appendLine(it) }
