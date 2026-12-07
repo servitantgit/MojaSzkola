@@ -383,3 +383,16 @@ Implementation commits: bcc5d1eca87e9397a99d72ea0a9f6b7e0a818123, aa08a9edf0871f
 ## Release 0.1.79 preparation (2026-12-07)
 
 The requested next production version is `0.1.79` with Android `versionCode 81`. It carries the already documented 0.1.78 feature set: isolated refresh actions for the five synchronization modules and the compact mailbox toolbar. No mailbox authentication or transport behavior is changed in this version bump. The feature commit `eb7d86ed141f2d9b00d5fbb2c0662bb711f72c25` passed Android CI #1069 (run ID `47832417829`). Version bump commit: `a9e432f6ca66d20b70820eb982609d519c203a09`; changelog commit: `c447f09bd19a2cf7adec1758ff689d22fddcc0d4`. Release publication remains pending until CI for the final source state and the complete signed-release workflow succeed.
+
+
+## Individual synchronization session preflight correction (2026-12-07)
+
+The first implementation of the five individual refresh actions intentionally skipped session restore and refresh to isolate each raw module request. Device testing showed diagnostic code `006` for all five actions. Code inspection identified the missing shared session preflight as a functional difference from full synchronization.
+
+The current implementation routes an individual refresh through `refreshAccountData(moduleOnly=...)`. It now performs the same account-scoped encrypted-session restore, idle-session refresh, and bounded unauthorized recovery used by full sync, then invokes only the selected module repository. It does not fetch the other four data modules, does not call the mailbox client, and does not change mailbox transport/authentication behavior. Homework still derives its teacher/subject mapping from the locally cached timetable.
+
+The previous paragraph above describing the intentional omission of session preflight is historical and superseded by this correction. Source fix commit: `49d485d7a6a57ccf4586953d838e8744dd78cd56`. CI and real-device verification are pending.
+
+## Release 0.1.79 result
+
+Release workflow #1077 (run ID `47843801300`) completed successfully for trigger commit `006f0dff03bb8492e304370f48f706ba86bce8ab`. The workflow logs confirm signed release build and signature verification, then upload of `mojaszkola-0.1.79.apk` and `mojaszkola-0.1.79.apk.sha256` to https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.79. Direct release API lookup returned 404; the successful authenticated publish-step log is the evidence for the uploaded assets.
