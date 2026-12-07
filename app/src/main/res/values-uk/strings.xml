@@ -307,4 +307,7 @@
     <string name="mail_send_failed">Не вдалося надіслати повідомлення.</string>
     <string name="mail_send">Надіслати</string>
     <string name="mail_cancel">Скасувати</string>
+    <string name="mail_validation_enter_topic_body">Введіть тему та текст повідомлення.</string>
+    <string name="mail_validation_select_recipient">Виберіть адресата зі списку.</string>
+    <string name="mail_send_rejected">Librus не прийняв повідомлення.</string>
 </resources>
