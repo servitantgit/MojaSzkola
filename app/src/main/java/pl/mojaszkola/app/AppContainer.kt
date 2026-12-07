@@ -827,7 +827,7 @@ class AppContainer(
                 diagnostics?.let {
                     while (it.size > diagnosticsStartIndex) it.removeAt(it.lastIndex)
                 }
-                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly)
+                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly, moduleOnly)
             }
             record(module, SyncDiagnosticCodes.SESSION_EXPIRED, detail)
             return AccountSyncOutcome.NeedsLogin
