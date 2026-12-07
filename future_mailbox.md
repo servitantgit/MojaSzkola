@@ -117,8 +117,7 @@
 ### 4.4 Інші проєкти
 
 - dziennikGG: https://github.com/beniuk1290/dziennikGG
-- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkola
-Попередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
+- Kajecik: перевірено користувачем, пошта не працює.Не витрачати час на старі/непідтверджені проєкти, якщо немає нової версії або конкретного нового протокольного матеріалу.## 5. Поточна проблема в MojaSzkolaПопередній огляд `LibrusMessagesClient.kt` виявив ризики, які необхідно повторно перевірити в актуальному коді перед змінами:
 
 1. Помилки `refreshOauth()` можуть бути приховані, через що подальші кроки виконуються без чинного результату refresh.
 2. Помилки `bootstrapWiadomosciToken()` можуть зводитися до загального `outcome=error`, втрачаючи точний етап і HTTP-контекст.
@@ -237,7 +236,6 @@ Unit-тести мають покривати:
 - Після кожної зміни оновлювати розділи «Поточна проблема», «План/статус» і «Історія змін та перевірок».- Записувати commit SHA, CI run URL, результати тестів і фактичний результат пристрою.
 - Чітко розділяти: підтверджений факт, спостереження з логів, гіпотезу та невідоме.- Не повторювати невдалі експерименти без нової причини.
 - Не створювати ad-hoc APK. Для користувацького тестування використовувати штатний підписаний Release і наявний механізм оновлення.- Не випускати реліз лише тому, що unit-тести зелені: вони не доводять сумісність із реальним Librus.
-
 ## 9. Історія змін та перевірок
 
 | Дата | Зміна/подія | Результат |
@@ -357,8 +355,7 @@ PyPI attestation підтверджує, що версія 0.3.33 опублік
    - GET https://synergia.librus.pl/loguj/portalRodzina, redirects вимкнені; обов'язково читає Location.
    - GET отриманого Authorization URL на api.librus.pl, redirects вимкнені; цей крок встановлює API-side cookies.   - POST https://api.librus.pl/OAuth/Authorization?client_id=46 з form action=login&login=...&pass=... і browser-like XHR headers з LOGIN_HEADERS.
    - Успішна відповідь POST — JSON з goTo, типовий шлях /OAuth/Authorization/2FA?client_id=46.
-   - goTo резолвиться відносно https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata; усі подальші Location проходяться вручну як GET, з тим самим cookie jar, максимум 10 hops.
-   - Після завершення ланцюга обов'язково має існувати oauth_token для synergia.librus.pl.
+   - goTo резолвиться відносно https://api.librus.pl/OAuth/Authorization?client_id=46&response_type=code&scope=mydata; усі подальші Location проходяться вручну як GET, з тим самим cookie jar, максимум 10 hops.   - Після завершення ланцюга обов'язково має існувати oauth_token для synergia.librus.pl.
 
 2. Upstream flow **не виконує як окремі обов'язкові кроки** MojaSzkola PerformLogin → Grant → TokenInfo → UserInfo → /Me. Не можна примусово вставляти ці старі/додаткові кроки у новий flow без окремого доказу. У поточному MojaSzkola це зайві кроки, що можуть ламати послідовність і повинні бути прибрані або винесені з login success path. Після redirect chain перевірка наявності oauth_token — upstream критерій login handshake; захищений /Me можна лишити як окремий тест сесії після handshake, але не як привід змінювати послідовність OAuth.
 
@@ -478,7 +475,6 @@ Latest code/test commit for this stage: 55b714239915f41d188844b75506ec5d141575e0
 - LibrusLoginClient now follows portal Location → authorization warm-up → login POST → goTo/Location GET chain (max 10), requires oauth_token on Synergia, and checks /Me separately as a protected data-session validation. The older explicit PerformLogin/Grant/TokenInfo/UserInfo handshake is removed.
 - Login detects captcha markers and stops instead of treating a challenge as a valid session.
 - Synthetic tests cover portal redirect, authorization warm-up, JSON goTo, POST Location, multiple redirect hops, cookie preservation, missing oauth_token, captcha and protected /Me rejection.
-
 ### First CI results and correction
 
 - CI run #928: https://github.com/servitantgit/MojaSzkola/actions/runs/47775944960
@@ -597,8 +593,7 @@ Latest code commit: 37656cb5f230db7ea2ca32750251651cf092d0e8.
 The current idle refresh policy had one remaining protocol gap: a request can receive HTTP 401 before the 8-minute idle threshold. In that case the upstream client should try refreshToken immediately, while still respecting the 30-minute failed-refresh cooldown.
 
 Implemented on main:
-- LibrusSessionRefresher.refresh(gatewayUrl, force=true) bypasses only the idle threshold; it does not bypass the failed-refresh cooldown.
-- LibrusAuthenticationCoordinator.refreshSession(force=true) dispatches to a dedicated forced-refresh action.
+- LibrusSessionRefresher.refresh(gatewayUrl, force=true) bypasses only the idle threshold; it does not bypass the failed-refresh cooldown.- LibrusAuthenticationCoordinator.refreshSession(force=true) dispatches to a dedicated forced-refresh action.
 - AppContainer uses forced refresh after a confirmed protected API 401; ordinary sync and mailbox preflight continue to use idle-only refresh.
 - LibrusMessagesClient requests idle-only refresh before mailbox operations and forced refresh for a denied legacy Synergia page.
 - Added tests for forced refresh dispatch and for forced refresh still respecting the 30-minute cooldown.
@@ -621,3 +616,16 @@ Pinned source evidence:
 - client.py: _async_login_handshake reads the authorization warm-up body only to free the connection; captcha detection runs on login form response and OAuth redirect chain.
 
 These are confirmed source-level facts, not yet live observations for the user's account. Implement these corrections and tests before release. CI #961 is still running for the forced-refresh change; no new release has been created.
+ 
+## 2026-12-07 — source-audit corrections implemented
+
+Latest implementation commit: 290928f224088f3e0a6855f2cac4cd1209f4e1d6.
+
+- clearForNewLogin() now retains api.librus.pl DeviceCookie (Path=/OAuth) and API-domain DZIENNIKSID/SDZIENNIKSID companions, preserving their original paths; stale Synergia and messages-domain session cookies are cleared. Login and encrypted persistence tests cover the API companions.
+- Refresh policy now uses both upstream triggers: 8 minutes idle OR 2 hours since the last successful login/refresh. A cold restored process with unknown in-memory session age refreshes before use. The 30-minute failed-refresh cooldown remains in force.
+- Forced refresh after a protected API 401 bypasses the idle/age thresholds but still respects the failed-refresh cooldown. Ordinary sync and mailbox preflight use the normal thresholds.
+- Captcha scanning was removed from the authorization warm-up response. It remains on the credential POST and OAuth redirect responses, matching upstream.
+- Added tests for two-hour age renewal with recent activity, API cookie persistence, and a captcha-related script on the warm-up page that must not block login.
+
+CI #972 for 290928f is running: https://github.com/servitantgit/MojaSzkola/actions/runs/47778285176
+The current source-audit corrections are not CI-confirmed or device-tested yet. No release has been created.
