@@ -523,7 +523,6 @@ class LibrusMessagesClient internal constructor(
         when (outcome) {
             BootstrapOutcome.AVAILABLE -> wiadomosciReady = true
             BootstrapOutcome.NO_MODULE -> {
-                messagesModuleUnavailable = true
                 diagnostics.logEvent("wiadomosci-bootstrap", "outcome=module-unavailable")
                 throw IOException("Wiadomosci module unavailable for this school")
             }
@@ -568,7 +567,6 @@ class LibrusMessagesClient internal constructor(
 
     private fun fullMailboxReauthentication(): BootstrapOutcome {
         wiadomosciReady = false
-        messagesModuleUnavailable = false
         if (reauthenticate?.invoke() != true) {
             throw IOException("Wiadomosci session unauthorized")
         }
