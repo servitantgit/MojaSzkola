@@ -285,3 +285,18 @@ The metadata-only JSON detail response can affect both Inbox and Sent. The clien
 - Source restoration commits include `62f0516901e7ec40c255c26dc151a674b744aa6b`, `9854860bb509258b23711d20a6f0893f63935a54`, and follow-up corrections through `9c785285fc12e8a2bc60039f5ad5afb1ab868246`. Regression tests were added in `837596422d85ec27ea0d948dff920d553442c678`, `a5e72fd6c6c60eac9f000cf5211b2db682cd586d`, and `27f1a43144b9b437e1de9f8d85e4fd6c2057e781`; the final test expectation correction is `67f5cef6b40b4d286391479af82d65e7e0d0e4e8`.
 - CI for final pre-release source commit `67f5cef6b40b4d286391479af82d65e7e0d0e4e8` passed debug assembly and all unit tests in run `47889822186`. This is synthetic verification only; the released app still requires real-device checks with an expired session, Inbox, Sent, message details, and mailbox refresh.
 - Release target: `0.1.82`, versionCode `84`. Release publication is confirmed only after the signed release workflow succeeds. No real-device result is claimed here.
+
+
+### Mailbox authentication regression-test contract (2026-12-07)
+
+The mailbox auth flow is a critical protocol contract, not an implementation detail. Any change to LibrusMessagesClient, LibrusSessionRefresher, LibrusCookieJar, the shared authentication executor, or account session refresh must preserve and run tests for all of the following:
+
+- Initial mailbox preparation order: best-effort API-root selection, TokenInfo/UserInfo activation, /wiadomosci2, /wiadomosci3, then the real Inbox/Sent API. /Me and API-root selection must never become mailbox-access gates.
+- Real mailbox API authentication failure must use the complete bounded handoff: forced shared OAuth refresh, AutoLoginToken, /loguj/{token}, correct Synergia-to-messages cookie transfer, /nowy/inbox, mailbox re-preparation, and retry of the exact original API request.
+- A successful OAuth refresh of an already-ready mailbox session invalidates that messages readiness and requires a fresh mailbox bootstrap before the next messages API request.
+- Inbox list, Sent list, and message-detail requests must all use the same mailbox-session recovery contract. A fallback endpoint must not silently bypass or replace the handoff contract.
+- Recovery is bounded: transient network/server/rate-limit failures do not cause login loops; one handoff is attempted before at most one saved-credential login; 403, 404, and no-module responses retain their distinct meanings.
+- OAuth refresh accepts a validated oauth_token from either Set-Cookie or the response body and retains required Synergia session cookies. Failed refresh cooldown and idle/forced refresh behavior remain covered.
+- Diagnostics must never expose cookie values, OAuth tokens, AutoLoginToken values, or full token-bearing URLs.
+
+Do not split, reorder, or replace these steps without updating the contract tests and documenting why the observed Librus behavior supports the change. The tests use synthetic sessions and do not prove that a real expired session still recovers; that requires a separate device test.
