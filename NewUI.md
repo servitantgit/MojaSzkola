@@ -282,9 +282,10 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Screen-by-screen gaps are recorded in the findings above and implementation sequence below. No application source code or runtime behavior changed during this audit.
 
 ### Stage 1 — Design foundation (in progress)
-- Define semantic light/dark palettes, typography, spacing, shapes, elevation, and icon conventions.
-- Build shared app shell, navigation, and reusable UI primitives.
-- Verify on a representative screen in both languages and both themes.
+- [x] Centralize semantic light/dark palettes, child accent, typography defaults, spacing, shapes, elevation, and icon-size conventions.
+- [x] Extract reusable section/empty-state primitives, authenticated top bar, and six-destination navigation presentation.
+- [ ] Settle the outer Scaffold/content shell without moving app state or screen ownership unnecessarily.
+- [ ] Complete representative-screen localization/accessibility review in Polish/Ukrainian and light/dark themes.
 - Theme foundation extracted: existing light/dark Material color schemes, child-accent blending, rounded shapes, and spacing/shape tokens live in design/MojaSzkolaTheme.kt. Existing palette values and theme-selection behavior are preserved.
 - Material typography defaults are explicit in MojaSzkolaTypographyTokens, retaining Material 3 defaults while establishing a single owner for future typography decisions.
 - Added shared elevation levels and vector-icon size conventions. The shared empty-state card now explicitly uses the existing 1 dp Material card elevation, preserving its current appearance.
