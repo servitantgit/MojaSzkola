@@ -290,6 +290,7 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Added shared MojaSzkolaSectionHeading and MojaSzkolaEmptyState primitives and moved the primary six-destination navigation bar into design/MojaSzkolaNavigationBar.kt.
 - Navigation labels now use localized Polish/Ukrainian string resources instead of fixed Ukrainian literals. A few adjacent Grades/Tasks headings and empty-state messages now use the existing localized resources.
 - Remaining in Stage 1: define elevation and icon conventions, settle the outer Scaffold/content shell (which still owns the screen layout in MainActivity), and complete a broader localization/accessibility audit on representative screens.
+- Localization audit finding: SchoolDashboardContent.kt still contains numerous hardcoded Ukrainian user-facing strings, especially in timetable/additional-lesson dialogs, grade details, and task sorting. Bilingual coverage is therefore not complete; migrate these strings to existing/new resources as the relevant screen work proceeds. Do not treat the localized navigation fix as completion of the full audit.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
