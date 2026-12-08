@@ -93,6 +93,34 @@ class GradeSortingTest {
         }
     }
 
+
+    @Test fun groupsChronologyByCalendarMonthNewestFirst() {
+        val grades = listOf(
+            grade("november", "2026-11-03"),
+            grade("december-old", "2026-12-01"),
+            grade("december-new", "2026-12-08"),
+            grade("october", "2026-10-28")
+        )
+
+        val groups = groupGradesByMonthNewestFirst(grades)
+        assertEquals(
+            listOf("2026-12", "2026-11", "2026-10"),
+            groups.map { it.first.toString() }
+        )
+        assertEquals(
+            listOf("december-new", "december-old"),
+            groups.first().second.map { it.id }
+        )
+    }
+
+    @Test fun putsUndatedGradesIntoFinalChronologyGroup() {
+        val grades = listOf(grade("undated", ""), grade("dated", "2026-12-01"))
+
+        val groups = groupGradesByMonthNewestFirst(grades)
+        assertEquals(listOf("2026-12", null), groups.map { it.first?.toString() })
+        assertEquals(listOf("undated"), groups.last().second.map { it.id })
+    }
+
     private fun grade(id: String, date: String, addedDate: String = "") = LibrusGrade(
         id = id,
         value = "5",
