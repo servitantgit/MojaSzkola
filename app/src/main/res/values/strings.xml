@@ -316,6 +316,8 @@
     <string name="home_shortcut_announcements">Ogłoszenia</string>
     <string name="home_shortcut_mailbox">Poczta</string>
     <string name="home_today_schedule">Dzisiejszy plan</string>
+    <string name="home_current_lesson">TERAZ</string>
+    <string name="home_upcoming_lessons">Następne lekcje</string>
     <string name="home_no_lessons">Brak lekcji zapisanych na dziś.</string>
     <string name="home_no_upcoming_lessons">Wszystkie dzisiejsze lekcje już się zakończyły.</string>
     <string name="home_lesson_details_missing">Szczegóły niedostępne</string>
