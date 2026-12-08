@@ -31,6 +31,20 @@ internal object MojaSzkolaTypographyTokens {
     val material = Typography()
 }
 
+internal object MojaSzkolaElevationTokens {
+    val card = 1.dp
+    val raised = 3.dp
+    val overlay = 6.dp
+}
+
+/** Standard sizes for vector icons when emoji/text glyphs are replaced during screen migration. */
+internal object MojaSzkolaIconTokens {
+    val small = 16.dp
+    val medium = 20.dp
+    val large = 24.dp
+    val extraLarge = 32.dp
+}
+
 internal object MojaSzkolaShapeTokens {
     val small = RoundedCornerShape(12.dp)
     val medium = RoundedCornerShape(19.dp)
