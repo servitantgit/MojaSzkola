@@ -526,5 +526,5 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 
 - Prepared version `0.1.87` (versionCode `89`) with the Home daily summary and selected-day timetable timeline.
 - CI for the complete change set passed `assembleDebug` and `testDebugUnitTest` on commit `b4736eea3d5f529c2f7209c00d85902ada220423`.
-- Production release validation must still complete signed APK build, signature verification, and publication to the public releases repository.
+- Production release validation must still complete signed APK build, signature verification, and publication to the public releases repository. The release workflow is triggered by the `[publish-release]` commit marker.
 - Real-device visual verification remains outstanding.
