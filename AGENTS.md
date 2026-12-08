@@ -333,3 +333,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Accessibility content descriptions must be localized using the active app locale.
 - Never derive account/session state by searching a translated display string for one language's phrase. Use typed state, or compare against all relevant localized resource values when a state model cannot yet be passed through.
 - Before marking a UI migration stage complete, scan the affected Compose files for hardcoded Polish/Ukrainian copy and verify both locale resource sets have matching keys.
+
+
+## Librus teacher and substitution data integrity
+
+- Grade authors/teachers may be represented as embedded names or ID references. Resolve ID references against the grade response `Resources.Users` and the validated `users` directory endpoint; keep this lookup optional so a missing directory never discards grades.
+- Timetable and substitution resource references may be either objects or primitive IDs. Resolve primitive IDs through the relevant resource map before falling back to the raw value.
+- Substitution detail dialogs must show the original lesson under “Was” and the actual replacement subject, teacher, and room under “Now”; do not leave the “Now” heading with only an optional note.
+- Add repository tests for both object and primitive ID references, standard and additional grade sources, and the complete original/replacement substitution details.
