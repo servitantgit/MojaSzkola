@@ -285,8 +285,11 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Define semantic light/dark palettes, typography, spacing, shapes, elevation, and icon conventions.
 - Build shared app shell, navigation, and reusable UI primitives.
 - Verify on a representative screen in both languages and both themes.
-- First extraction completed: moved the existing light/dark Material color schemes, child-accent blending, and rounded shape definitions from MainActivity.kt into design/MojaSzkolaTheme.kt. Added shared spacing and shape tokens as the migration base. The current palette values and runtime appearance are intentionally unchanged.
-- Remaining in Stage 1: typography/elevation/icon conventions, reusable UI primitives, app-shell/navigation extraction, and localization/accessibility verification.
+- Theme foundation extracted: existing light/dark Material color schemes, child-accent blending, rounded shapes, and spacing/shape tokens live in design/MojaSzkolaTheme.kt. Existing palette values and theme-selection behavior are preserved.
+- Material typography defaults are now explicit in MojaSzkolaTypographyTokens, retaining the Material 3 defaults while establishing a single owner for future typography decisions.
+- Added shared MojaSzkolaSectionHeading and MojaSzkolaEmptyState primitives and moved the primary six-destination navigation bar into design/MojaSzkolaNavigationBar.kt.
+- Navigation labels now use localized Polish/Ukrainian string resources instead of fixed Ukrainian literals. A few adjacent Grades/Tasks headings and empty-state messages now use the existing localized resources.
+- Remaining in Stage 1: define elevation and icon conventions, extract/settle the full authenticated app shell and top app bar, and complete a broader localization/accessibility audit on representative screens.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
@@ -405,3 +408,14 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Build and unit-test verification: pending.
 - Real-device verification: not performed. The extraction is intended to preserve the current appearance; confirm both light/dark themes and child accent selection during later representative-screen review.
 - Stage 1 remains in progress; shared components and reusable navigation shell are not yet extracted.
+
+
+### 2026-12-08 — Stage 1 shared components and navigation
+
+- Added shared section-heading and empty-state Compose primitives under the design package; dashboard/settings destinations now consume them.
+- Extracted the six-destination primary navigation bar into the design package while preserving destination indices and selection callbacks.
+- Replaced hardcoded Ukrainian primary-navigation labels with existing Polish/Ukrainian resources. Also localized the adjacent Grades and Tasks section headings and empty-state messages using existing resources.
+- Made Material 3 typography defaults explicit in the shared theme. No typography values were changed.
+- No account/session, navigation-state ownership, sync, mailbox, cache, or protocol behavior was changed.
+- Verification: user confirmed the previous CI run was green; CI for these subsequent commits must also pass before this step is treated as build-verified. No real-device visual verification has been performed.
+- Stage 1 remains in progress: full app-shell/top-bar extraction, elevation/icon conventions, and broader localization/accessibility audit remain.
