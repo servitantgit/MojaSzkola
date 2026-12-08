@@ -312,6 +312,7 @@
     <string name="mail_validation_select_recipient">Wybierz adresata z listy.</string>
     <string name="mail_send_rejected">Librus nie przyjął wiadomości.</string>
 
+    <string name="home_day_summary">Podsumowanie dnia</string>
     <string name="home_shortcuts">Skróty</string>
     <string name="home_shortcut_announcements">Ogłoszenia</string>
     <string name="home_shortcut_mailbox">Poczta</string>
