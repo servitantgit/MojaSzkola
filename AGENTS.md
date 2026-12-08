@@ -319,3 +319,6 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Primary navigation labels and visible user-facing text must use localized resources, not hardcoded Polish or Ukrainian literals.
 - Preserve the existing six destination indices and the Tasks sub-filter behavior during navigation refactors.
 - Treat the full authenticated app shell/top app bar as a separate migration: preserve child selection, language selection, account actions, updater entry points, and all existing screen callbacks.
+
+
+- The authenticated top app bar may be extracted as a presentation component, but active account/session state, account switching, and locale persistence must remain owned by the app layer. Keep the system status-bar inset and existing top-bar dimensions unless a separate visual redesign explicitly changes them.
