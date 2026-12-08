@@ -367,3 +367,15 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Percentage colors continue to use only Librus point-grade metadata. Standard numeric, symbolic, text, and behavior marks without percentage metadata remain neutral; never derive a percentage from the displayed grade string.
 - Preserved grade sorting, current-work-week filtering, local data/cache, and all sync/protocol behavior.
 - Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`. CI pending; no device verification yet.
+
+
+## Grade semester boundary from Librus class metadata
+
+- The authenticated `GET /Classes` response is parsed and encrypted-cached as `LibrusClassMetadata.fields`. The current class object includes the documented `BeginSchoolYear`, `EndFirstSemester`, and `EndSchoolYear` date fields.
+- The Grades > Periods view uses `EndFirstSemester` for grades with a valid grade date inside the current school year. The boundary date belongs to the first semester; later dates belong to the second.
+- If class metadata, the boundary, or the grade's own date is missing/invalid, or a grade date is outside the current school year, the UI preserves the semester label attached to that grade by Librus. It never substitutes a generic Polish school-calendar date.
+- Both Polish and Ukrainian labels are localized. This affects presentation only; no extra Librus requests were introduced because the existing class metadata cache is reused.
+- Source evidence (unofficial independent API references, not official Librus contracts): https://github.com/MichalZaniewicz/librus-synergia/blob/main/docs/endpoints.md#identity-and-school documents `Classes` with `EndFirstSemester` and marks it confirmed against a real account; https://github.com/0x113/librus-api-go documents `ClassDetails.EndFirstSemester` in its `GetUserClass()` example.
+- Implementation commits: `abebe52c0f70a7b12eefabe9db81022f5c44a354`, `fc4ea860015d9795f44374a997fc1eacf57ebbe3`, `1ac5f4163bfeef738549dc6df7acb952149e446f`, `414c780e7da3ec4ec481d2dad85e9e78b4b561aa`, `ac6970efd4db653ea0896abd9215337abf138a05`, `379af997cff9151f92c1f8b39411e39883b1872c`.
+- Test commits: `b9336dcb4745ed11523d2ed99ecd730223d046f9`, `3e47e6140fce9b04dd99466838b5d9d1059f261b`, `97fd704c4bb49b116e74a3265e43d1ce2d1ffc65`.
+- CI for the final source state and documentation is pending. No release or real-device verification has been performed.
