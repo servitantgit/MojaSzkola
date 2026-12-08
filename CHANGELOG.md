@@ -1,3 +1,7 @@
+## [Unreleased]
+
+- Replace the redundant Home shortcut grid with a localized daily summary showing the date and counts of today's lessons, homework, and tests, calculated from already-loaded data. Keep the current lesson prominent immediately below it.
+
 # Changelog
 
 ## [Unreleased]
