@@ -489,3 +489,8 @@ MainActivity's visible login, account-management, reauthentication, diagnostics,
 Grade repositories resolve author/teacher names from embedded `Teacher`, `AddedBy`, or `Author` values and from ID references backed by `Resources.Users` or the catalog-declared `users` endpoint. The directory is optional: unavailable user metadata must not turn a valid grades response into a failure. Additional grade collections use the same resolver.
 
 Timetable `ResourceMaps` resolves both object references and primitive ID references for subjects, users, and classrooms. Substitution detail presentation keeps the original lesson in the “Was” section and explicitly renders replacement subject, teacher, and room in the “Now” section, with the substitution note as supplementary information.
+
+
+## Timetable presentation
+
+The timetable screen uses the existing account-scoped cached `LibrusTimetableWeek` data. Week navigation, selected-day behavior, current-week refresh/download, and locally stored additional lessons remain unchanged by the Stage 2 timeline presentation. The selected day is rendered as a chronological vertical timeline with a local-clock current-lesson highlight (start inclusive, end exclusive; cancelled lessons excluded), substitution/cancellation indicators, and linked homework/test markers. Current-state updates are local UI recompositions and do not trigger Librus requests.
