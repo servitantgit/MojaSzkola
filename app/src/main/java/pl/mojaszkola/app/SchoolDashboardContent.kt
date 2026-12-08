@@ -135,7 +135,7 @@ internal fun SchoolDashboardContent(
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected, onOpenTasks)
             1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
-            2 -> GradesContent(grades, gradesLoading, gradesStatus)
+            2 -> GradesContent(grades, gradesLoading, gradesStatus, classMetadata)
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
@@ -154,6 +154,7 @@ private fun AccountSettingsContent(
     restoredLocally: Boolean,
     profileStatus: String?,
     classStatus: String?,
+    classMetadata: pl.mojaszkola.app.protocol.LibrusClassMetadata?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     refreshingModule: String?,
@@ -1365,7 +1366,12 @@ private fun gradeColors(grade: LibrusGrade): Pair<Color, Color> = when (gradePer
 }
 
 @Composable
-private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: String?) {
+private fun GradesContent(
+    grades: List<LibrusGrade>,
+    loading: Boolean,
+    status: String?,
+    classMetadata: pl.mojaszkola.app.protocol.LibrusClassMetadata?
+) {
     var onlyCurrentWorkWeek by remember { mutableStateOf(false) }
     var selectedGrade by remember { mutableStateOf<LibrusGrade?>(null) }
     var selectedView by remember { mutableStateOf("subjects") }
@@ -1378,7 +1384,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     val newestFirst = sortGradesNewestFirst(visibleGrades)
     val monthRows = groupGradesByMonthNewestFirst(visibleGrades)
     val monthLocale = Locale(AppLocale.language(LocalContext.current))
-    val periodRows = newestFirst.groupBy { it.semester.ifBlank { stringResource(R.string.grade_period_unknown) } }
+    val periodRows = newestFirst.groupBy { grade -> gradeSemesterKey(grade, classMetadata).ifBlank { "unknown" } }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.grades_by_subject))
@@ -1541,7 +1547,16 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(period, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when (period) {
+                                "first" -> stringResource(R.string.grade_period_first)
+                                "second" -> stringResource(R.string.grade_period_second)
+                                "unknown" -> stringResource(R.string.grade_period_unknown)
+                                else -> period
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Text(items.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items.forEach { grade ->
