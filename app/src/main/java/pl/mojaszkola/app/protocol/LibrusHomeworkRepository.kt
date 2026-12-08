@@ -19,7 +19,8 @@ data class LibrusHomework(
     val teacher: String,
     val kind: String = "homework",
     val category: String = "",
-    val time: String = ""
+    val time: String = "",
+    val lessonNumber: Int? = null
 )
 
 sealed interface LibrusHomeworkResult {
@@ -127,7 +128,11 @@ class LibrusHomeworkRepository(
                 categoryName, item.string("Content", "content", "Title", "title", "Name", "name",
                     "Description", "description", "Text", "text")
             ).joinToString(" ").lowercase(Locale.ROOT)
-            if (!EXAM_KEYWORDS.containsMatchIn(searchable)) return@mapNotNull null
+            val lessonNumber = parseLessonNumber(item)
+            val isExam = EXAM_KEYWORDS.containsMatchIn(searchable)
+            // Keep lesson-bound agenda records even when their category is "Inne".
+            // Unrelated school events without a lesson number remain excluded.
+            if (!isExam && lessonNumber == null) return@mapNotNull null
 
             val text = item.string("Content", "content", "Text", "text", "Title", "title",
                 "Name", "name", "Description", "description", "Topic", "topic")
@@ -140,8 +145,31 @@ class LibrusHomeworkRepository(
                     listOf(subject, text, date, categoryName).joinToString("|"), Charsets.UTF_8.name()
                 )
             val time = item.string("TimeFrom", "Time", "time").take(5)
-            LibrusHomework(id, subject, text, date, "", kind = "exam", category = categoryName, time = time)
+            LibrusHomework(
+                id, subject, text, date, "",
+                kind = if (isExam) "exam" else "homework",
+                category = categoryName,
+                time = time,
+                lessonNumber = lessonNumber
+            )
         }.distinctBy { it.id }
+    }
+
+    private fun parseLessonNumber(item: JsonObject): Int? {
+        fun number(value: JsonElement?): Int? = (value as? JsonPrimitive)
+            ?.content?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+
+        val direct = listOf("LessonNumber", "LessonNo", "NrLekcji", "NumberOfLesson", "LessonNr")
+            .firstNotNullOfOrNull { key -> number(item[key]) }
+        if (direct != null) return direct
+
+        val lesson = item["Lesson"] ?: item["lesson"]
+        return when (lesson) {
+            is JsonPrimitive -> number(lesson)
+            is JsonObject -> listOf("Number", "LessonNumber", "LessonNo", "NrLekcji", "No")
+                .firstNotNullOfOrNull { key -> number(lesson[key]) }
+            else -> null
+        }
     }
 
     private fun extractCategoryCollection(root: JsonElement): List<JsonElement>? {
