@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.89] - 2026-12-08
+
+- Add three Grades viewing modes: subject grouping, newest-first chronology, and semester periods, with shared grade details and Polish/Ukrainian localization.
 - Align the three Home daily-summary metric tiles to a consistent height for Polish and Ukrainian plural labels.
-- Refine Grades into a subject-grouped chronological table with compact metadata, percentage-color legend, and preserved grade details/current-week filter.
+- Refine the subject-grouped Grades table with compact metadata, percentage-color legend, and preserved grade details/current-week filter.
+- Bump Android `versionName` to `0.1.89` and `versionCode` to `91`.
 
 ## [0.1.87] - 2026-12-08
 
