@@ -99,6 +99,7 @@ internal fun SchoolDashboardContent(
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     announcements: List<LibrusSchoolNotice>, announcementsStatus: String?,
     profileStatus: String?, classStatus: String?,
+    classMetadata: pl.mojaszkola.app.protocol.LibrusClassMetadata?,
     dashboardFreshness: Map<String, Long?>,
     timetableUpdatedAt: Long?,
     syncDiagnostics: List<SyncDiagnostic>,
