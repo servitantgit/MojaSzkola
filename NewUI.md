@@ -469,3 +469,13 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - The first CI run including MainActivity shell localization failed at Kotlin compilation because `androidx.compose.ui.res.stringResource` was used without importing it in `MainActivity.kt`.
 - Added the missing import only. No UI behavior, account/session flow, synchronization, mailbox transport/cache, or partial-refresh behavior changed.
 - The next validation must include `assembleDebug` and `testDebugUnitTest`; a production release is only valid after the signed release workflow, signature check, and public asset verification all succeed.
+
+
+## 2026-12-08 — Timetable substitution and grade author regression
+
+- Audited the current timetable and grade UI plus the Librus repository parsers and their commit history. The recent dashboard localization commit changed the strings in the substitution and grade dialogs, but did not change the underlying `lesson` or `grade` data fields. The current “Now” section previously contained only the optional substitution note; replacement subject/teacher/room were displayed above the “Was/Now” sections. The exact first affected app release cannot be established from the available history.
+- Changed substitution details so “Was” contains the original subject/teacher/room and “Now” explicitly contains the current replacement subject/teacher/room plus any note.
+- Grade author/teacher references now resolve through embedded `Resources.Users` and the catalog-declared `users` directory for both standard and optional grade collections. Supported author aliases include `Teacher`, `AddedBy`, `Author`, `AddedByUser`, `CreatedBy`, and `User`.
+- Timetable resource resolution now maps primitive ID references through the subject/user/classroom directories before treating them as literal names.
+- Added regression tests for standard and point-grade teacher IDs, primitive timetable substitution IDs, and original/replacement substitution details. CI and device verification are pending.
+- No mailbox, authentication, cache policy, synchronization, account state, or partial-refresh behavior was changed.
