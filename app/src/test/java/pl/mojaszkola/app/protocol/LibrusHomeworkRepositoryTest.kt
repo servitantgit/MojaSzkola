@@ -82,6 +82,23 @@ class LibrusHomeworkRepositoryTest {
     }
 
 
+    @Test fun importsLessonBoundOtherAgendaEntriesAndPreservesLessonNumbers() {
+        val result = repository(
+            agendaBody = """{"HomeWorks":[
+                {"Id":91,"Content":"Akademia Pana Kleksa - kartkówka z treści i początek omawiania lektury",
+                 "Date":"2026-12-09","SubjectName":"Język polski","Category":{"Name":"kartkówka"},"Lesson":1},
+                {"Id":92,"Content":"Nasza lekcja kleksografii - potrzebne będą materiały",
+                 "Date":"2026-12-09","SubjectName":"Język polski","Category":{"Name":"Inne"},"Lesson":2},
+                {"Id":93,"Content":"School trip","Date":"2026-12-09","Category":{"Name":"Wycieczka"}}
+            ]}"""
+        ).load() as LibrusHomeworkResult.Success
+
+        assertEquals(listOf("librus-ex-91", "librus-ex-92"), result.items.map { it.id })
+        assertEquals(listOf(1, 2), result.items.map { it.lessonNumber })
+        assertEquals(listOf("exam", "homework"), result.items.map { it.kind })
+        assertEquals("kartkówka", result.items[0].category)
+        assertEquals("Inne", result.items[1].category)
+    }
     @Test fun importsOnlyTestAndExamEntriesFromTheGeneralAgenda() {
         val result = repository(
             body = """{"HomeWorkAssignments":[{"Id":70,"Text":"Homework","DueDate":"2026-12-03"}]}""",
