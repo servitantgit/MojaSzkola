@@ -492,3 +492,9 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Build and unit-test verification: pending CI.
 - Real-device verification: not performed. Review Home in Polish and Ukrainian, light and dark themes, and with/without an active lesson before marking Stage 2 complete.
 - Stage 2 remains in progress; the remaining Home sections and overall visual balance still need review against the approved Vidyalaya LMS composition. Stage 1 app-shell extraction and localization/accessibility review also remain open.
+
+### 2026-12-08 — Stage 2 release candidate 0.1.86
+
+- Prepared version `0.1.86` (versionCode `88`) containing the Home current/upcoming lesson hierarchy refinement.
+- Release candidate includes the completed Polish/Ukrainian resources and Stage 2 documentation.
+- Release workflow must pass unit tests, signed APK build, signature verification, and public release publication before this version is considered released.
