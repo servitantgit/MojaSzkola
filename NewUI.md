@@ -281,10 +281,12 @@ Use real cached data and explicit empty states. Do not invent production school 
 - The authenticated shell applies a general vertical scroll container and fixed content padding; navigation and content hierarchy are currently functional but not yet a shared, reusable app-shell design.
 - Screen-by-screen gaps are recorded in the findings above and implementation sequence below. No application source code or runtime behavior changed during this audit.
 
-### Stage 1 — Design foundation (not started; next)
+### Stage 1 — Design foundation (in progress)
 - Define semantic light/dark palettes, typography, spacing, shapes, elevation, and icon conventions.
 - Build shared app shell, navigation, and reusable UI primitives.
 - Verify on a representative screen in both languages and both themes.
+- First extraction completed: moved the existing light/dark Material color schemes, child-accent blending, and rounded shape definitions from MainActivity.kt into design/MojaSzkolaTheme.kt. Added shared spacing and shape tokens as the migration base. The current palette values and runtime appearance are intentionally unchanged.
+- Remaining in Stage 1: typography/elevation/icon conventions, reusable UI primitives, app-shell/navigation extraction, and localization/accessibility verification.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
@@ -392,3 +394,14 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - This is a version-only change; the dashboard implementation and mailbox transport are unchanged.
 - The previously verified CI run for the dashboard was green before this version bump. This version bump must pass the Android workflow's build, unit tests, signed release build, and APK signature verification before publication.
 - The release is triggered by the dedicated `[publish-release]` commit marker on `main`; the workflow publishes the signed APK and SHA-256 file to `servitantgit/MojaSzkola-releases`.
+
+
+### 2026-12-08 — Stage 1 theme foundation extraction
+
+- Extracted the application Material theme from app/src/main/java/pl/mojaszkola/app/MainActivity.kt into app/src/main/java/pl/mojaszkola/app/design/MojaSzkolaTheme.kt.
+- Centralized the existing light/dark color schemes, per-child accent tinting, Material shapes, and an initial spacing/shape token scale. Existing palette values and theme-selection behavior were preserved.
+- MainActivity.kt now delegates theme application to MojaSzkolaTheme; no destination composition, navigation state, data flow, account/session logic, synchronization, mailbox transport, or cache behavior was changed.
+- Source commits: 85d1a065b51c68566441c615d70cdb87c787a42f (new theme module) and c06c4483d8bd9b4e45b623683ed33e74e51222ca (Activity integration).
+- Build and unit-test verification: pending.
+- Real-device verification: not performed. The extraction is intended to preserve the current appearance; confirm both light/dark themes and child accent selection during later representative-screen review.
+- Stage 1 remains in progress; shared components and reusable navigation shell are not yet extracted.
