@@ -57,6 +57,13 @@
     <string name="timetable_changes">Zmiany w planie lekcji</string>
     <string name="unnamed_subject">Bez nazwy przedmiotu</string>
     <string name="other_subject">Inny przedmiot</string>
+    <string name="timetable_now">Teraz</string>
+    <plurals name="timetable_lessons_count">
+        <item quantity="one">%d lekcja</item>
+        <item quantity="few">%d lekcje</item>
+        <item quantity="many">%d lekcji</item>
+        <item quantity="other">%d lekcji</item>
+    </plurals>
     <string name="current_week">Bieżący tydzień</string>
     <string name="loading_timetable">Ładowanie planu lekcji…</string>
     <string name="lesson_substitution">Zastępstwo</string>
