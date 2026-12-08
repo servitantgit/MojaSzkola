@@ -21,6 +21,7 @@ class LibrusGradesRepositoryTest {
              "pagination":{"nextLink":"Pages.Next","maxPages":10,"sameOrigin":true,"samePath":true,"httpsOnly":true,"detectLoops":true}},
             {"id":"units","method":"GET","baseUrlId":"gateway","path":"/Units"},
             {"id":"subjects","method":"GET","baseUrlId":"gateway","path":"/Subjects"},
+            {"id":"users","method":"GET","baseUrlId":"gateway","path":"/Users"},
             {"id":"grades-point","method":"GET","baseUrlId":"gateway","path":"/PointGrades"},
             {"id":"grades-point-categories","method":"GET","baseUrlId":"gateway","path":"/PointGrades/Categories"},
             {"id":"grades-point-comments","method":"GET","baseUrlId":"gateway","path":"/PointGrades/Comments"},
@@ -91,6 +92,30 @@ class LibrusGradesRepositoryTest {
         assertEquals("2026-12-01", result.grades[0].date)
         assertEquals("Jan Kowalski", result.grades[0].teacher)
         assertEquals("+", result.grades[1].value)
+    }
+
+    @Test fun resolvesStandardAndAdditionalGradeTeacherIdsThroughUsersDirectory() {
+        val result = repository { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[{"Id":901,"Grade":"5","SubjectName":"Math","Teacher":{"Id":20}}]}"""
+                "/Subjects" -> """{"Subjects":[]}"""
+                "/Users" -> """{"Users":[
+                    {"Id":20,"FirstName":"Jan","LastName":"Kowalski"},
+                    {"Id":21,"FirstName":"Anna","LastName":"Nowak"}
+                ]}"""
+                "/Units" -> """{"Units":[{"GradesSettings":{"PointGradesEnabled":true}}]}"""
+                "/PointGrades" -> """{"Grades":[{"Id":902,"Grade":"9","GradeValue":9,"SubjectName":"Math","AddedBy":{"Id":21}}]}"""
+                "/PointGrades/Categories" -> """{"Categories":[]}"""
+                "/PointGrades/Comments" -> """{"Comments":[]}"""
+                "/BaseTextGrades", "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        assertEquals("Jan Kowalski", result.grades.single { it.id == "librus-standard-901" }.teacher)
+        assertEquals("Anna Nowak", result.grades.single { it.id == "librus-point-902" }.teacher)
     }
 
     @Test fun keepsGradeDateSeparateFromTheDateItWasAdded() {
