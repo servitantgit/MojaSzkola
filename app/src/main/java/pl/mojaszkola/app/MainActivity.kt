@@ -383,6 +383,7 @@ private fun MojaSzkolaApp(
                 activeAccountId?.let { selectedId ->
                     val cached = onLoadCachedDashboard(selectedId, weekStart)
                     profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                    classMetadata = cached.classMetadata
                     classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                     timetable = cached.timetable
                     timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
@@ -488,6 +489,7 @@ private fun MojaSzkolaApp(
                             activeAccountId = refreshedAccountSnapshot.activeAccountId
                             val cached = onLoadCachedDashboard(account.accountId, weekStart)
                             profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                            classMetadata = cached.classMetadata
                             classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                             timetable = cached.timetable
                             timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
@@ -819,6 +821,7 @@ private fun MojaSzkolaApp(
                                         activeAccountId?.let { selectedId ->
                                             val cached = onLoadCachedDashboard(selectedId, weekStart)
                                             profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                                            classMetadata = cached.classMetadata
                                             classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                                             timetable = cached.timetable
                                             timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
@@ -962,6 +965,7 @@ private fun MojaSzkolaApp(
                             syncDiagnostics = clearSyncDiagnosticsForAccount(syncDiagnostics, account.displayName.ifBlank { context.getString(R.string.account_label) })
                             val cached = onLoadCachedDashboard(account.accountId, weekStart)
                             profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                            classMetadata = cached.classMetadata
                             classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                             timetable = cached.timetable
                             timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
@@ -1058,6 +1062,7 @@ private fun MojaSzkolaApp(
                                         authenticated = true
                                         val cached = onLoadCachedDashboard(nextAccountId, weekStart)
                                         profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                                        classMetadata = cached.classMetadata
                                         classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                                         timetable = cached.timetable
                                         timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
