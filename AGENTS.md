@@ -311,3 +311,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Shared application palettes, child-accent theme derivation, Material shapes, and global spacing/shape tokens belong in app/src/main/java/pl/mojaszkola/app/design/, not in MainActivity.kt or individual screens.
 - Preserve the existing Polish default, Ukrainian localization, light/dark selection, and per-child accent preference while migrating UI.
 - Record each NewUI stage and its exact verification status in NewUI.md; do not describe an unverified build or device check as passed.
+
+
+## Shared Compose UI components
+
+- Put reusable presentation-only components in the design package. Keep navigation state and callbacks owned by the existing app layer; design components may render destinations but must not take over state ownership.
+- Primary navigation labels and visible user-facing text must use localized resources, not hardcoded Polish or Ukrainian literals.
+- Preserve the existing six destination indices and the Tasks sub-filter behavior during navigation refactors.
+- Treat the full authenticated app shell/top app bar as a separate migration: preserve child selection, language selection, account actions, updater entry points, and all existing screen callbacks.
