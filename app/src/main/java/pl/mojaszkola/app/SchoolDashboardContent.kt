@@ -809,6 +809,150 @@ private fun OverviewSectionTitle(title: String, action: String, onClick: () -> U
 }
 
 @Composable
+private fun TimetableLessonTimelineItem(
+    lesson: pl.mojaszkola.app.protocol.LibrusTimetableLesson,
+    isCurrent: Boolean,
+    isLast: Boolean,
+    hasHomework: Boolean,
+    hasExam: Boolean,
+    linkedHomeworkDescription: String,
+    onClick: () -> Unit
+) {
+    val accent = when {
+        isCurrent -> MaterialTheme.colorScheme.primary
+        lesson.substitution -> MaterialTheme.colorScheme.tertiary
+        lesson.cancelled -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.outline
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(
+            Modifier.width(55.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                lesson.start.ifBlank { "—" },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                lesson.end,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            lesson.number?.let {
+                Text(
+                    stringResource(R.string.lesson_number_prefix) + it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Column(
+            Modifier.width(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.size(12.dp).background(accent, CircleShape))
+            if (!isLast) {
+                Box(
+                    Modifier.padding(top = 3.dp).width(2.dp).height(82.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+            }
+        }
+        Column(
+            Modifier.weight(1f)
+                .background(
+                    when {
+                        isCurrent -> MaterialTheme.colorScheme.primaryContainer
+                        lesson.cancelled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        lesson.substitution -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    RoundedCornerShape(16.dp)
+                )
+                .border(
+                    if (isCurrent) 2.dp else 1.dp,
+                    if (isCurrent) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                    RoundedCornerShape(16.dp)
+                )
+                .clickable(onClick = onClick)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    lesson.subject.ifBlank { stringResource(R.string.unnamed_subject) },
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (isCurrent) {
+                    Text(
+                        stringResource(R.string.timetable_now),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else if (lesson.substitution) {
+                    Text(
+                        stringResource(R.string.lesson_substitution),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                } else if (lesson.cancelled) {
+                    Text(
+                        stringResource(R.string.cancelled),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            val details = listOf(
+                lesson.room.takeIf { it.isNotBlank() }?.let { stringResource(R.string.short_room_prefix) + it },
+                lesson.teacher.takeIf { it.isNotBlank() }
+            ).filterNotNull().joinToString(" · ")
+            if (details.isNotBlank()) {
+                Text(
+                    details,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (lesson.substitutionNote?.isNotBlank() == true) {
+                Text(
+                    lesson.substitutionNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
+            if (hasHomework || hasExam) {
+                Row(
+                    Modifier.semantics { contentDescription = linkedHomeworkDescription },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (hasHomework) Text("✏️", style = MaterialTheme.typography.labelMedium)
+                    if (hasExam) Text("📝", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TimetableContent(
     timetable: LibrusTimetableWeek?, homework: List<LibrusHomework>, loading: Boolean, status: String?,
     weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit,
@@ -881,6 +1025,13 @@ private fun TimetableContent(
         !it.isBefore(monday) && !it.isAfter(monday.plusDays(6))
     } ?: monday
     var selectedDay by remember(weekStart) { mutableStateOf(defaultSelectedDay) }
+    var clockNow by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(selectedDay) {
+        while (true) {
+            clockNow = LocalTime.now()
+            delay(30_000)
+        }
+    }
 
     fun openAdditionalLessonEditor(lesson: AdditionalLesson?) {
         editingAdditionalLessonId = lesson?.id
@@ -986,11 +1137,32 @@ private fun TimetableContent(
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "${dayLabels[weekDates.indexOf(selectedDay)]} · ${selectedDay.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "${dayLabels[weekDates.indexOf(selectedDay)]} · ${selectedDay.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                pluralStringResource(R.plurals.timetable_lessons_count, selectedLessons.size, selectedLessons.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (selectedDay == today) {
+                            Text(
+                                stringResource(R.string.today_label).replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     HorizontalDivider()
                     if (selectedLessons.isEmpty()) {
                         Text(
@@ -1000,65 +1172,22 @@ private fun TimetableContent(
                         )
                     }
                     selectedLessons.forEachIndexed { lessonIndex, lesson ->
-                        if (lessonIndex > 0) HorizontalDivider()
                         val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
                         val linkedHomeworkDescription = linkedHomework.map {
                             if (it.kind == "exam") context.getString(R.string.test) else context.getString(R.string.homework)
                         }.distinct().joinToString(", ")
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                selectedLesson = lesson
-                            }.padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(Modifier.weight(0.27f)) {
-                                Text(lesson.number?.toString() ?: "—", fontWeight = FontWeight.Bold)
-                                val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
-                                if (time.isNotBlank()) Text(
-                                    time,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Column(Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(lesson.subject, fontWeight = FontWeight.Medium)
-                                val details = listOf(
-                                    lesson.room.takeIf { it.isNotBlank() }?.let { stringResource(R.string.short_room_prefix) + it },
-                                    lesson.teacher
-                                ).filterNotNull().joinToString(" · ")
-                                if (details.isNotBlank()) Text(
-                                    details,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (lesson.cancelled) Text(
-                                    stringResource(R.string.cancelled),
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                if (lesson.substitution) Text(
-                                    stringResource(R.string.substitution_details_hint),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            if (linkedHomework.isNotEmpty()) {
-                                Column(
-                                    modifier = Modifier.semantics {
-                                        contentDescription = linkedHomeworkDescription
-                                    },
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    if (linkedHomework.any { it.kind == "homework" }) Text("✏️")
-                                    if (linkedHomework.any { it.kind == "exam" }) Text("📝")
-                                }
-                            }
-                        }
+                        val isCurrentLesson = selectedDay == LocalDate.now() &&
+                            !lesson.cancelled &&
+                            isLessonInProgress(lesson.start, lesson.end, clockNow)
+                        TimetableLessonTimelineItem(
+                            lesson = lesson,
+                            isCurrent = isCurrentLesson,
+                            isLast = lessonIndex == selectedLessons.lastIndex,
+                            hasHomework = linkedHomework.any { it.kind == "homework" },
+                            hasExam = linkedHomework.any { it.kind == "exam" },
+                            linkedHomeworkDescription = linkedHomeworkDescription,
+                            onClick = { selectedLesson = lesson }
+                        )
                     }
 
                     HorizontalDivider()
