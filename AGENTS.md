@@ -358,3 +358,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Highlight a current lesson only when the selected date is today, the lesson is not cancelled, and local time is within the lesson interval (start inclusive, end exclusive). Refresh the displayed current state periodically without any Librus request.
 - Preserve the existing additional-lesson loading and add/edit/delete flow. Do not change timetable repositories, cache policy, week loading, mailbox, or synchronization as part of a presentation-only redesign.
 - Add focused tests for time interval boundaries and invalid time values; keep Polish and Ukrainian resources aligned.
+
+
+### 2026-12-08 — Home metric alignment and Grades table refinement
+
+- Home daily-summary metric tiles now share a fixed height to keep the three localized counters aligned.
+- Grades uses a subject-grouped chronological table with horizontally scrollable grade cells, consistent row heights, category/date metadata, a percentage-band legend, and the existing grade-detail dialog.
+- Percentage colors continue to use only Librus point-grade metadata. Standard numeric, symbolic, text, and behavior marks without percentage metadata remain neutral; never derive a percentage from the displayed grade string.
+- Preserved grade sorting, current-work-week filtering, local data/cache, and all sync/protocol behavior.
+- Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`. CI pending; no device verification yet.
