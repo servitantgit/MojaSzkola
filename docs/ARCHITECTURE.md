@@ -60,7 +60,7 @@ The messages service maintains a separate session from ordinary Synergia API acc
 
 The account-scoped session refresher is shared with the rest of the account runtime. If refresh rotates the OAuth session, the mailbox bootstrap is repeated. Authentication recovery is bounded to a bootstrap retry and, only after the applicable repeated authentication failure, one saved-credential re-login and final retry. Non-authentication failures do not cause login loops.
 
-The implemented endpoints, fallback order, compose form boundary, privacy constraints, and localization contract are specified in the authoritative **Mailbox architecture and current status** section near the end of this document. There is no persistent encrypted mailbox cache yet.
+The implemented endpoints, fallback order, compose form boundary, privacy constraints, and localization contract are specified in the authoritative **Mailbox architecture and current status** section near the end of this document. Inbox, Sent, and opened message details are stored in the encrypted account-scoped Room module cache. Cached snapshots are rendered first; automatic folder/detail requests are skipped while the corresponding snapshot is within the five-minute freshness window. Manual refresh bypasses the window, and cached content remains visible if refresh fails.
 
 ## User-created additional weekly activities
 
