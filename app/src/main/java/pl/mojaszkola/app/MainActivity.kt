@@ -528,8 +528,8 @@ private fun MojaSzkolaApp(
                                 ?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.profile),
                             accountSelectionEnabled = !loading,
                             languageOptions = listOf(
-                                MojaSzkolaLanguageOption(AppLocale.POLISH, "PL", "Polski"),
-                                MojaSzkolaLanguageOption(AppLocale.UKRAINIAN, "UK", "Українська")
+                                MojaSzkolaLanguageOption(AppLocale.POLISH, "PL", context.getString(R.string.language_polish_native)),
+                                MojaSzkolaLanguageOption(AppLocale.UKRAINIAN, "UK", context.getString(R.string.language_ukrainian_native))
                             ),
                             selectedLanguageCode = AppLocale.language(context),
                             onAccountSelected = { accountId ->
