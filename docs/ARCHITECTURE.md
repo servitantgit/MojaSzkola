@@ -471,3 +471,6 @@ Reusable presentation-only Compose components live in app/src/main/java/pl/mojas
 
 
 The authenticated top app bar is implemented in design/MojaSzkolaTopBar.kt. It receives account and language options plus the selected IDs and callbacks from MainActivity. Account registry, active account/session state, locale persistence, and account switching remain owned by the Activity. Only transient dropdown expansion state is local to the composable. The outer Scaffold and screen content layout remain in MainActivity and are not yet extracted.
+
+
+The shared design foundation also defines MojaSzkolaElevationTokens (card/raised/overlay levels) and MojaSzkolaIconTokens (16/20/24/32 dp sizes for vector icons). Shared empty-state cards use the explicit 1 dp card token, matching the previous Material 3 default. Typography remains the unchanged Material 3 default until the approved visual design calls for a deliberate type scale change.
