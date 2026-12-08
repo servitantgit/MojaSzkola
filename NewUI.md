@@ -1,6 +1,6 @@
 # NewUI — MojaSzkola redesign plan
 
-Status: **baseline audit completed; design foundation pending; Home dashboard partially implemented**  
+Status: **baseline audit completed; Stage 1 in progress; Stage 2 Home dashboard in progress**  
 Branch: `main`  
 Purpose: persistent product and implementation context for the complete MojaSzkola interface redesign. Read this document before every NewUI task and update it after every implementation stage.
 
@@ -479,3 +479,16 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Timetable resource resolution now maps primitive ID references through the subject/user/classroom directories before treating them as literal names.
 - Added regression tests for standard and point-grade teacher IDs, primitive timetable substitution IDs, and original/replacement substitution details. CI and device verification are pending.
 - No mailbox, authentication, cache policy, synchronization, account state, or partial-refresh behavior was changed.
+
+
+### 2026-12-08 — Stage 2 Home dashboard refinement
+
+- Refined the Home today's-schedule hierarchy: the lesson currently in progress is now a distinct primary surface with its own localized “now” label, subject, time range, room/teacher details, and substitution indicator.
+- Upcoming lessons are presented separately in a compact timeline, limited to the next two lessons. This prevents the current lesson and future lessons from competing for the same visual emphasis.
+- Preserved the existing cached timetable source, current-time progress calculation, timetable navigation action, and empty states. No new network requests or data-layer changes were introduced.
+- Added Polish and Ukrainian labels for the current-lesson and upcoming-lessons sections.
+- Changed files: `SchoolDashboardContent.kt`, `values/strings.xml`, `values-uk/strings.xml`.
+- Source commits: `7b0adca8274d8ef9952c293e64e1869436e985ad`, `64e3a47510a07469ba2b79642fe36b86f38ac8b9`, `1211aaa1219b537146c09211a9ac3baf305cfe4f`.
+- Build and unit-test verification: pending CI.
+- Real-device verification: not performed. Review Home in Polish and Ukrainian, light and dark themes, and with/without an active lesson before marking Stage 2 complete.
+- Stage 2 remains in progress; the remaining Home sections and overall visual balance still need review against the approved Vidyalaya LMS composition. Stage 1 app-shell extraction and localization/accessibility review also remain open.
