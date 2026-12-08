@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
-- Redesign the timetable's selected-day lessons as a vertical timeline with a live current-lesson highlight, localized day summary, and preserved substitution/homework indicators.
+## [0.1.87] - 2026-12-08
 
+- Redesign the selected-day timetable as a vertical timeline with a live current-lesson highlight, localized day summary, and preserved substitution/homework indicators.
+- Replace redundant Home shortcut tiles with a cached daily summary showing lesson, homework, and test counts; keep current and upcoming lessons below it.
+- Bump Android `versionName` to `0.1.87` and `versionCode` to `89`.
 
 ## [0.1.86] - 2026-12-08
 
