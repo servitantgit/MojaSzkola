@@ -1376,7 +1376,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
         .groupBy { it.subject.ifBlank { stringResource(R.string.other_subject) } }
         .toSortedMap()
     val newestFirst = sortGradesNewestFirst(visibleGrades)
-    val monthRows = groupGradesByMonthNewestFirst(newestFirst)
+    val monthRows = groupGradesByMonthNewestFirst(visibleGrades)
     val monthLocale = Locale(AppLocale.language(LocalContext.current))
     val periodRows = newestFirst.groupBy { it.semester.ifBlank { stringResource(R.string.grade_period_unknown) } }
 
