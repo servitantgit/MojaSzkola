@@ -26,8 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +72,9 @@ import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
 import pl.mojaszkola.app.design.MojaSzkolaTheme
 import pl.mojaszkola.app.design.MojaSzkolaNavigationBar
+import pl.mojaszkola.app.design.MojaSzkolaTopBar
+import pl.mojaszkola.app.design.MojaSzkolaAccountOption
+import pl.mojaszkola.app.design.MojaSzkolaLanguageOption
 
 
 private fun childThemePreferenceKey(accountId: String): String = "child_theme_$accountId"
@@ -288,8 +289,6 @@ private fun MojaSzkolaApp(
     var appUpdateChecking by remember { mutableStateOf(false) }
     var appUpdateStartingDownload by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
-    var accountMenuExpanded by remember { mutableStateOf(false) }
-    var languageMenuExpanded by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -519,78 +518,27 @@ private fun MojaSzkolaApp(
             Scaffold(
                 topBar = {
                     if (!restoreChecking && authenticated) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                val activeAccount = accounts.firstOrNull { it.accountId == activeAccountId }
-                                if (accounts.size > 1) {
-                                    TextButton(
-                                        onClick = { accountMenuExpanded = true },
-                                        enabled = !loading
-                                    ) {
-                                        Text(
-                                            (activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.profile)) + "  ⌄",
-                                            maxLines = 1
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        activeAccount?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.profile),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = accountMenuExpanded,
-                                    onDismissRequest = { accountMenuExpanded = false }
-                                ) {
-                                    accounts.forEachIndexed { index, account ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    (if (account.accountId == activeAccountId) "✓ " else "") +
-                                                        account.displayName.ifBlank { context.getString(R.string.account_number, index + 1) }
-                                                )
-                                            },
-                                            enabled = !loading,
-                                            onClick = {
-                                                if (account.accountId == activeAccountId) {
-                                                    accountMenuExpanded = false
-                                                } else {
-                                                    selectAccount(account)
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            Box {
-                                TextButton(onClick = { languageMenuExpanded = true }) {
-                                    Text(if (AppLocale.language(context) == AppLocale.POLISH) "PL  ⌄" else "UK  ⌄")
-                                }
-                                DropdownMenu(
-                                    expanded = languageMenuExpanded,
-                                    onDismissRequest = { languageMenuExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Polski") },
-                                        onClick = {
-                                            languageMenuExpanded = false
-                                            AppLocale.setLanguage(context, AppLocale.POLISH)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Українська") },
-                                        onClick = {
-                                            languageMenuExpanded = false
-                                            AppLocale.setLanguage(context, AppLocale.UKRAINIAN)
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                        MojaSzkolaTopBar(
+                            accounts = accounts.mapIndexed { index, account ->
+                                MojaSzkolaAccountOption(
+                                    id = account.accountId,
+                                    label = account.displayName.ifBlank { context.getString(R.string.account_number, index + 1) }
+                                )
+                            },
+                            selectedAccountId = activeAccountId,
+                            activeAccountLabel = accounts.firstOrNull { it.accountId == activeAccountId }
+                                ?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.profile),
+                            accountSelectionEnabled = !loading,
+                            languageOptions = listOf(
+                                MojaSzkolaLanguageOption(AppLocale.POLISH, "PL", "Polski"),
+                                MojaSzkolaLanguageOption(AppLocale.UKRAINIAN, "UK", "Українська")
+                            ),
+                            selectedLanguageCode = AppLocale.language(context),
+                            onAccountSelected = { accountId ->
+                                accounts.firstOrNull { it.accountId == accountId }?.let(selectAccount)
+                            },
+                            onLanguageSelected = { languageCode -> AppLocale.setLanguage(context, languageCode) }
+                        )
                     }
                 },
                 bottomBar = {
