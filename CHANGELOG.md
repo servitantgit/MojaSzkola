@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Fix substitution details so the “Now” section explicitly displays the replacement subject, teacher, and room.
+- Resolve grade author/teacher ID references through Librus user resources for standard and optional grades.
+- Resolve primitive subject, teacher, and classroom IDs in timetable substitution records.
+
 - Fix the missing Compose `stringResource` import in MainActivity so localized account, diagnostics, and update UI compiles.
 
 - Localize account management, login/reauthentication, diagnostics, and app-update dialogs in Polish and Ukrainian.
