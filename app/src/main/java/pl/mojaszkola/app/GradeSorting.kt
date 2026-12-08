@@ -1,6 +1,7 @@
 package pl.mojaszkola.app
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -19,7 +20,7 @@ internal fun sortGradesNewestFirst(grades: List<LibrusGrade>): List<LibrusGrade>
             .thenBy { it.id }
     )
 
-private fun parseGradeDate(raw: String): LocalDate? {
+internal fun parseGradeDate(raw: String): LocalDate? {
     val value = raw.trim()
     if (value.isBlank()) return null
     runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.let { return it }
@@ -46,3 +47,12 @@ internal fun sortGradesOldestFirst(grades: List<LibrusGrade>): List<LibrusGrade>
  */
 internal fun gradePercentage(grade: LibrusGrade): Int? =
     grade.percentage?.roundToInt()?.takeIf { it in 0..100 }
+
+
+/** Groups newest-first grades by calendar month; grades without a usable date stay in a final group. */
+internal fun groupGradesByMonthNewestFirst(
+    grades: List<LibrusGrade>
+): List<Pair<YearMonth?, List<LibrusGrade>>> =
+    sortGradesNewestFirst(grades).groupBy { grade ->
+        (parseGradeDate(grade.date) ?: parseGradeDate(grade.addedDate))?.let(YearMonth::from)
+    }.entries.map { it.key to it.value }
