@@ -1101,9 +1101,6 @@ private fun TimetableContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(stringResource(R.string.subject_prefix) + lesson.subject)
-                    Text(stringResource(R.string.teacher_label) + lesson.teacher.ifBlank { stringResource(R.string.not_specified) })
-                    Text(stringResource(R.string.room_label) + lesson.room.ifBlank { stringResource(R.string.not_specified) })
                     if (lesson.cancelled) Text(stringResource(R.string.cancelled), color = MaterialTheme.colorScheme.error)
                     if (lesson.substitution) {
                         HorizontalDivider()
@@ -1112,7 +1109,14 @@ private fun TimetableContent(
                         Text(stringResource(R.string.teacher_label) + (lesson.originalTeacher ?: stringResource(R.string.not_specified)))
                         Text(stringResource(R.string.room_label) + (lesson.originalRoom ?: stringResource(R.string.not_specified)))
                         Text(stringResource(R.string.now), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        Text(stringResource(R.string.subject_prefix) + lesson.subject)
+                        Text(stringResource(R.string.teacher_label) + lesson.teacher.ifBlank { stringResource(R.string.not_specified) })
+                        Text(stringResource(R.string.room_label) + lesson.room.ifBlank { stringResource(R.string.not_specified) })
                         lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { Text(stringResource(R.string.note_label) + it) }
+                    } else {
+                        Text(stringResource(R.string.subject_prefix) + lesson.subject)
+                        Text(stringResource(R.string.teacher_label) + lesson.teacher.ifBlank { stringResource(R.string.not_specified) })
+                        Text(stringResource(R.string.room_label) + lesson.room.ifBlank { stringResource(R.string.not_specified) })
                     }
                     if (linkedHomework.isNotEmpty()) {
                         HorizontalDivider()
