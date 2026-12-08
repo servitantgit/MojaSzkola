@@ -293,7 +293,8 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Navigation labels now use localized Polish/Ukrainian string resources instead of fixed Ukrainian literals. A few adjacent Grades/Tasks headings and empty-state messages now use the existing localized resources.
 - Remaining in Stage 1: settle the outer Scaffold/content shell (which still owns the screen layout in MainActivity) and complete a broader localization/accessibility audit on representative screens.
 - Dashboard localization pass: removed hardcoded Ukrainian UI copy from timetable/additional-lesson dialogs, lesson/substitution details, grade filters/table/details, and homework/test sorting and cards. These now use the existing Polish/Ukrainian resources. Added localized native language names and plural-aware past-task controls. Accessibility descriptions for lesson-linked homework/tests now use the selected app language.
-- Remaining localization audit: MainActivity still contains hardcoded login, account-management, and update-dialog strings. These are outside the timetable/grades/tasks pass and must be migrated before Stage 1 is closed. Device review in both languages and both themes is also still required.
+- Code-level localization audit: visible user-facing text in MainActivity (login, account management, reauthentication, diagnostics, and update dialogs) has also been moved to existing Polish/Ukrainian resources. The remaining bilingual literals in MainActivity are internal module-name matching values, not displayed copy.
+- Remaining verification: review representative screens on a real device in Polish/Ukrainian and light/dark themes, including layout fit, TalkBack focus/order, and menu/dialog behavior. This is not yet verified.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
@@ -452,3 +453,12 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Localized the accessibility description for lesson-linked homework and tests.
 - No Librus transport, session, cache, synchronization, account state, or data sorting behavior was changed.
 - CI for the complete current change set is pending; visual verification on a device in Polish/Ukrainian and light/dark themes remains outstanding.
+
+
+### 2026-12-08 — Main app shell localization pass
+
+- Replaced hardcoded Ukrainian labels and messages in account management, login, reauthentication, diagnostics, and app-update dialogs with existing Polish/Ukrainian resources.
+- Localized update version and APK-size formatting through resources; the numeric size remains formatted with a locale-neutral decimal separator before insertion.
+- The only remaining Polish/Ukrainian literals found in MainActivity are internal module-name matching values used by sync logic, not visible UI.
+- No login/session, account switching, update download, or sync behavior was changed.
+- CI for the complete current change set is pending; real-device layout and TalkBack review in both languages and themes remains outstanding.
