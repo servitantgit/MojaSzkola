@@ -349,3 +349,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The Home header summarizes the current local date and counts today's non-cancelled lessons, homework, and tests from already-loaded cached data. Do not add network requests for dashboard counts.
 - Keep the current lesson visually primary below the summary, then upcoming lessons and the existing useful dashboard modules.
 - Keep summary labels and count plurals localized in Polish and Ukrainian; count tiles may navigate to their corresponding existing destination.
+
+
+## Timetable timeline presentation
+
+- Keep week navigation, automatic current-day selection when the current date belongs to the loaded week, and explicit day selection behavior unchanged when redesigning the timetable.
+- Render selected-day lessons chronologically as a vertical timeline with time/lesson number, subject, room, teacher, and clear substitution/cancellation state. Keep linked homework/test markers and the existing lesson-detail dialog.
+- Highlight a current lesson only when the selected date is today, the lesson is not cancelled, and local time is within the lesson interval (start inclusive, end exclusive). Refresh the displayed current state periodically without any Librus request.
+- Preserve the existing additional-lesson loading and add/edit/delete flow. Do not change timetable repositories, cache policy, week loading, mailbox, or synchronization as part of a presentation-only redesign.
+- Add focused tests for time interval boundaries and invalid time values; keep Polish and Ukrainian resources aligned.
