@@ -74,8 +74,8 @@ Observed composition:
 
 MojaSzkola adaptation:
 - Header shows selected child and school-day context; keep language selection accessible without crowding the header.
-- Shortcut grid maps to **Rozkład, Oceny, Domowe, Kontrolne, Ogłoszenia, Poczta**. These are navigation shortcuts, not six new feature modules.
-- Schedule preview shows current/next lessons from cached timetable data.
+- The Home shortcut grid was removed because it duplicated the persistent bottom navigation. Its place is a daily summary with localized date, selected-child greeting, and counts for lessons, homework, and tests; each count opens the relevant existing destination.
+- Schedule preview shows the current lesson and the next two lessons from cached timetable data.
 - Add a small, high-priority alert only when a real substitution or urgent notice exists; do not fabricate dashboard data.
 - Do not import attendance, fee payment, course progress, or LMS point systems.
 
@@ -528,3 +528,13 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - CI for the complete change set passed `assembleDebug` and `testDebugUnitTest` on commit `b4736eea3d5f529c2f7209c00d85902ada220423`.
 - Production release validation must still complete signed APK build, signature verification, and publication to the public releases repository. The release workflow is triggered by the `[publish-release]` commit marker.
 - Real-device visual verification remains outstanding.
+
+
+### 2026-12-08 — Stage 2 Grades presentation and Home metric alignment
+
+- Aligned all three Home daily-summary metric surfaces to a shared fixed height and compact two-line label treatment, preventing pluralized Polish/Ukrainian values from producing uneven tiles.
+- Refined Grades as a subject-grouped table rather than grade cards: a fixed subject column, horizontally scrollable chronological grade cells, consistent row/cell dimensions, and compact grade-type/date metadata. Tapping a grade still opens its full detail dialog.
+- Added a compact percentage-color legend for the existing 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light-blue, and 81–100 green bands. Symbolic/behavior grades remain neutral because only Librus point-grade percentage metadata determines color; grade labels are not coerced into numbers.
+- Preserved the current-week filter, oldest-first order within each subject, and all existing grade data/cache/synchronization behavior.
+- Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`.
+- Build/unit-test verification: pending CI. Real-device visual verification: not performed.
