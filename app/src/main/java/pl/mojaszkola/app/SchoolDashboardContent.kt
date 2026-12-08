@@ -28,8 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -75,6 +73,9 @@ import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 
 import pl.mojaszkola.app.AdditionalLesson
+import pl.mojaszkola.app.design.MojaSzkolaEmptyState
+import pl.mojaszkola.app.design.MojaSzkolaNavigationBar
+import pl.mojaszkola.app.design.MojaSzkolaSectionHeading
 
 internal const val APP_AUTHOR = "Servitant"
 internal const val APP_PROJECT_URL = "https://github.com/servitantgit/MojaSkola-releases"
@@ -176,7 +177,7 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeading(stringResource(R.string.synchronization_label))
+                MojaSzkolaSectionHeading(stringResource(R.string.synchronization_label))
                 Text(
                     restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
                     else "Відображаються збережені на пристрої дані.",
@@ -258,7 +259,7 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeading(stringResource(R.string.appearance))
+                MojaSzkolaSectionHeading(stringResource(R.string.appearance))
                 Text(
                     if (darkTheme) stringResource(R.string.dark_theme_enabled) else stringResource(R.string.light_theme_enabled),
                     style = MaterialTheme.typography.bodySmall,
@@ -286,7 +287,7 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeading(stringResource(R.string.settings_language))
+                MojaSzkolaSectionHeading(stringResource(R.string.settings_language))
                 Text(stringResource(R.string.language_settings_description), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -306,7 +307,7 @@ private fun AccountSettingsContent(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionHeading(stringResource(R.string.about_app))
+                MojaSzkolaSectionHeading(stringResource(R.string.about_app))
                 Text("MojaSzkola", fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.author_prefix) + APP_AUTHOR, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -314,31 +315,6 @@ private fun AccountSettingsContent(
                     Text(stringResource(R.string.project_page))
                 }
             }
-        }
-    }
-}
-
-
-@Composable
-internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
-    val tabs = listOf(
-        Triple("Головна", "🏠", 0),
-        Triple("Розклад", "🗓️", 1),
-        Triple("Оцінки", "⭐", 2),
-        Triple("Завдання", "📚", 3),
-        Triple("Пошта", "✉️", 5),
-        Triple("Ще", "⚙️", 4)
-    )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        tabs.forEach { (label, icon, index) ->
-            NavigationBarItem(
-                selected = selectedTab == index,
-                onClick = { onTabSelected(index) },
-                icon = { Text(icon, style = MaterialTheme.typography.titleMedium) },
-                label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                alwaysShowLabel = true,
-                modifier = Modifier.semantics { contentDescription = label }
-            )
         }
     }
 }
@@ -451,7 +427,7 @@ private fun OverviewContent(
 
             val visibleLessons = (listOfNotNull(lessonProgress.inProgress) + lessonProgress.upcoming).take(3)
             if (visibleLessons.isEmpty()) {
-                EmptyState(
+                MojaSzkolaEmptyState(
                     if (todayLessons.isEmpty()) stringResource(R.string.home_no_lessons)
                     else stringResource(R.string.home_no_upcoming_lessons)
                 )
@@ -585,7 +561,7 @@ private fun OverviewContent(
                 stringResource(R.string.tasks)
             ) { onOpenTab(3) }
             if (upcomingTasks.isEmpty()) {
-                EmptyState(stringResource(R.string.home_no_upcoming_tasks))
+                MojaSzkolaEmptyState(stringResource(R.string.home_no_upcoming_tasks))
             } else {
                 upcomingTasks.forEach { item ->
                     Row(
@@ -642,7 +618,7 @@ private fun OverviewContent(
                 stringResource(R.string.grades)
             ) { onOpenTab(2) }
             if (latestGrades.isEmpty()) {
-                EmptyState(stringResource(R.string.home_no_grades))
+                MojaSzkolaEmptyState(stringResource(R.string.home_no_grades))
             } else {
                 Column(
                     Modifier.fillMaxWidth().background(
@@ -901,7 +877,7 @@ private fun TimetableContent(
             }
         }
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
+        status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
 
         Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -1178,7 +1154,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     val subjectRows = visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading("Оцінки за предметами")
+        MojaSzkolaSectionHeading("Оцінки за предметами")
         FilterChip(
             selected = onlyCurrentWorkWeek,
             onClick = { onlyCurrentWorkWeek = !onlyCurrentWorkWeek },
@@ -1192,9 +1168,9 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
             )
         }
         if (loading) Text("Завантаження оцінок…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
+        status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && visibleGrades.isEmpty() && status.isNullOrBlank()) {
-            EmptyState(if (onlyCurrentWorkWeek) "Цього навчального тижня оцінок не додано." else "Оцінок не знайдено.")
+            MojaSzkolaEmptyState(if (onlyCurrentWorkWeek) "Цього навчального тижня оцінок не додано." else "Оцінок не знайдено.")
         }
         if (subjectRows.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
@@ -1347,7 +1323,7 @@ private fun HomeworkContent(
     )
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading("Домашні та контрольні")
+        MojaSzkolaSectionHeading("Домашні та контрольні")
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selectedKind == "exam") {
             OutlinedButton(
@@ -1358,9 +1334,9 @@ private fun HomeworkContent(
             }
         }
         if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
+        status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && selectedItems.isEmpty() && status.isNullOrBlank()) {
-            EmptyState(if (selectedKind == "homework") "Домашніх завдань не знайдено." else "Контрольних не знайдено.")
+            MojaSzkolaEmptyState(if (selectedKind == "homework") "Домашніх завдань не знайдено." else "Контрольних не знайдено.")
         }
         sections.currentAndFuture.forEach { item -> HomeworkItemCard(item) }
         if (sections.past.isNotEmpty()) {
@@ -1381,16 +1357,16 @@ private fun SchoolNoticesContent(
 ) {
     val ordered = notices.sortedByDescending { it.creationDate }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading(stringResource(R.string.school_notices))
+        MojaSzkolaSectionHeading(stringResource(R.string.school_notices))
         Text(
             stringResource(R.string.announcements_read_only_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (loading) Text(stringResource(R.string.announcements_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
+        status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && notices.isEmpty() && status.isNullOrBlank()) {
-            EmptyState(stringResource(R.string.announcements_empty))
+            MojaSzkolaEmptyState(stringResource(R.string.announcements_empty))
         }
         ordered.forEach { notice ->
             Card(Modifier.fillMaxWidth()) {
@@ -1468,17 +1444,6 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
     }
 }
 
-@Composable
-private fun SectionHeading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-private fun EmptyState(text: String) {
-    Card(Modifier.fillMaxWidth()) {
-        Text(text, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
 
 @Composable
 private fun lessonCountPhrase(count: Int): String = pluralStringResource(R.plurals.lesson_count, count, count)
