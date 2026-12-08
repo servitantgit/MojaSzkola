@@ -494,3 +494,14 @@ Timetable `ResourceMaps` resolves both object references and primitive ID refere
 ## Timetable presentation
 
 The timetable screen uses the existing account-scoped cached `LibrusTimetableWeek` data. Week navigation, selected-day behavior, current-week refresh/download, and locally stored additional lessons remain unchanged by the Stage 2 timeline presentation. The selected day is rendered as a chronological vertical timeline with a local-clock current-lesson highlight (start inclusive, end exclusive; cancelled lessons excluded), substitution/cancellation indicators, and linked homework/test markers. Current-state updates are local UI recompositions and do not trigger Librus requests.
+
+
+## Grades presentation and Home daily summary metrics
+
+The Grades destination remains a subject-grouped table, not a grid of independent grade cards. Each subject has a fixed label column; grade cells are displayed oldest-first in a horizontally scrollable row with consistent dimensions. Each grade cell shows the formatted grade value and compact category/date metadata and opens the existing detail dialog when tapped. The current-work-week filter and grade sorting helpers remain unchanged.
+
+Grade color is driven only by the optional Librus point-grade `percentage` metadata: 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green. Standard numeric grades, letter grades, text grades, and behavior marks without a point percentage remain neutral. Never infer a percentage from a grade's display string or coerce symbolic values to zero. The visible legend documents the percentage bands; it does not change grade interpretation.
+
+The Home daily-summary lesson/homework/test metrics use the same fixed height so localized plural strings do not create uneven tiles. These are presentation-only changes. They use already-loaded data and do not change Librus requests, cache freshness, repository behavior, synchronization, account state, or mailbox behavior.
+
+Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`. CI and device visual verification are pending.
