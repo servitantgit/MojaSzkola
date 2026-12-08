@@ -73,6 +73,7 @@ import pl.mojaszkola.app.update.AppUpdateDownloadState
 import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
 import pl.mojaszkola.app.design.MojaSzkolaTheme
+import pl.mojaszkola.app.design.MojaSzkolaNavigationBar
 
 
 private fun childThemePreferenceKey(accountId: String): String = "child_theme_$accountId"
@@ -603,7 +604,7 @@ private fun MojaSzkolaApp(
                                     onSelected = { selectedHomeworkKind = it }
                                 )
                             }
-                            DashboardNavigationBar(
+                            MojaSzkolaNavigationBar(
                                 selectedTab = dashboardTab,
                                 onTabSelected = { dashboardTab = it }
                             )
