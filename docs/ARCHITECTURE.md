@@ -468,3 +468,6 @@ The shared Compose Material theme is owned by app/src/main/java/pl/mojaszkola/ap
 ## Shared Compose UI primitives and navigation
 
 Reusable presentation-only Compose components live in app/src/main/java/pl/mojaszkola/app/design/. MojaSzkolaSectionHeading and MojaSzkolaEmptyState provide consistent section and empty-state treatment. MojaSzkolaNavigationBar owns the six primary navigation items and resolves labels through localized Android string resources. It preserves the existing destination index contract and delegates selection to the caller; it does not own navigation state. Material typography defaults are explicit in MojaSzkolaTypographyTokens and currently retain the standard Material 3 values. The authenticated app shell and top app bar remain in MainActivity pending a separate extraction that must preserve all account, language, update, and navigation behavior.
+
+
+The authenticated top app bar is implemented in design/MojaSzkolaTopBar.kt. It receives account and language options plus the selected IDs and callbacks from MainActivity. Account registry, active account/session state, locale persistence, and account switching remain owned by the Activity. Only transient dropdown expansion state is local to the composable. The outer Scaffold and screen content layout remain in MainActivity and are not yet extracted.
