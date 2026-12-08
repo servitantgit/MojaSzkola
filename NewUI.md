@@ -292,7 +292,8 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Added shared MojaSzkolaSectionHeading and MojaSzkolaEmptyState primitives and moved the primary six-destination navigation bar into design/MojaSzkolaNavigationBar.kt.
 - Navigation labels now use localized Polish/Ukrainian string resources instead of fixed Ukrainian literals. A few adjacent Grades/Tasks headings and empty-state messages now use the existing localized resources.
 - Remaining in Stage 1: settle the outer Scaffold/content shell (which still owns the screen layout in MainActivity) and complete a broader localization/accessibility audit on representative screens.
-- Localization audit finding: SchoolDashboardContent.kt still contains numerous hardcoded Ukrainian user-facing strings, especially in timetable/additional-lesson dialogs, grade details, and task sorting. Bilingual coverage is therefore not complete; migrate these strings to existing/new resources as the relevant screen work proceeds. Do not treat the localized navigation fix as completion of the full audit.
+- Dashboard localization pass: removed hardcoded Ukrainian UI copy from timetable/additional-lesson dialogs, lesson/substitution details, grade filters/table/details, and homework/test sorting and cards. These now use the existing Polish/Ukrainian resources. Added localized native language names and plural-aware past-task controls. Accessibility descriptions for lesson-linked homework/tests now use the selected app language.
+- Remaining localization audit: MainActivity still contains hardcoded login, account-management, and update-dialog strings. These are outside the timetable/grades/tasks pass and must be migrated before Stage 1 is closed. Device review in both languages and both themes is also still required.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
@@ -440,3 +441,14 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Applied the shared 1 dp card elevation explicitly to the reusable empty-state surface, matching the existing Material 3 Card default.
 - No screen data, state, or navigation behavior changed.
 - CI verification for the final Stage 1 change set: pending. No real-device visual verification has been performed.
+
+
+### 2026-12-08 — Dashboard localization and accessibility pass
+
+- Replaced hardcoded Ukrainian strings throughout the timetable, additional-lesson editor, lesson and substitution details, Grades filters/table/details, and homework/test cards and sorting with existing localized Polish/Ukrainian resources.
+- Used Android plural resources for collapsing/expanding past tasks so counts follow Polish and Ukrainian plural rules.
+- Added native language-name resources for the language selector and reused them in both the Settings screen and authenticated top bar.
+- Removed language-dependent string matching from the Home local-data warning icon. It now identifies the known localized reauthentication status messages by comparing against the active locale's resource values.
+- Localized the accessibility description for lesson-linked homework and tests.
+- No Librus transport, session, cache, synchronization, account state, or data sorting behavior was changed.
+- CI for the complete current change set is pending; visual verification on a device in Polish/Ukrainian and light/dark themes remains outstanding.
