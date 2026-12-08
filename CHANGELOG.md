@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
-- Add encrypted account-scoped mailbox caching for Inbox, Sent, and opened message details. Mailbox screens display saved data first, skip automatic requests for five minutes after a successful refresh, and retain cached content when refresh fails. Manual refresh bypasses the freshness window and contacts Librus.
+## [0.1.83] - 2026-12-08
+
+- Add encrypted, account-scoped mailbox cache for Inbox, Sent, and opened message details. Display cached content immediately, skip automatic network requests while the cache is fresh for five minutes, and preserve cached content when refresh fails. Manual refresh always contacts Librus.
+- Bump Android `versionName` to `0.1.83` and `versionCode` to `85`.
 
 ## [0.1.82] - 2026-12-07
 
@@ -26,15 +29,10 @@
 - Preserve the selected module during automatic reauthentication retries in individual refresh actions, preventing an unintended full synchronization.
 - Bump Android `versionName` to `0.1.81` and `versionCode` to `83`.
 
-## [Unreleased]
-
-## [Unreleased]
-
 ## [0.1.80] - 2026-12-07
 
 - Fix individual profile, class, timetable, grades, and homework refresh actions to restore and refresh the selected account's Librus session before requesting the chosen module. Keep each action limited to that one data module and preserve the mailbox client/session isolation.
 - Bump Android `versionName` to `0.1.80` and `versionCode` to `82`.
-
 
 ## [0.1.79] - 2026-12-07
 
@@ -47,20 +45,11 @@
 - Compact the mailbox toolbar into one row with received/sent tabs and icon-only refresh/new-message actions; remove the duplicate folder heading.
 - Add the Compose Material core icons dependency for the mailbox toolbar.
 
-
 ## [0.1.77] - 2026-12-07
 
 - Shorten the homework filter tab to “Domowe” / “Домашні”.
 - Replace timetable week download/refresh text with state-dependent download/refresh icons and localized accessibility descriptions.
 - Bump Android versionName to 0.1.77 and versionCode to 79.
-
-## [Unreleased]
-
-- Shorten the homework filter tab to “Domowe” / “Домашні”, keeping the full homework title elsewhere.
-- Replace the timetable week download/refresh text button with a state-dependent download or refresh icon and localized accessibility description.
-
-- Simplify the mailbox toolbar to one row with four controls: received and sent folder tabs, followed by icon-only refresh and new-message actions. Remove the redundant “Received messages” / “Sent messages” heading that duplicated the folder tabs and competed with the compose action for space.
-- Add Compose Material core icons for the refresh and edit actions. Keep localized accessibility descriptions using the existing Polish and Ukrainian resources.
 
 ## [0.1.76] - 2026-12-07
 
@@ -100,8 +89,6 @@
 - Match the proven WolnaSzkola mailbox session bootstrap by requesting `/refreshToken` before TokenInfo and the remaining Wiadomości handoff.
 - Preserve sanitized refresh-step diagnostics when mailbox session bootstrap fails.
 - Bump Android `versionName` to `0.1.53` and `versionCode` to `55`.
-
-# Changelog
 
 ## [0.1.51] - 2026-12-04
 
