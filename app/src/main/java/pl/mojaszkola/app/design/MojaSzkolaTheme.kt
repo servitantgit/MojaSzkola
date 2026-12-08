@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -23,6 +24,11 @@ internal object MojaSzkolaSpacing {
     val lg = 20.dp
     val xl = 24.dp
     val xxl = 32.dp
+}
+
+internal object MojaSzkolaTypographyTokens {
+    // Material 3 defaults are made explicit so future typography changes have one owner.
+    val material = Typography()
 }
 
 internal object MojaSzkolaShapeTokens {
@@ -100,6 +106,7 @@ internal fun MojaSzkolaTheme(
     MaterialTheme(
         colorScheme = childColorScheme(base, accent, darkTheme),
         shapes = MojaSzkolaShapeTokens.material,
+        typography = MojaSzkolaTypographyTokens.material,
         content = content
     )
 }
