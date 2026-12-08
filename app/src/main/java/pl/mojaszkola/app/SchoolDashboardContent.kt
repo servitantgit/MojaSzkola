@@ -739,6 +739,7 @@ private fun TimetableContent(
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedLesson by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusTimetableLesson?>(null) }
     var additionalLessons by remember(activeAccountId) { mutableStateOf(emptyList<AdditionalLesson>()) }
     var additionalLessonsLoading by remember(activeAccountId) { mutableStateOf(activeAccountId != null) }
