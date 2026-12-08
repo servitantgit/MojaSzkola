@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Extract the authenticated top app bar into the shared design package while keeping account/session and locale state in MainActivity.
+
 - Extract shared Compose section-heading, empty-state, and primary navigation components; localize navigation and selected Grades/Tasks labels; centralize the existing Material 3 typography defaults.
 
 - Extract the existing Compose light/dark palettes, child-specific accent tinting, Material shapes, and initial spacing/shape tokens into a shared design theme. No screen behavior or data flows changed.
