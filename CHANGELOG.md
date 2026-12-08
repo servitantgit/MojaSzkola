@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.86] - 2026-12-08
+
 - Refine the Home dashboard: highlight the lesson in progress separately from the next two upcoming lessons, with localized Polish and Ukrainian labels.
+- Bump Android `versionName` to `0.1.86` and `versionCode` to `88`.
 
 ## [0.1.85] - 2026-12-08
 
