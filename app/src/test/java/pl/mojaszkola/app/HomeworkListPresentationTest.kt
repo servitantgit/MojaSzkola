@@ -111,4 +111,23 @@ class HomeworkListPresentationTest {
         assertEquals(emptyList<String>(), homeworkForLesson(listOf(item.copy(date = "not-a-date")), "2026-12-08", "Mathematics").map { it.id })
     }
 
+
+    @Test fun linksAssignmentsBySubjectAndLessonNumberAcrossDifferentSubjects() {
+        val items = listOf(
+            LibrusHomework("math-first", "Mathematics", "Algebra test", "2026-12-09", "", kind = "exam", lessonNumber = 1),
+            LibrusHomework("math-second", "Mathematics", "Geometry homework", "2026-12-09", "", lessonNumber = 2),
+            LibrusHomework("english-first", "English", "Vocabulary quiz", "2026-12-09", "", kind = "exam", lessonNumber = 1),
+            LibrusHomework("history-first", "History", "Read chapter", "2026-12-09", "", lessonNumber = 1)
+        )
+
+        assertEquals(listOf("math-first"),
+            homeworkForLesson(items, "2026-12-09", "Mathematics", 1).map { it.id })
+        assertEquals(listOf("math-second"),
+            homeworkForLesson(items, "2026-12-09", "Mathematics", 2).map { it.id })
+        assertEquals(listOf("english-first"),
+            homeworkForLesson(items, "2026-12-09", "English", 1).map { it.id })
+        assertEquals(listOf("history-first"),
+            homeworkForLesson(items, "2026-12-09", "History", 1).map { it.id })
+    }
+
 }
