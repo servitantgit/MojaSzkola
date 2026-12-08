@@ -462,3 +462,10 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - The only remaining Polish/Ukrainian literals found in MainActivity are internal module-name matching values used by sync logic, not visible UI.
 - No login/session, account switching, update download, or sync behavior was changed.
 - CI for the complete current change set is pending; real-device layout and TalkBack review in both languages and themes remains outstanding.
+
+
+## CI compile correction (2026-12-08)
+
+- The first CI run including MainActivity shell localization failed at Kotlin compilation because `androidx.compose.ui.res.stringResource` was used without importing it in `MainActivity.kt`.
+- Added the missing import only. No UI behavior, account/session flow, synchronization, mailbox transport/cache, or partial-refresh behavior changed.
+- The next validation must include `assembleDebug` and `testDebugUnitTest`; a production release is only valid after the signed release workflow, signature check, and public asset verification all succeed.
