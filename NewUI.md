@@ -286,10 +286,11 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Build shared app shell, navigation, and reusable UI primitives.
 - Verify on a representative screen in both languages and both themes.
 - Theme foundation extracted: existing light/dark Material color schemes, child-accent blending, rounded shapes, and spacing/shape tokens live in design/MojaSzkolaTheme.kt. Existing palette values and theme-selection behavior are preserved.
-- Material typography defaults are now explicit in MojaSzkolaTypographyTokens, retaining the Material 3 defaults while establishing a single owner for future typography decisions.
+- Material typography defaults are explicit in MojaSzkolaTypographyTokens, retaining Material 3 defaults while establishing a single owner for future typography decisions.
+- Added shared elevation levels and vector-icon size conventions. The shared empty-state card now explicitly uses the existing 1 dp Material card elevation, preserving its current appearance.
 - Added shared MojaSzkolaSectionHeading and MojaSzkolaEmptyState primitives and moved the primary six-destination navigation bar into design/MojaSzkolaNavigationBar.kt.
 - Navigation labels now use localized Polish/Ukrainian string resources instead of fixed Ukrainian literals. A few adjacent Grades/Tasks headings and empty-state messages now use the existing localized resources.
-- Remaining in Stage 1: define elevation and icon conventions, settle the outer Scaffold/content shell (which still owns the screen layout in MainActivity), and complete a broader localization/accessibility audit on representative screens.
+- Remaining in Stage 1: settle the outer Scaffold/content shell (which still owns the screen layout in MainActivity) and complete a broader localization/accessibility audit on representative screens.
 - Localization audit finding: SchoolDashboardContent.kt still contains numerous hardcoded Ukrainian user-facing strings, especially in timetable/additional-lesson dialogs, grade details, and task sorting. Bilingual coverage is therefore not complete; migrate these strings to existing/new resources as the relevant screen work proceeds. Do not treat the localized navigation fix as completion of the full audit.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
@@ -430,3 +431,11 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - The outer Scaffold and screen content layout remain in MainActivity; this extraction does not transfer app state or screen ownership.
 - Verification: CI for the complete current set of commits is pending. No real-device visual verification has been performed.
 - Stage 1 remains in progress pending elevation/icon conventions and the broader localization/accessibility review.
+
+
+### 2026-12-08 — Stage 1 elevation and icon tokens
+
+- Added shared elevation levels and vector-icon size conventions to MojaSzkolaTheme.kt.
+- Applied the shared 1 dp card elevation explicitly to the reusable empty-state surface, matching the existing Material 3 Card default.
+- No screen data, state, or navigation behavior changed.
+- CI verification for the final Stage 1 change set: pending. No real-device visual verification has been performed.
