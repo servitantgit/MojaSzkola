@@ -57,6 +57,13 @@
     <string name="timetable_changes">Є зміни у розкладі</string>
     <string name="unnamed_subject">Без назви предмета</string>
     <string name="other_subject">Інший предмет</string>
+    <string name="timetable_now">Зараз</string>
+    <plurals name="timetable_lessons_count">
+        <item quantity="one">%d урок</item>
+        <item quantity="few">%d уроки</item>
+        <item quantity="many">%d уроків</item>
+        <item quantity="other">%d уроків</item>
+    </plurals>
     <string name="current_week">Поточний тиждень</string>
     <string name="loading_timetable">Завантаження розкладу…</string>
     <string name="lesson_substitution">Заміна уроку</string>
