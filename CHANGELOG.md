@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Add encrypted account-scoped mailbox caching for Inbox, Sent, and opened message details. Mailbox screens display saved data first and refresh from Librus afterward; cached content remains visible when refresh fails. Manual refresh still contacts Librus.
+
 ## [0.1.82] - 2026-12-07
 
 - Restore the Wiadomości mailbox session handoff removed during the authentication refactor: best-effort Synergia activation, AutoLoginToken, `/loguj/{token}`, cookie transfer to the messages host, `/nowy/inbox`, and a retry against the actual Inbox/Sent API.

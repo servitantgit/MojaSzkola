@@ -4,6 +4,9 @@ Read this file completely before making changes. Then read `docs/ARCHITECTURE.md
 
 ## Working rules
 
+- Mailbox Inbox, Sent, and opened message details must use the existing encrypted, account-scoped Room cache. On folder open, render cached data first and then refresh from Librus; preserve cached content when refresh fails. Manual refresh must still perform a real network request. Keep mailbox authentication and recovery unchanged when changing cache behavior.
+- Add regression tests for mailbox cache serialization, folder separation, and account isolation.
+
 - The current repository state and approved architecture are authoritative.
 - Make the smallest targeted change that solves the identified problem.
 - Do not replace working behavior or perform broad refactors without an explicit reason.

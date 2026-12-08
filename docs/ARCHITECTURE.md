@@ -453,3 +453,8 @@ Two additional regression tests were added after the initial restoration:
 - sentMessageDetailUnauthorizedUsesTheSameAutoLoginHandoffAndRetriesDetailApi verifies that a 401 from a Sent detail endpoint runs the same handoff and retries that exact detail request with transferred cookies.
 
 On-device checkpoint reported by the user on 2026-12-07: Inbox and Sent lists load, message details open, and current-session behavior is working. Expired-session recovery has not yet been observed after this release; it remains an explicit pending device test. Passing unit tests must not be presented as proof of expired-session recovery.
+
+
+## Mailbox local cache
+
+Mailbox Inbox, Sent, and opened message details are stored in the existing encrypted Room module cache under an account-scoped messages module. Folder snapshots use separate inbox and sent keys; detail snapshots use folder-qualified message keys. On opening a folder, the UI reads and displays the cached snapshot before requesting current Librus data. Successful network responses replace the corresponding encrypted snapshot. Network, invalid-response, or authorization failures must not erase a previously cached list or detail. The manual refresh control continues to call the real network loader. Cache serialization, folder separation, and account isolation are covered by LibrusMessagesCacheCodecTest. This is a local cache only; freshness is checked by a network request on folder open.

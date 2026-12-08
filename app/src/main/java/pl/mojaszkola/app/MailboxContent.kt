@@ -62,6 +62,8 @@ internal fun MailboxContent(
     onLoadInbox: suspend (String) -> LibrusMessagesInboxResult,
     onLoadSent: suspend (String) -> LibrusMessagesInboxResult,
     onLoadDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
+    onLoadCachedMessages: suspend (String, Boolean) -> List<LibrusMessageSummary>?,
+    onLoadCachedDetail: suspend (String, String, Boolean) -> LibrusMessageDetail?,
     onLoadReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
     onLoadReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
     onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult
@@ -103,14 +105,22 @@ internal fun MailboxContent(
         LibrusMailboxRingBuffer.clear()
         selected = null
         detail = null
+        var hasCachedSnapshot = false
         try {
+            val cached = onLoadCachedMessages(id, sent)
+            if (cached != null) {
+                hasCachedSnapshot = true
+                messages = cached
+            }
             when (val result = if (sent) onLoadSent(id) else onLoadInbox(id)) {
                 is LibrusMessagesInboxResult.Success -> {
                     messages = result.messages
-                    if (messages.isEmpty()) status = if (sent) "Folder wysłanych wiadomości jest pusty." else "Skrzynka odbiorcza jest pusta."
+                    status = if (messages.isEmpty()) {
+                        if (sent) "Folder wysłanych wiadomości jest pusty." else "Skrzynka odbiorcza jest pusta."
+                    } else null
                 }
                 LibrusMessagesInboxResult.Unauthorized -> {
-                    messages = emptyList()
+                    if (!hasCachedSnapshot) messages = emptyList()
                     status = "Librus odrzucił dostęp do skrzynki pocztowej. Dotknij komunikatu, aby zobaczyć szczegóły i skopiować diagnostykę."
                     val events = LibrusMailboxRingBuffer.dump()
                     diagnosticsText = buildString {
@@ -122,17 +132,20 @@ internal fun MailboxContent(
                     }
                 }
                 LibrusMessagesInboxResult.Unavailable -> {
-                    messages = emptyList()
-                    status = "Nie udało się połączyć z serwerem wiadomości."
+                    if (!hasCachedSnapshot) messages = emptyList()
+                    status = if (hasCachedSnapshot) "Brak połączenia. Wyświetlam zapisane wiadomości."
+                        else "Nie udało się połączyć z serwerem wiadomości."
                 }
                 LibrusMessagesInboxResult.InvalidResponse -> {
-                    messages = emptyList()
-                    status = "Serwer zwrócił nieprawidłową odpowiedź."
+                    if (!hasCachedSnapshot) messages = emptyList()
+                    status = if (hasCachedSnapshot) "Nie udało się odświeżyć. Wyświetlam zapisane wiadomości."
+                        else "Serwer zwrócił nieprawidłową odpowiedź."
                 }
             }
         } catch (_: Exception) {
-            messages = emptyList()
-            status = "Nie udało się pobrać wiadomości."
+            if (!hasCachedSnapshot) messages = emptyList()
+            status = if (hasCachedSnapshot) "Nie udało się odświeżyć. Wyświetlam zapisane wiadomości."
+                else "Nie udało się pobrać wiadomości."
         } finally {
             loading = false
         }
@@ -201,21 +214,32 @@ internal fun MailboxContent(
                 }
             }
             messages.forEach { message ->
-                Card(Modifier.fillMaxWidth().clickable(enabled = !loading && !detailLoading) {
+                Card(Modifier.fillMaxWidth().clickable(enabled = !detailLoading) {
                     selected = message
                     detail = null
                     detailStatus = null
                     detailLoading = true
                     scope.launch {
                         try {
+                            val cachedDetail = onLoadCachedDetail(accountId.orEmpty(), message.id, sent)
+                            if (cachedDetail != null) detail = cachedDetail
                             when (val result = onLoadDetail(accountId.orEmpty(), message.id, sent)) {
-                                is LibrusMessagesDetailResult.Success -> detail = result.detail
-                                LibrusMessagesDetailResult.Unauthorized -> detailStatus = "Librus odrzucił dostęp do treści wiadomości."
-                                LibrusMessagesDetailResult.Unavailable -> detailStatus = "Nie udało się pobrać treści wiadomości."
-                                LibrusMessagesDetailResult.InvalidResponse -> detailStatus = "Treść wiadomości ma nieprawidłowy format."
+                                is LibrusMessagesDetailResult.Success -> {
+                                    detail = result.detail
+                                    detailStatus = null
+                                }
+                                LibrusMessagesDetailResult.Unauthorized -> if (detail == null) {
+                                    detailStatus = "Librus odrzucił dostęp do treści wiadomości."
+                                }
+                                LibrusMessagesDetailResult.Unavailable -> if (detail == null) {
+                                    detailStatus = "Nie udało się pobrać treści wiadomości."
+                                }
+                                LibrusMessagesDetailResult.InvalidResponse -> if (detail == null) {
+                                    detailStatus = "Treść wiadomości ma nieprawidłowy format."
+                                }
                             }
                         } catch (_: Exception) {
-                            detailStatus = "Nie udało się otworzyć wiadomości."
+                            if (detail == null) detailStatus = "Nie udało się otworzyć wiadomości."
                         } finally {
                             detailLoading = false
                         }

@@ -1,0 +1,51 @@
+package pl.mojaszkola.app.protocol
+
+import java.util.Base64
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import pl.mojaszkola.app.data.AccountScopedModuleCache
+import pl.mojaszkola.app.data.CacheCipher
+import pl.mojaszkola.app.data.EncryptedModuleCache
+import pl.mojaszkola.app.data.LibrusAccountId
+import pl.mojaszkola.app.data.ModuleCacheRecord
+import pl.mojaszkola.app.data.ModuleCacheStorage
+
+class LibrusMessagesCacheCodecTest {
+    private class Storage : ModuleCacheStorage {
+        private val records = mutableMapOf<Pair<String, String>, ModuleCacheRecord>()
+        override fun read(module: String, cacheKey: String) = records[module to cacheKey]
+        override fun write(record: ModuleCacheRecord) { records[record.module to record.cacheKey] = record }
+        override fun delete(module: String, cacheKey: String) { records.remove(module to cacheKey) }
+        override fun deleteModule(module: String) { records.keys.removeAll { it.first == module } }
+    }
+    private class Cipher : CacheCipher {
+        override fun encrypt(plaintext: String) = Base64.getEncoder().encodeToString(plaintext.toByteArray())
+        override fun decrypt(ciphertext: String) = Base64.getDecoder().decode(ciphertext).toString(Charsets.UTF_8)
+    }
+
+    private fun summary(id: String, folder: LibrusMessageFolder) = LibrusMessageSummary(
+        id, "Subject", "Sender", null, "2026-12-07T08:30:00", false, true, folder
+    )
+
+    @Test
+    fun summariesAndDetailsRoundTripInSeparateAccountScopedKeys() {
+        val storage = Storage()
+        val base = EncryptedModuleCache(storage, Cipher())
+        val account = AccountScopedModuleCache(base, LibrusAccountId.fromLogin("child.one"))
+        val inbox = listOf(summary("w-123", LibrusMessageFolder.INBOX))
+        val sent = listOf(summary("w-456", LibrusMessageFolder.SENT))
+        account.save("messages", "inbox", LibrusMessagesCacheCodec.encodeSummaries(inbox))
+        account.save("messages", "sent", LibrusMessagesCacheCodec.encodeSummaries(sent))
+        val detail = LibrusMessageDetail(inbox.first(), "Cached body")
+        account.save("messages", "detail_inbox_w-123", LibrusMessagesCacheCodec.encodeDetail(detail))
+
+        assertEquals(inbox, LibrusMessagesCacheCodec.decodeSummaries(account.read("messages", "inbox")!!))
+        assertEquals(sent, LibrusMessagesCacheCodec.decodeSummaries(account.read("messages", "sent")!!))
+        assertEquals(detail, LibrusMessagesCacheCodec.decodeDetail(account.read("messages", "detail_inbox_w-123")!!))
+
+        val other = AccountScopedModuleCache(base, LibrusAccountId.fromLogin("child.two"))
+        assertNull(other.read("messages", "inbox"))
+        assertNull(other.read("messages", "sent"))
+    }
+}

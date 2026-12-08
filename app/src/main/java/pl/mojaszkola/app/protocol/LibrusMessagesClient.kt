@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import kotlinx.serialization.Serializable
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicBoolean
@@ -16,8 +17,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import pl.mojaszkola.app.protocol.MAILBOX_DIAGNOSTICS_ENABLED
 
+@Serializable
 enum class LibrusMessageFolder { INBOX, SENT }
 
+@Serializable
 data class LibrusMessageSummary(
     val id: String,
     val subject: String,
@@ -29,6 +32,7 @@ data class LibrusMessageSummary(
     val folder: LibrusMessageFolder
 )
 
+@Serializable
 data class LibrusMessageDetail(val summary: LibrusMessageSummary, val body: String)
 data class LibrusMessageReceiver(val id: String, val name: String, val group: String, val typeId: String)
 data class LibrusMessageReceiverGroup(val id: String, val label: String)

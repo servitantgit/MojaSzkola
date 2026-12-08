@@ -47,6 +47,9 @@ import pl.mojaszkola.app.protocol.LibrusMessagesClient
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
 import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessageFolder
+import pl.mojaszkola.app.protocol.LibrusMessageSummary
+import pl.mojaszkola.app.protocol.LibrusMessageDetail
+import pl.mojaszkola.app.protocol.LibrusMessagesCacheCodec
 import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
 import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
@@ -372,17 +375,59 @@ class AppContainer(
         }
     }
 
-    fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult =
-        messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
+    private fun mailboxCache(accountId: String): AccountScopedModuleCache =
+        accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
 
-    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult =
-        messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
+    fun loadCachedLibrusMessages(accountId: String, sent: Boolean): List<LibrusMessageSummary>? =
+        runCatching {
+            mailboxCache(accountId).read("messages", if (sent) "sent" else "inbox")
+                ?.let(LibrusMessagesCacheCodec::decodeSummaries)
+        }.getOrNull()
 
-    fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult =
-        messagesClient(accountId)?.loadMessageDetail(
-            messageId,
-            if (sent) LibrusMessageFolder.SENT else LibrusMessageFolder.INBOX
+    fun loadCachedLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean): LibrusMessageDetail? =
+        runCatching {
+            mailboxCache(accountId).read("messages", mailboxDetailCacheKey(messageId, sent))
+                ?.let(LibrusMessagesCacheCodec::decodeDetail)
+        }.getOrNull()
+
+    private fun cacheLibrusMessages(accountId: String, sent: Boolean, messages: List<LibrusMessageSummary>) {
+        runCatching {
+            mailboxCache(accountId).save("messages", if (sent) "sent" else "inbox", LibrusMessagesCacheCodec.encodeSummaries(messages))
+        }
+    }
+
+    private fun cacheLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean, detail: LibrusMessageDetail) {
+        runCatching {
+            mailboxCache(accountId).save("messages", mailboxDetailCacheKey(messageId, sent), LibrusMessagesCacheCodec.encodeDetail(detail))
+        }
+    }
+
+    private fun mailboxDetailCacheKey(messageId: String, sent: Boolean): String {
+        val folder = if (sent) "sent" else "inbox"
+        val safeId = messageId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+        require(safeId.isNotBlank() && safeId.length <= 120) { "Invalid mailbox message cache key" }
+        return "detail_" + folder + "_" + safeId
+    }
+
+    fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult {
+        val result = messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
+        if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, false, result.messages)
+        return result
+    }
+
+    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult {
+        val result = messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
+        if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, true, result.messages)
+        return result
+    }
+
+    fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult {
+        val result = messagesClient(accountId)?.loadMessageDetail(
+            messageId, if (sent) LibrusMessageFolder.SENT else LibrusMessageFolder.INBOX
         ) ?: LibrusMessagesDetailResult.Unavailable
+        if (result is LibrusMessagesDetailResult.Success) cacheLibrusMessageDetail(accountId, messageId, sent, result.detail)
+        return result
+    }
 
     fun loadLibrusMessageReceiverGroups(accountId: String): List<LibrusMessageReceiverGroup> =
         messagesClient(accountId)?.loadReceiverGroups() ?: emptyList()
