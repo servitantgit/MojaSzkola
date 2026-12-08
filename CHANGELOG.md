@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fix the missing Compose `stringResource` import in MainActivity so localized account, diagnostics, and update UI compiles.
+
 - Localize account management, login/reauthentication, diagnostics, and app-update dialogs in Polish and Ukrainian.
 
 - Localize timetable, additional-lesson, lesson/substitution details, Grades, and homework/test UI; add plural-aware past-task labels and localized accessibility descriptions.
