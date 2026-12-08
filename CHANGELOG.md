@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Extract shared Compose section-heading, empty-state, and primary navigation components; localize navigation and selected Grades/Tasks labels; centralize the existing Material 3 typography defaults.
+
 - Extract the existing Compose light/dark palettes, child-specific accent tinting, Material shapes, and initial spacing/shape tokens into a shared design theme. No screen behavior or data flows changed.
 
 ## [0.1.83] - 2026-12-08
