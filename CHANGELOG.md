@@ -1,10 +1,9 @@
-## [Unreleased]
-
-- Replace the redundant Home shortcut grid with a localized daily summary showing the date and counts of today's lessons, homework, and tests, calculated from already-loaded data. Keep the current lesson prominent immediately below it.
-
 # Changelog
 
 ## [Unreleased]
+
+- Redesign the timetable's selected-day lessons as a vertical timeline with a live current-lesson highlight, localized day summary, and preserved substitution/homework indicators.
+
 
 ## [0.1.86] - 2026-12-08
 
