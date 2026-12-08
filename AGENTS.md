@@ -304,3 +304,10 @@ The mailbox auth flow is a critical protocol contract, not an implementation det
 - Diagnostics must never expose cookie values, OAuth tokens, AutoLoginToken values, or full token-bearing URLs.
 
 Do not split, reorder, or replace these steps without updating the contract tests and documenting why the observed Librus behavior supports the change. The tests use synthetic sessions and do not prove that a real expired session still recovers; that requires a separate device test.
+
+
+## Compose design-system ownership
+
+- Shared application palettes, child-accent theme derivation, Material shapes, and global spacing/shape tokens belong in app/src/main/java/pl/mojaszkola/app/design/, not in MainActivity.kt or individual screens.
+- Preserve the existing Polish default, Ukrainian localization, light/dark selection, and per-child accent preference while migrating UI.
+- Record each NewUI stage and its exact verification status in NewUI.md; do not describe an unverified build or device check as passed.
