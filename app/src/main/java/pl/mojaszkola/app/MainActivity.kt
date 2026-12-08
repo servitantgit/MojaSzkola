@@ -277,6 +277,7 @@ private fun MojaSzkolaApp(
     var announcements by remember { mutableStateOf<List<LibrusSchoolNotice>>(emptyList()) }
     var announcementsStatus by remember { mutableStateOf<String?>(null) }
     var classStatus by remember { mutableStateOf<String?>(null) }
+    var classMetadata by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusClassMetadata?>(null) }
     var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
     var timetableLoading by remember { mutableStateOf(false) }
     var timetableStatus by remember { mutableStateOf<String?>(null) }
@@ -304,6 +305,7 @@ private fun MojaSzkolaApp(
                 authenticated = true
                 restoredLocally = true
                 profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                classMetadata = cached.classMetadata
                 classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
                 timetable = cached.timetable
                 timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
@@ -421,6 +423,7 @@ private fun MojaSzkolaApp(
 
                     val cached = onLoadCachedDashboard(selectedAccountId, weekStart)
                     profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                    classMetadata = cached.classMetadata
                     classStatus = if (cached.classMetadata == null) {
                         context.getString(R.string.class_cache_missing)
                     } else context.getString(R.string.class_data_cached)
@@ -637,6 +640,7 @@ private fun MojaSzkolaApp(
                         announcementsStatus = announcementsStatus,
                         profileStatus = profileStatus,
                         classStatus = classStatus,
+                        classMetadata = classMetadata,
                         dashboardFreshness = dashboardFreshness,
                         timetableUpdatedAt = dashboardFreshness["timetable"],
                         syncDiagnostics = syncDiagnostics,
@@ -688,6 +692,7 @@ private fun MojaSzkolaApp(
                                 try {
                                     val refreshed = onLoadTimetableWeek(selectedAccountId, weekStart)
                                     val cached = onLoadCachedDashboard(selectedAccountId, weekStart)
+                                    classMetadata = cached.classMetadata
                                     timetable = cached.timetable
                                     timetableStatus = when (resolveTimetableWeekRefreshStatus(refreshed, cached.timetable != null)) {
                                         TimetableWeekRefreshStatus.UPDATED -> null
