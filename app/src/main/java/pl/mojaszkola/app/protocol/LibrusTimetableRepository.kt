@@ -487,7 +487,7 @@ class LibrusTimetableRepository(
 
         private fun resolve(ref: JsonElement?, index: Map<String, String>, vararg nameKeys: String): String? {
             when (ref) {
-                is JsonPrimitive -> return ref.content.takeIf { it.isNotBlank() }
+                is JsonPrimitive -> return index[ref.content] ?: ref.content.takeIf { it.isNotBlank() }
                 is JsonObject -> {
                     nameKeys.forEach { key ->
                         (ref[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { return it }
