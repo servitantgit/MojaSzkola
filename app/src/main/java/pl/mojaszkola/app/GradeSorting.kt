@@ -6,6 +6,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 import pl.mojaszkola.app.protocol.LibrusGrade
+import pl.mojaszkola.app.protocol.LibrusClassMetadata
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Sorts grades newest-first independently of the order returned by Librus.
@@ -56,3 +58,37 @@ internal fun groupGradesByMonthNewestFirst(
     sortGradesNewestFirst(grades).groupBy { grade ->
         (parseGradeDate(grade.date) ?: parseGradeDate(grade.addedDate))?.let(YearMonth::from)
     }.entries.map { it.key to it.value }
+
+
+/**
+ * Returns the class-specific semester boundary supplied by Librus /Classes.
+ * Unknown or malformed values stay null; no calendar date is guessed.
+ */
+internal fun firstSemesterEndDate(metadata: LibrusClassMetadata?): LocalDate? {
+    val raw = metadata?.fields?.get("EndFirstSemester") as? JsonPrimitive ?: return null
+    return parseGradeDate(raw.content)
+}
+
+/**
+ * Uses the school's actual semester boundary for grades inside the current
+ * school year. Outside that year, or when metadata/date is unavailable,
+ * preserves the semester label attached to the grade by Librus.
+ */
+internal fun gradeSemesterKey(grade: LibrusGrade, metadata: LibrusClassMetadata?): String {
+    val gradeDate = parseGradeDate(grade.date) ?: parseGradeDate(grade.addedDate)
+    val fields = metadata?.fields
+    val firstSemesterEnd = firstSemesterEndDate(metadata)
+    if (gradeDate != null && firstSemesterEnd != null) {
+        val schoolYearStart = (fields?.get("BeginSchoolYear") as? JsonPrimitive)
+            ?.content?.let(::parseGradeDate)
+        val schoolYearEnd = (fields?.get("EndSchoolYear") as? JsonPrimitive)
+            ?.content?.let(::parseGradeDate)
+        val belongsToCurrentSchoolYear =
+            (schoolYearStart == null || !gradeDate.isBefore(schoolYearStart)) &&
+            (schoolYearEnd == null || !gradeDate.isAfter(schoolYearEnd))
+        if (belongsToCurrentSchoolYear) {
+            return if (!gradeDate.isAfter(firstSemesterEnd)) "first" else "second"
+        }
+    }
+    return grade.semester.trim()
+}
