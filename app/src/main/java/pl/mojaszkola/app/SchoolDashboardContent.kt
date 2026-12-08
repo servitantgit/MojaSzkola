@@ -155,7 +155,6 @@ private fun AccountSettingsContent(
     restoredLocally: Boolean,
     profileStatus: String?,
     classStatus: String?,
-    classMetadata: pl.mojaszkola.app.protocol.LibrusClassMetadata?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     refreshingModule: String?,
