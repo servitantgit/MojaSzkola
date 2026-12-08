@@ -417,39 +417,92 @@ private fun OverviewContent(
             }
         }
 
-        // Today's schedule, with the current lesson first when one is in progress.
+        // Today's schedule: make the lesson in progress the primary focus.
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OverviewSectionTitle(
                 stringResource(R.string.home_today_schedule),
                 stringResource(R.string.timetable)
             ) { onOpenTab(1) }
 
-            val visibleLessons = (listOfNotNull(lessonProgress.inProgress) + lessonProgress.upcoming).take(3)
-            if (visibleLessons.isEmpty()) {
-                MojaSzkolaEmptyState(
-                    if (todayLessons.isEmpty()) stringResource(R.string.home_no_lessons)
-                    else stringResource(R.string.home_no_upcoming_lessons)
-                )
-            } else {
+            val currentLesson = lessonProgress.inProgress
+            val upcomingLessons = lessonProgress.upcoming.take(2)
+
+            if (currentLesson != null) {
+                val currentTimeRange = listOf(currentLesson.start, currentLesson.end)
+                    .filter { it.isNotBlank() }.joinToString("–")
+                val currentDetails = listOf(currentLesson.room, currentLesson.teacher)
+                    .filter { it.isNotBlank() }.joinToString(" · ")
                 Column(
-                    Modifier.fillMaxWidth().background(
-                        MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(20.dp)
-                    ).padding(horizontal = 14.dp)
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(22.dp))
+                        .clickable { onOpenTab(1) }
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    visibleLessons.forEachIndexed { index, lesson ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            stringResource(R.string.home_current_lesson),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            currentTimeRange,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Text(
+                        currentLesson.subject.ifBlank { stringResource(R.string.subject_prefix) },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    if (currentDetails.isNotBlank()) {
+                        Text(
+                            currentDetails,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                        )
+                    }
+                    if (currentLesson.substitution) {
+                        Text(
+                            stringResource(R.string.home_substitution_badge),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+
+            if (upcomingLessons.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.home_upcoming_lessons),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 14.dp)
+                ) {
+                    upcomingLessons.forEachIndexed { index, lesson ->
                         if (index > 0) HorizontalDivider(
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                         )
                         Row(
-                            Modifier.fillMaxWidth().clickable { onOpenTab(1) }.padding(vertical = 12.dp),
+                            Modifier.fillMaxWidth().clickable { onOpenTab(1) }.padding(vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(
-                                Modifier.width(54.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
+                            Column(Modifier.width(54.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     lesson.start.ifBlank { "—" },
                                     style = MaterialTheme.typography.labelLarge,
@@ -463,17 +516,17 @@ private fun OverviewContent(
                                 )
                             }
                             Box(
-                                Modifier.width(4.dp).height(42.dp).background(
+                                Modifier.width(4.dp).height(38.dp).background(
                                     if (lesson.substitution) Color(0xFFE59A50)
-                                    else MaterialTheme.colorScheme.primary,
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
                                     RoundedCornerShape(4.dp)
                                 )
                             )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     lesson.subject.ifBlank { stringResource(R.string.subject_prefix) },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     listOf(lesson.room, lesson.teacher).filter { it.isNotBlank() }
@@ -486,7 +539,7 @@ private fun OverviewContent(
                                 Text(
                                     stringResource(R.string.home_substitution_badge),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFB36B25),
+                                    color = MaterialTheme.colorScheme.tertiary,
                                     fontWeight = FontWeight.Bold
                                 )
                             } else if (lesson.cancelled) {
@@ -499,6 +552,13 @@ private fun OverviewContent(
                         }
                     }
                 }
+            }
+
+            if (currentLesson == null && upcomingLessons.isEmpty()) {
+                MojaSzkolaEmptyState(
+                    if (todayLessons.isEmpty()) stringResource(R.string.home_no_lessons)
+                    else stringResource(R.string.home_no_upcoming_lessons)
+                )
             }
         }
 
