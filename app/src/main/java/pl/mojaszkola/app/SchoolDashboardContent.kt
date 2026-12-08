@@ -1376,6 +1376,8 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
         .groupBy { it.subject.ifBlank { stringResource(R.string.other_subject) } }
         .toSortedMap()
     val newestFirst = sortGradesNewestFirst(visibleGrades)
+    val monthRows = groupGradesByMonthNewestFirst(newestFirst)
+    val monthLocale = Locale(AppLocale.language(LocalContext.current))
     val periodRows = newestFirst.groupBy { it.semester.ifBlank { stringResource(R.string.grade_period_unknown) } }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1507,8 +1509,30 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                     }
                 }
             }
-            "chronology" -> newestFirst.forEach { grade ->
-                GradeListRow(grade = grade, onClick = { selectedGrade = grade }, showSubject = true)
+            "chronology" -> monthRows.forEach { (month, items) ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            month?.format(DateTimeFormatter.ofPattern("LLLL yyyy", monthLocale))
+                                ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(monthLocale) else it.toString() }
+                                ?: stringResource(R.string.grade_period_unknown),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            items.size.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items.forEach { grade ->
+                        GradeListRow(grade = grade, onClick = { selectedGrade = grade }, showSubject = true)
+                    }
+                }
             }
             "periods" -> periodRows.forEach { (period, items) ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
