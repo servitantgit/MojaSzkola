@@ -312,6 +312,7 @@
     <string name="mail_validation_select_recipient">Виберіть адресата зі списку.</string>
     <string name="mail_send_rejected">Librus не прийняв повідомлення.</string>
 
+    <string name="home_day_summary">Підсумок дня</string>
     <string name="home_shortcuts">Швидкий доступ</string>
     <string name="home_shortcut_announcements">Оголошення</string>
     <string name="home_shortcut_mailbox">Пошта</string>
