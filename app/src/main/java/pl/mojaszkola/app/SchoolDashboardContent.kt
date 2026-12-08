@@ -1368,15 +1368,39 @@ private fun gradeColors(grade: LibrusGrade): Pair<Color, Color> = when (gradePer
 private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: String?) {
     var onlyCurrentWorkWeek by remember { mutableStateOf(false) }
     var selectedGrade by remember { mutableStateOf<LibrusGrade?>(null) }
+    var selectedView by remember { mutableStateOf("subjects") }
     val today = LocalDate.now()
     val workWeek = currentWorkWeekRange(today)
     val visibleGrades = if (onlyCurrentWorkWeek) filterGradesAddedInCurrentWorkWeek(grades, today) else grades
     val subjectRows = visibleGrades
         .groupBy { it.subject.ifBlank { stringResource(R.string.other_subject) } }
         .toSortedMap()
+    val newestFirst = sortGradesNewestFirst(visibleGrades)
+    val periodRows = newestFirst.groupBy { it.semester.ifBlank { stringResource(R.string.grade_period_unknown) } }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.grades_by_subject))
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedView == "subjects",
+                onClick = { selectedView = "subjects" },
+                label = { Text(stringResource(R.string.grades_view_subjects)) }
+            )
+            FilterChip(
+                selected = selectedView == "chronology",
+                onClick = { selectedView = "chronology" },
+                label = { Text(stringResource(R.string.grades_view_chronology)) }
+            )
+            FilterChip(
+                selected = selectedView == "periods",
+                onClick = { selectedView = "periods" },
+                label = { Text(stringResource(R.string.grades_view_periods)) }
+            )
+        }
 
         Row(
             Modifier.fillMaxWidth(),
@@ -1411,102 +1435,93 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
             MojaSzkolaEmptyState(stringResource(if (onlyCurrentWorkWeek) R.string.current_week_grades_none else R.string.grades_not_found))
         }
 
-        if (subjectRows.isNotEmpty()) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier.width(116.dp)
-                                .height(48.dp)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Text(
-                                stringResource(R.string.subject),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Box(
-                            Modifier.weight(1f)
-                                .height(48.dp)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Text(
-                                stringResource(R.string.grades_oldest_first),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    subjectRows.entries.forEach { (subject, items) ->
+        when (selectedView) {
+            "subjects" -> if (subjectRows.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 Modifier.width(116.dp)
-                                    .height(68.dp)
+                                    .height(48.dp)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
-                                Text(
-                                    subject,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2
-                                )
+                                Text(stringResource(R.string.subject), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
-                            Row(
+                            Box(
                                 Modifier.weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .height(48.dp)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.CenterStart
                             ) {
-                                sortGradesOldestFirst(items).forEach { grade ->
-                                    val (gradeBackground, gradeForeground) = gradeColors(grade)
-                                    Box(
-                                        Modifier.width(56.dp)
-                                            .height(68.dp)
-                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                            .background(gradeBackground)
-                                            .clickable { selectedGrade = grade }
-                                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                Text(stringResource(R.string.grades_oldest_first), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        subjectRows.entries.forEach { (subject, items) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.width(116.dp)
+                                        .height(68.dp)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(subject, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                }
+                                Row(
+                                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    sortGradesOldestFirst(items).forEach { grade ->
+                                        val (gradeBackground, gradeForeground) = gradeColors(grade)
+                                        Box(
+                                            Modifier.width(56.dp)
+                                                .height(68.dp)
+                                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                .background(gradeBackground)
+                                                .clickable { selectedGrade = grade }
+                                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                formatGradeValue(grade.value).ifBlank { "—" },
-                                                color = gradeForeground,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                grade.category.ifBlank { grade.date },
-                                                color = gradeForeground.copy(alpha = 0.78f),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 1
-                                            )
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground,
+                                                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                Text(grade.category.ifBlank { grade.date }, color = gradeForeground.copy(alpha = 0.78f),
+                                                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+                }
+            }
+            "chronology" -> newestFirst.forEach { grade ->
+                GradeListRow(grade = grade, onClick = { selectedGrade = grade }, showSubject = true)
+            }
+            "periods" -> periodRows.forEach { (period, items) ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(period, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(items.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items.forEach { grade ->
+                        GradeListRow(grade = grade, onClick = { selectedGrade = grade }, showSubject = true)
                     }
                 }
             }
@@ -1520,10 +1535,8 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(grade.subject.ifBlank { stringResource(R.string.grade) }, modifier = Modifier.weight(1f))
                     val (gradeBackground, gradeForeground) = gradeColors(grade)
-                    Box(
-                        Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center) {
                         Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -1537,10 +1550,43 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                     if (grade.comment.isNotBlank()) Text(stringResource(R.string.comment_label) + grade.comment)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { selectedGrade = null }) { Text(stringResource(R.string.close)) }
-            }
+            confirmButton = { TextButton(onClick = { selectedGrade = null }) { Text(stringResource(R.string.close)) } }
         )
+    }
+}
+
+@Composable
+private fun GradeListRow(
+    grade: LibrusGrade,
+    onClick: () -> Unit,
+    showSubject: Boolean
+) {
+    val (gradeBackground, gradeForeground) = gradeColors(grade)
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).size(width = 48.dp, height = 44.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (showSubject) Text(grade.subject.ifBlank { stringResource(R.string.other_subject) },
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(grade.category.ifBlank { grade.sourceType.ifBlank { stringResource(R.string.grade) } },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Text(
+                grade.date.ifBlank { "—" },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
