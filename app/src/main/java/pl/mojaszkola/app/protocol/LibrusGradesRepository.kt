@@ -250,7 +250,7 @@ class LibrusGradesRepository(
             response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) return
         val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } ?: return
         val values = extractNamedCollection(root, listOf("Users", "users", "Teachers", "Items")) ?: return
-        collectPeople(values, target)
+        collectPeople(JsonArray(values), target)
     }
 
     private fun collectPeople(resources: JsonObject?, target: MutableMap<String, String>) {
