@@ -566,7 +566,7 @@ private fun MojaSzkolaApp(
                 if (restoreChecking) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(12.dp))
-                    Text("Завантаження локальних даних…")
+                    Text(stringResource(R.string.loading_local_data))
                 } else if (authenticated) {
                     if (dashboardTab == 4) {
                         accounts.forEachIndexed { index, account ->
@@ -585,7 +585,7 @@ private fun MojaSzkolaApp(
                                     )
                                     if (account.requiresLogin) {
                                         Text(
-                                            "Потрібен повторний вхід для синхронізації",
+                                            context.getString(R.string.librus_reauth_needed_local),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error
                                         )
@@ -594,14 +594,14 @@ private fun MojaSzkolaApp(
                                 TextButton(
                                     enabled = !loading,
                                     onClick = { pendingAccountRemoval = account }
-                                ) { Text("Видалити") }
+                                ) { Text(stringResource(R.string.delete)) }
                             }
                         }
                         if (accounts.size < 3) {
                             Button(
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { addingAccount = true; authenticated = false; errorMessage = null }
-                            ) { Text("Додати дитину") }
+                            ) { Text(stringResource(R.string.add_child)) }
                         }
                     }
                     SchoolDashboardContent(
@@ -743,7 +743,7 @@ private fun MojaSzkolaApp(
                             homeworkStatus = null
                             errorMessage = null
                         }
-                    }) { Text("Вийти") }
+                    }) { Text(stringResource(R.string.logout)) }
                     }
                 } else {
                     if (addingAccount && activeAccountId != null) {
@@ -761,17 +761,17 @@ private fun MojaSzkolaApp(
                                         addingAccount = false
                                         errorMessage = null
                                     } else {
-                                        errorMessage = "Не вдалося повернутися до попереднього облікового запису."
+                                        errorMessage = context.getString(R.string.previous_account_restore_failed)
                                     }
                                 } finally { loading = false }
                             }
-                        }) { Text("Скасувати додавання") }
+                        }) { Text(stringResource(R.string.cancel_adding)) }
                     }
                     OutlinedTextField(
                         value = login,
                         onValueChange = { login = it; errorMessage = null },
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
-                        label = { Text("Логін Librus") },
+                        label = { Text(stringResource(R.string.librus_login)) },
                         singleLine = true,
                         enabled = !loading && !restoreChecking,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
@@ -781,7 +781,7 @@ private fun MojaSzkolaApp(
                         value = password,
                         onValueChange = { password = it; errorMessage = null },
                         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-                        label = { Text("Пароль") },
+                        label = { Text(stringResource(R.string.password)) },
                         singleLine = true,
                         enabled = !loading,
                         visualTransformation = PasswordVisualTransformation(),
@@ -795,7 +795,7 @@ private fun MojaSzkolaApp(
                     Button(
                         onClick = {
                             if (login.isBlank() || password.isEmpty()) {
-                                errorMessage = "Введіть логін і пароль."
+                                errorMessage = context.getString(R.string.enter_login_password)
                             } else {
                                 loading = true
                                 errorMessage = null
@@ -833,17 +833,17 @@ private fun MojaSzkolaApp(
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: LibrusLoginRejectedException) {
-                                        errorMessage = "Librus не прийняв логін або пароль. Перевірте облікові дані."
+                                        errorMessage = context.getString(R.string.librus_login_rejected)
                                         diagnosticMessage = errorMessage
                                     } catch (_: LibrusSessionNotEstablishedException) {
-                                        errorMessage = "Не вдалося підтвердити сесію Librus: після входу не отримано повний набір сесійних cookie."
+                                        errorMessage = context.getString(R.string.session_not_established)
                                         diagnosticMessage = errorMessage
                                     } catch (_: IOException) {
-                                        errorMessage = "Помилка мережі під час входу до Librus. Перевірте інтернет або спробуйте пізніше."
+                                        errorMessage = context.getString(R.string.login_network_error)
                                         diagnosticMessage = errorMessage
                                     } catch (error: Exception) {
-                                        errorMessage = "Не вдалося виконати вхід. Перевірте діагностичне повідомлення."
-                                        diagnosticMessage = "Неочікувана помилка під час входу. Тип: ${error::class.java.simpleName}. Текст помилки не містить даних відповіді сервера."
+                                        errorMessage = context.getString(R.string.login_failed_diagnostic)
+                                        diagnosticMessage = context.getString(R.string.unexpected_login_error, error::class.java.simpleName)
                                     } finally {
                                         loading = false
                                     }
@@ -853,7 +853,7 @@ private fun MojaSzkolaApp(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !loading && !restoreChecking
                     ) {
-                        if (loading) CircularProgressIndicator() else Text("Увійти")
+                        if (loading) CircularProgressIndicator() else Text(stringResource(R.string.login))
                     }
                 }
             }
@@ -866,13 +866,13 @@ private fun MojaSzkolaApp(
                 val release = result.release
                 AlertDialog(
                     onDismissRequest = { showAppUpdateDialog = false },
-                    title = { Text("Доступне оновлення") },
+                    title = { Text(stringResource(R.string.update_available)) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Нова версія: ${release.version}")
+                            Text(stringResource(R.string.new_version, release.version))
                             if (release.apkSize > 0) {
                                 Text(
-                                    "Розмір APK: %.1f МБ".format(java.util.Locale.ROOT, release.apkSize / (1024.0 * 1024.0)),
+                                    stringResource(R.string.apk_size, "%.1f".format(java.util.Locale.ROOT, release.apkSize / (1024.0 * 1024.0))),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -892,31 +892,31 @@ private fun MojaSzkolaApp(
                                     }
                                 }
                             }
-                        ) { Text(if (appUpdateStartingDownload) "Завантаження…" else "Оновити") }
+                        ) { Text(stringResource(if (appUpdateStartingDownload) R.string.loading else R.string.update)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showAppUpdateDialog = false }) { Text("Пізніше") }
+                        TextButton(onClick = { showAppUpdateDialog = false }) { Text(stringResource(R.string.later)) }
                     }
                 )
             }
             AppUpdateCheckResult.UpToDate -> AlertDialog(
                 onDismissRequest = { showAppUpdateDialog = false },
-                title = { Text("Оновлення не потрібне") },
-                text = { Text("Встановлено останню версію MojaSzkola: ${BuildConfig.VERSION_NAME}.") },
-                confirmButton = { TextButton(onClick = { showAppUpdateDialog = false }) { Text("Закрити") } }
+                title = { Text(stringResource(R.string.no_update_needed)) },
+                text = { Text(stringResource(R.string.installed_latest_version, BuildConfig.VERSION_NAME)) },
+                confirmButton = { TextButton(onClick = { showAppUpdateDialog = false }) { Text(stringResource(R.string.close)) } }
             )
             is AppUpdateCheckResult.Failed -> AlertDialog(
                 onDismissRequest = { showAppUpdateDialog = false },
-                title = { Text("Не вдалося перевірити оновлення") },
+                title = { Text(stringResource(R.string.update_check_failed)) },
                 text = { Text(result.message) },
-                confirmButton = { TextButton(onClick = { showAppUpdateDialog = false }) { Text("Закрити") } }
+                confirmButton = { TextButton(onClick = { showAppUpdateDialog = false }) { Text(stringResource(R.string.close)) } }
             )
             null -> showAppUpdateDialog = false
         }
     }
     reauthQueue.getOrNull(reauthIndex)?.let { account ->
         ReauthenticationDialog(
-            accountName = account.displayName.ifBlank { "Обліковий запис" },
+            accountName = account.displayName.ifBlank { context.getString(R.string.account_label) },
             login = reauthLogin,
             password = reauthPassword,
             errorMessage = reauthError,
@@ -942,7 +942,7 @@ private fun MojaSzkolaApp(
             },
             onConfirm = {
                 if (reauthLogin.isBlank() || reauthPassword.isEmpty()) {
-                    reauthError = "Введіть логін і пароль."
+                    reauthError = context.getString(R.string.enter_login_password)
                 } else if (!reauthSubmitting) {
                     reauthSubmitting = true
                     reauthError = null
@@ -953,7 +953,7 @@ private fun MojaSzkolaApp(
                             val snapshot = onAccountSnapshot()
                             accounts = snapshot.accounts
                             activeAccountId = snapshot.activeAccountId
-                            syncDiagnostics = clearSyncDiagnosticsForAccount(syncDiagnostics, account.displayName.ifBlank { "Обліковий запис" })
+                            syncDiagnostics = clearSyncDiagnosticsForAccount(syncDiagnostics, account.displayName.ifBlank { context.getString(R.string.account_label) })
                             val cached = onLoadCachedDashboard(account.accountId, weekStart)
                             profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
                             classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
@@ -986,19 +986,19 @@ private fun MojaSzkolaApp(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: LibrusLoginRejectedException) {
-                            reauthError = "Librus не прийняв логін або пароль. Перевірте облікові дані."
+                            reauthError = context.getString(R.string.librus_login_rejected)
                         } catch (_: LibrusSessionNotEstablishedException) {
-                            reauthError = "Не вдалося підтвердити сесію Librus після входу."
+                            reauthError = context.getString(R.string.reauth_session_failed)
                         } catch (_: IOException) {
-                            reauthError = "Помилка мережі під час входу. Перевірте інтернет або спробуйте пізніше."
+                            reauthError = context.getString(R.string.login_network_error)
                         } catch (error: IllegalArgumentException) {
                             reauthError = if (error.message?.contains("does not match the selected account") == true) {
-                                "Цей логін не відповідає вибраному акаунту дитини."
+                                context.getString(R.string.account_login_mismatch)
                             } else {
-                                "Не вдалося виконати повторний вхід. Перевірте введені дані."
+                                context.getString(R.string.reauth_failed_credentials)
                             }
                         } catch (_: Exception) {
-                            reauthError = "Не вдалося виконати повторний вхід. Перевірте з'єднання та спробуйте ще раз."
+                            reauthError = context.getString(R.string.reauth_failed_network)
                         } finally {
                             reauthSubmitting = false
                         }
@@ -1010,9 +1010,9 @@ private fun MojaSzkolaApp(
     pendingAccountRemoval?.let { account ->
         AlertDialog(
             onDismissRequest = { pendingAccountRemoval = null },
-            title = { Text("Видалити обліковий запис?") },
+            title = { Text(stringResource(R.string.delete_account_title)) },
             text = {
-                Text("Буде видалено сесію та локальний кеш цього облікового запису. Інші облікові записи не зміняться.")
+                Text(stringResource(R.string.delete_account_confirmation))
             },
             confirmButton = {
                 TextButton(
@@ -1071,20 +1071,20 @@ private fun MojaSzkolaApp(
                             }
                         }
                     }
-                ) { Text("Видалити") }
+                ) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingAccountRemoval = null }) { Text("Скасувати") }
+                TextButton(onClick = { pendingAccountRemoval = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
     diagnosticMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { diagnosticMessage = null },
-            title = { Text("Діагностика MojaSzkola") },
+            title = { Text(stringResource(R.string.diagnostics_title)) },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { diagnosticMessage = null }) { Text("Закрити") }
+                TextButton(onClick = { diagnosticMessage = null }) { Text(stringResource(R.string.close)) }
             }
         )
     }
@@ -1106,15 +1106,15 @@ private fun ReauthenticationDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!loading) onSkip() },
-        title = { Text("Повторний вхід: $accountName") },
+        title = { Text(stringResource(R.string.reauth_dialog_title, accountName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Сесія цього акаунту Librus завершилася. Увійдіть знову, щоб оновити його дані. Локальний кеш збережено.")
+                Text(stringResource(R.string.reauth_dialog_message))
                 OutlinedTextField(
                     value = login,
                     onValueChange = onLoginChange,
                     modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
-                    label = { Text("Логін Librus") },
+                    label = { Text(stringResource(R.string.librus_login)) },
                     singleLine = true,
                     enabled = !loading,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
@@ -1123,7 +1123,7 @@ private fun ReauthenticationDialog(
                     value = password,
                     onValueChange = onPasswordChange,
                     modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-                    label = { Text("Пароль") },
+                    label = { Text(stringResource(R.string.password)) },
                     singleLine = true,
                     enabled = !loading,
                     visualTransformation = PasswordVisualTransformation(),
@@ -1133,16 +1133,16 @@ private fun ReauthenticationDialog(
                 if (loading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator()
-                        Text(" Вхід і синхронізація…")
+                        Text(" " + stringResource(R.string.login_and_sync))
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = !loading) { Text("Увійти й синхронізувати") }
+            Button(onClick = onConfirm, enabled = !loading) { Text(stringResource(R.string.login_and_sync_button)) }
         },
         dismissButton = {
-            TextButton(onClick = onSkip, enabled = !loading) { Text("Пропустити") }
+            TextButton(onClick = onSkip, enabled = !loading) { Text(stringResource(R.string.skip)) }
         }
     )
 }
