@@ -509,3 +509,14 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Added Polish and Ukrainian plural resources for lesson counts and localized daily-summary labels.
 - Changed files: `SchoolDashboardContent.kt`, `values/strings.xml`, `values-uk/strings.xml`.
 - Build/unit-test verification: pending CI. Real-device verification: not performed.
+
+
+### 2026-12-08 — Stage 2 Timetable timeline redesign
+
+- Reworked the selected-day lesson list into a chronological vertical timeline: start/end time and lesson number on the left, a connected timeline marker, and a distinct subject card with room, teacher, substitution/cancellation state, note, and linked homework/test markers.
+- The lesson currently in progress is detected from the selected date and local clock, refreshed every 30 seconds, and highlighted with a stronger primary surface and localized “Now” label. The interval includes its start and excludes its end; cancelled lessons are never highlighted as current.
+- Improved the selected-day heading with the localized date, today's marker, and a plural-aware lesson count. Existing week navigation and day selection remain unchanged; current day is still selected by default when it belongs to the loaded week.
+- Kept additional lessons, add/edit/delete actions, lesson detail/substitution dialog, and linked task indicators. No repository, cache, network, sync, or mailbox behavior changed.
+- Added Polish and Ukrainian labels and unit tests for lesson-in-progress time boundaries and invalid times.
+- Changed files: `SchoolDashboardContent.kt`, `TimetableWeekPresentation.kt`, `TimetableWeekPresentationTest.kt`, `values/strings.xml`, `values-uk/strings.xml`.
+- Build/unit-test verification: pending CI. Real-device verification: not performed.
