@@ -498,3 +498,14 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Prepared version `0.1.86` (versionCode `88`) containing the Home current/upcoming lesson hierarchy refinement.
 - Release candidate includes the completed Polish/Ukrainian resources and Stage 2 documentation.
 - Release workflow must pass unit tests, signed APK build, signature verification, and public release publication before this version is considered released.
+
+
+### 2026-12-08 — Stage 2 Home: daily summary replaces shortcut grid
+
+- Removed the six Home shortcut tiles because they duplicated the persistent bottom navigation.
+- Replaced the shortcut grid and backpack greeting block with a compact daily summary: localized weekday/date including the year, selected-child greeting, and counts for today's non-cancelled lessons, homework, and tests.
+- Summary counts use the already-loaded timetable and homework/test cache only. No new Librus requests or changes to synchronization/cache behavior.
+- Each count opens its corresponding existing destination; the current lesson remains the primary section immediately below the summary, followed by upcoming lessons and the existing dashboard modules.
+- Added Polish and Ukrainian plural resources for lesson counts and localized daily-summary labels.
+- Changed files: `SchoolDashboardContent.kt`, `values/strings.xml`, `values-uk/strings.xml`.
+- Build/unit-test verification: pending CI. Real-device verification: not performed.
