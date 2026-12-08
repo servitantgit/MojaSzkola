@@ -329,6 +329,7 @@ private fun OverviewContent(
     onOpenTab: (Int) -> Unit,
     onOpenTasks: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val today = LocalDate.now()
     val todayLessons = timetable?.days?.get(today.toString()).orEmpty()
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
@@ -922,6 +923,9 @@ private fun TimetableContent(
                     selectedLessons.forEachIndexed { lessonIndex, lesson ->
                         if (lessonIndex > 0) HorizontalDivider()
                         val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
+                        val linkedHomeworkDescription = linkedHomework.map {
+                            if (it.kind == "exam") context.getString(R.string.test) else context.getString(R.string.homework)
+                        }.distinct().joinToString(", ")
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 selectedLesson = lesson
@@ -966,9 +970,7 @@ private fun TimetableContent(
                             if (linkedHomework.isNotEmpty()) {
                                 Column(
                                     modifier = Modifier.semantics {
-                                        contentDescription = linkedHomework.map {
-                                            if (it.kind == "exam") stringResource(R.string.test) else stringResource(R.string.homework)
-                                        }.distinct().joinToString(", ")
+                                        contentDescription = linkedHomeworkDescription
                                     },
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -1337,7 +1339,7 @@ private fun HomeworkContent(
                 Text(stringResource(if (examsNearestFirst) R.string.sort_nearest_first else R.string.sort_farthest_first))
             }
         }
-        if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading) Text(stringResource(R.string.loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && selectedItems.isEmpty() && status.isNullOrBlank()) {
             MojaSzkolaEmptyState(stringResource(if (selectedKind == "homework") R.string.no_homework else R.string.exams_not_found))
