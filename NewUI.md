@@ -224,7 +224,7 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Keep the compact single-row folder/action toolbar where usable.
 - Clearly distinguish unread/read, sender, subject, date, and message content.
 - Design empty/loading/error states without confusing authentication failures with an empty inbox.
-- Persistent encrypted mailbox caching is not implemented; do not claim offline mailbox history is cached.
+- Inbox, Sent, and opened message details use the encrypted account-scoped Room cache. Folder/detail snapshots are rendered first; automatic requests are skipped while the snapshot is within the five-minute freshness window, manual refresh bypasses the window, and cached content is preserved on refresh failure.
 - Do not add delete/archive/forward/attachment-download features without explicit approval.
 - Any mailbox interaction changes require regression tests and separation from transport code.
 
