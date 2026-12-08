@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Align the three Home daily-summary metric tiles to a consistent height for Polish and Ukrainian plural labels.
+- Refine Grades into a subject-grouped chronological table with compact metadata, percentage-color legend, and preserved grade details/current-week filter.
+
 ## [0.1.87] - 2026-12-08
 
 - Redesign the selected-day timetable as a vertical timeline with a live current-lesson highlight, localized day summary, and preserved substitution/homework indicators.
