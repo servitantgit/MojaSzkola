@@ -64,17 +64,19 @@ internal fun parseHomeworkDate(raw: String): LocalDate? {
 }
 
 
-/** Links an assignment to a timetable lesson only when both its calendar date and subject match. */
+/** Links lesson-specific assignments by date, subject, and lesson number; legacy unnumbered records retain date/subject matching. */
 internal fun homeworkForLesson(
     items: List<LibrusHomework>,
     lessonDate: String,
-    lessonSubject: String
+    lessonSubject: String,
+    lessonNumber: Int? = null
 ): List<LibrusHomework> {
     val date = parseHomeworkDate(lessonDate) ?: return emptyList()
     val subject = lessonSubject.trim()
     if (subject.isBlank()) return emptyList()
     return items.filter { item ->
         parseHomeworkDate(item.date) == date &&
-            item.subject.trim().equals(subject, ignoreCase = true)
+            item.subject.trim().equals(subject, ignoreCase = true) &&
+            (item.lessonNumber == null || item.lessonNumber == lessonNumber)
     }
 }
