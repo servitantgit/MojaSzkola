@@ -1,6 +1,6 @@
 # NewUI — MojaSzkola redesign plan
 
-Status: **baseline audit completed; Stage 1 in progress; Stage 2 Home dashboard in progress**  
+Status: **Stage 2 Home and timetable refinements implemented; broader redesign in progress**  
 Branch: `main`  
 Purpose: persistent product and implementation context for the complete MojaSzkola interface redesign. Read this document before every NewUI task and update it after every implementation stage.
 
@@ -520,3 +520,11 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Added Polish and Ukrainian labels and unit tests for lesson-in-progress time boundaries and invalid times.
 - Changed files: `SchoolDashboardContent.kt`, `TimetableWeekPresentation.kt`, `TimetableWeekPresentationTest.kt`, `values/strings.xml`, `values-uk/strings.xml`.
 - Build/unit-test verification: pending CI. Real-device verification: not performed.
+
+
+### 2026-12-08 — Stage 2 release candidate 0.1.87
+
+- Prepared version `0.1.87` (versionCode `89`) with the Home daily summary and selected-day timetable timeline.
+- CI for the complete change set passed `assembleDebug` and `testDebugUnitTest` on commit `b4736eea3d5f529c2f7209c00d85902ada220423`.
+- Production release validation must still complete signed APK build, signature verification, and publication to the public releases repository.
+- Real-device visual verification remains outstanding.
