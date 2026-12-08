@@ -178,8 +178,7 @@ private fun AccountSettingsContent(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MojaSzkolaSectionHeading(stringResource(R.string.synchronization_label))
                 Text(
-                    restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
-                    else "Відображаються збережені на пристрої дані.",
+                    restoredStatus ?: stringResource(if (restoredLocally) R.string.restored_local_data else R.string.saved_data_display),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -293,12 +292,12 @@ private fun AccountSettingsContent(
                     FilterChip(
                         selected = selectedLanguage == AppLocale.POLISH,
                         onClick = { AppLocale.setLanguage(context, AppLocale.POLISH) },
-                        label = { Text("Polski") }
+                        label = { Text(stringResource(R.string.language_polish_native)) }
                     )
                     FilterChip(
                         selected = selectedLanguage == AppLocale.UKRAINIAN,
                         onClick = { AppLocale.setLanguage(context, AppLocale.UKRAINIAN) },
-                        label = { Text("Українська") }
+                        label = { Text(stringResource(R.string.language_ukrainian_native)) }
                     )
                 }
             }
@@ -511,7 +510,13 @@ private fun OverviewContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(if (restoredStatus?.contains("потрібен повторний вхід", ignoreCase = true) == true) "⚠️" else "☁️")
+            val needsReauthorization = restoredStatus != null && listOf(
+                R.string.librus_reauth_needed_local,
+                R.string.session_missing_local_available,
+                R.string.account_switched_reauth,
+                R.string.librus_reauth_local_kept
+            ).any { restoredStatus == context.getString(it) }
+            Text(if (needsReauthorization) "⚠️" else "☁️")
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     restoredStatus ?: stringResource(R.string.home_local_data_available),
@@ -762,7 +767,7 @@ private fun TimetableContent(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                additionalLessonsMessage = "Не вдалося завантажити додаткові заняття."
+                additionalLessonsMessage = context.getString(R.string.additional_lessons_load_failed)
             } finally {
                 additionalLessonsLoading = false
             }
@@ -782,7 +787,7 @@ private fun TimetableContent(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                additionalLessonsMessage = "Не вдалося зберегти додаткове заняття."
+                additionalLessonsMessage = context.getString(R.string.additional_lesson_save_failed)
             } finally {
                 additionalLessonsSaving = false
             }
@@ -831,7 +836,7 @@ private fun TimetableContent(
                 TextButton(
                     onClick = { onWeekChange(currentWeekStart) },
                     enabled = !loading && weekStart != currentWeekStart
-                ) { Text("Поточний тиждень", style = MaterialTheme.typography.labelSmall) }
+                ) { Text(stringResource(R.string.current_week), style = MaterialTheme.typography.labelSmall) }
             }
             OutlinedButton(
                 enabled = !loading,
@@ -845,7 +850,7 @@ private fun TimetableContent(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    timetableUpdatedAt?.let { "Останнє оновлення: ${formatFreshness(it)}" } ?: "Ще не оновлювалося",
+                    timetableUpdatedAt?.let { stringResource(R.string.last_update_prefix) + formatFreshness(it) } ?: stringResource(R.string.never_updated),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -875,7 +880,7 @@ private fun TimetableContent(
                 }
             }
         }
-        if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading) Text(stringResource(R.string.loading_timetable), color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
 
         Row(
@@ -909,7 +914,7 @@ private fun TimetableContent(
                     HorizontalDivider()
                     if (selectedLessons.isEmpty()) {
                         Text(
-                            "Шкільних уроків немає.",
+                            stringResource(R.string.no_school_lessons),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -935,7 +940,7 @@ private fun TimetableContent(
                             Column(Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(lesson.subject, fontWeight = FontWeight.Medium)
                                 val details = listOf(
-                                    lesson.room.takeIf { it.isNotBlank() }?.let { "Каб. $it" },
+                                    lesson.room.takeIf { it.isNotBlank() }?.let { stringResource(R.string.short_room_prefix) + it },
                                     lesson.teacher
                                 ).filterNotNull().joinToString(" · ")
                                 if (details.isNotBlank()) Text(
@@ -944,12 +949,12 @@ private fun TimetableContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (lesson.cancelled) Text(
-                                    "Скасовано",
+                                    stringResource(R.string.cancelled),
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 if (lesson.substitution) Text(
-                                    "Заміна · натисніть для деталей",
+                                    stringResource(R.string.substitution_details_hint),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.tertiary,
                                     fontWeight = FontWeight.SemiBold
@@ -962,7 +967,7 @@ private fun TimetableContent(
                                 Column(
                                     modifier = Modifier.semantics {
                                         contentDescription = linkedHomework.map {
-                                            if (it.kind == "exam") "Контрольна робота" else "Домашнє завдання"
+                                            if (it.kind == "exam") stringResource(R.string.test) else stringResource(R.string.homework)
                                         }.distinct().joinToString(", ")
                                     },
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -978,20 +983,20 @@ private fun TimetableContent(
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Додаткові заняття", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.additional_lessons), fontWeight = FontWeight.SemiBold)
                         TextButton(enabled = activeAccountId != null && !additionalLessonsLoading && !additionalLessonsSaving,
-                            onClick = { openAdditionalLessonEditor(null) }) { Text("Додати заняття") }
+                            onClick = { openAdditionalLessonEditor(null) }) { Text(stringResource(R.string.add_additional_lesson)) }
                     }
                     additionalLessonsMessage?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     if (additionalLessonsLoading) {
-                        Text("Завантаження…", style = MaterialTheme.typography.bodySmall,
+                        Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         val dayAdditionalLessons = additionalLessonsForWeekday(additionalLessons, selectedDay.dayOfWeek.value)
                         if (dayAdditionalLessons.isEmpty()) {
-                            Text("На цей день додаткових занять немає.", style = MaterialTheme.typography.bodySmall,
+                            Text(stringResource(R.string.no_additional_lessons), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         dayAdditionalLessons.forEach { lesson ->
@@ -1000,17 +1005,17 @@ private fun TimetableContent(
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(lesson.title, fontWeight = FontWeight.Medium)
-                                    Text("Учитель: ${lesson.teacher}", style = MaterialTheme.typography.bodySmall,
+                                    Text(stringResource(R.string.teacher_label) + lesson.teacher, style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("Місце: ${lesson.place}", style = MaterialTheme.typography.bodySmall,
+                                    Text(stringResource(R.string.place_label) + lesson.place, style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column {
                                     TextButton(enabled = !additionalLessonsSaving,
-                                        onClick = { openAdditionalLessonEditor(lesson) }) { Text("Змінити") }
+                                        onClick = { openAdditionalLessonEditor(lesson) }) { Text(stringResource(R.string.edit)) }
                                     TextButton(enabled = !additionalLessonsSaving,
                                         onClick = { persistAdditionalLessons(additionalLessons.filterNot { it.id == lesson.id }) }) {
-                                        Text("Видалити")
+                                        Text(stringResource(R.string.delete))
                                     }
                                 }
                             }
@@ -1022,10 +1027,10 @@ private fun TimetableContent(
     if (showAdditionalLessonDialog) {
         AlertDialog(
             onDismissRequest = { if (!additionalLessonsSaving) showAdditionalLessonDialog = false },
-            title = { Text(if (editingAdditionalLessonId == null) "Додати заняття" else "Редагувати заняття") },
+            title = { Text(stringResource(if (editingAdditionalLessonId == null) R.string.add_additional_lesson else R.string.edit_additional_lesson)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("День тижня", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.weekday), style = MaterialTheme.typography.labelMedium)
                     Box {
                         TextButton(onClick = { weekdayMenuExpanded = true }) {
                             Text(DayOfWeek.of(additionalLessonWeekday).getDisplayName(TextStyle.FULL, Locale.getDefault()))
@@ -1041,13 +1046,13 @@ private fun TimetableContent(
                     }
                     OutlinedTextField(value = additionalLessonTitle,
                         onValueChange = { additionalLessonTitle = it; additionalLessonFormError = null },
-                        label = { Text("Назва заняття") }, singleLine = true, enabled = !additionalLessonsSaving)
+                        label = { Text(stringResource(R.string.additional_lesson_title)) }, singleLine = true, enabled = !additionalLessonsSaving)
                     OutlinedTextField(value = additionalLessonTeacher,
                         onValueChange = { additionalLessonTeacher = it; additionalLessonFormError = null },
-                        label = { Text("Учитель") }, singleLine = true, enabled = !additionalLessonsSaving)
+                        label = { Text(stringResource(R.string.teacher)) }, singleLine = true, enabled = !additionalLessonsSaving)
                     OutlinedTextField(value = additionalLessonPlace,
                         onValueChange = { additionalLessonPlace = it; additionalLessonFormError = null },
-                        label = { Text("Місце проведення") }, singleLine = true, enabled = !additionalLessonsSaving)
+                        label = { Text(stringResource(R.string.place)) }, singleLine = true, enabled = !additionalLessonsSaving)
                     additionalLessonFormError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
@@ -1071,11 +1076,11 @@ private fun TimetableContent(
                                 else additionalLessons.map { if (it.id == lesson.id) lesson else it }
                             persistAdditionalLessons(updated)
                         }
-                    }) { Text("Зберегти") }
+                    }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
                 TextButton(enabled = !additionalLessonsSaving,
-                    onClick = { showAdditionalLessonDialog = false }) { Text("Скасувати") }
+                    onClick = { showAdditionalLessonDialog = false }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -1083,37 +1088,37 @@ private fun TimetableContent(
         val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
         AlertDialog(
             onDismissRequest = { selectedLesson = null },
-            title = { Text("Деталі уроку") },
+            title = { Text(stringResource(R.string.lesson_details)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        listOf(lesson.number?.let { "Урок №$it" }, formatDay(lesson.date),
+                        listOf(lesson.number?.let { stringResource(R.string.lesson_number_prefix) + it }, formatDay(lesson.date),
                             listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–").takeIf { it.isNotBlank() })
                             .filterNotNull().joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("Предмет: ${lesson.subject}")
-                    Text("Учитель: ${lesson.teacher.ifBlank { "Не вказано" }}")
-                    Text("Кабінет: ${lesson.room.ifBlank { "Не вказано" }}")
-                    if (lesson.cancelled) Text("Скасовано", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.subject_prefix) + lesson.subject)
+                    Text(stringResource(R.string.teacher_label) + lesson.teacher.ifBlank { stringResource(R.string.not_specified) })
+                    Text(stringResource(R.string.room_label) + lesson.room.ifBlank { stringResource(R.string.not_specified) })
+                    if (lesson.cancelled) Text(stringResource(R.string.cancelled), color = MaterialTheme.colorScheme.error)
                     if (lesson.substitution) {
                         HorizontalDivider()
-                        Text("БУЛО", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Предмет: ${lesson.originalSubject ?: "Не вказано"}")
-                        Text("Учитель: ${lesson.originalTeacher ?: "Не вказано"}")
-                        Text("Кабінет: ${lesson.originalRoom ?: "Не вказано"}")
-                        Text("СТАЛО", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
-                        lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { Text("Примітка: $it") }
+                        Text(stringResource(R.string.was), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.subject_prefix) + (lesson.originalSubject ?: stringResource(R.string.not_specified)))
+                        Text(stringResource(R.string.teacher_label) + (lesson.originalTeacher ?: stringResource(R.string.not_specified)))
+                        Text(stringResource(R.string.room_label) + (lesson.originalRoom ?: stringResource(R.string.not_specified)))
+                        Text(stringResource(R.string.now), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { Text(stringResource(R.string.note_label) + it) }
                     }
                     if (linkedHomework.isNotEmpty()) {
                         HorizontalDivider()
-                        Text("Завдання до цього уроку", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.lesson_assignments), fontWeight = FontWeight.SemiBold)
                         linkedHomework.forEachIndexed { index, item ->
                             if (index > 0) HorizontalDivider()
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(if (item.kind == "exam") "📝" else "✏️")
-                                Text(if (item.kind == "exam") "Контрольна робота" else "Домашнє завдання",
+                                Text(if (item.kind == "exam") stringResource(R.string.test) else stringResource(R.string.homework),
                                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             }
                             Text(item.text, style = MaterialTheme.typography.bodyMedium)
@@ -1122,14 +1127,14 @@ private fun TimetableContent(
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             item.teacher.takeIf { it.isNotBlank() }?.let {
-                                Text("Учитель: $it", style = MaterialTheme.typography.bodySmall,
+                                Text(stringResource(R.string.teacher_label) + it, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedLesson = null }) { Text("Закрити") } }
+            confirmButton = { TextButton(onClick = { selectedLesson = null }) { Text(stringResource(R.string.close)) } }
         )
     }
 }
@@ -1150,23 +1155,23 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     val today = LocalDate.now()
     val workWeek = currentWorkWeekRange(today)
     val visibleGrades = if (onlyCurrentWorkWeek) filterGradesAddedInCurrentWorkWeek(grades, today) else grades
-    val subjectRows = visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap()
+    val subjectRows = visibleGrades.groupBy { it.subject.ifBlank { stringResource(R.string.other_subject) } }.toSortedMap()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.grades_by_subject))
         FilterChip(
             selected = onlyCurrentWorkWeek,
             onClick = { onlyCurrentWorkWeek = !onlyCurrentWorkWeek },
-            label = { Text("Додані цього тижня") }
+            label = { Text(stringResource(R.string.added_this_week)) }
         )
         if (onlyCurrentWorkWeek) {
             Text(
-                "Період: ${workWeek.start.format(DateTimeFormatter.ofPattern("dd.MM"))} – ${workWeek.end.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
+                stringResource(R.string.period_prefix) + "${workWeek.start.format(DateTimeFormatter.ofPattern("dd.MM"))} – ${workWeek.end.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        if (loading) Text("Завантаження оцінок…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading) Text(stringResource(R.string.loading_grades), color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && visibleGrades.isEmpty() && status.isNullOrBlank()) {
             MojaSzkolaEmptyState(stringResource(if (onlyCurrentWorkWeek) R.string.current_week_grades_none else R.string.grades_not_found))
@@ -1182,14 +1187,14 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                             Modifier.width(124.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 .padding(horizontal = 8.dp, vertical = 10.dp)
                         ) {
-                            Text("Предмет", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.subject), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         }
                         Box(
                             Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 .padding(horizontal = 8.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                "Оцінки · від старих до нових",
+                                stringResource(R.string.grades_oldest_first),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1247,7 +1252,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
             onDismissRequest = { selectedGrade = null },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(grade.subject.ifBlank { "Оцінка" }, modifier = Modifier.weight(1f))
+                    Text(grade.subject.ifBlank { stringResource(R.string.grade) }, modifier = Modifier.weight(1f))
                     val (gradeBackground, gradeForeground) = gradeColors(grade)
                     Box(
                         Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -1259,15 +1264,15 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Дата: ${grade.date.ifBlank { "Не вказано" }}")
-                    Text("Тип: ${grade.category.ifBlank { grade.sourceType }}")
-                    if (grade.semester.isNotBlank()) Text("Семестр: ${grade.semester}")
-                    Text("Автор / учитель: ${grade.teacher.ifBlank { "Не вказано" }}")
-                    if (grade.comment.isNotBlank()) Text("Коментар: ${grade.comment}")
+                    Text(stringResource(R.string.date_label) + grade.date.ifBlank { stringResource(R.string.not_specified) })
+                    Text(stringResource(R.string.type_label) + grade.category.ifBlank { grade.sourceType })
+                    if (grade.semester.isNotBlank()) Text(stringResource(R.string.semester_label) + grade.semester)
+                    Text(stringResource(R.string.author_teacher_label) + grade.teacher.ifBlank { stringResource(R.string.not_specified) })
+                    if (grade.comment.isNotBlank()) Text(stringResource(R.string.comment_label) + grade.comment)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedGrade = null }) { Text("Закрити") }
+                TextButton(onClick = { selectedGrade = null }) { Text(stringResource(R.string.close)) }
             }
         )
     }
@@ -1320,7 +1325,7 @@ private fun HomeworkContent(
         selectedItems,
         nearestFirst = selectedKind == "exam" && examsNearestFirst
     )
-    val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
+    val title = if (selectedKind == "homework") stringResource(R.string.homework_title) else stringResource(R.string.exams_title)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.homework_and_exams))
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1329,7 +1334,7 @@ private fun HomeworkContent(
                 onClick = { examsNearestFirst = !examsNearestFirst },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (examsNearestFirst) "Сортування: найближчі першими" else "Сортування: найдальші першими")
+                Text(stringResource(if (examsNearestFirst) R.string.sort_nearest_first else R.string.sort_farthest_first))
             }
         }
         if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1340,8 +1345,7 @@ private fun HomeworkContent(
         sections.currentAndFuture.forEach { item -> HomeworkItemCard(item) }
         if (sections.past.isNotEmpty()) {
             TextButton(onClick = { showPast = !showPast }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (showPast) "Згорнути минулі (${sections.past.size})"
-                    else "Показати минулі (${sections.past.size})")
+                Text(pluralStringResource(if (showPast) R.plurals.collapse_past_count else R.plurals.show_past_count, sections.past.size, sections.past.size))
             }
             if (showPast) sections.past.forEach { item -> HomeworkItemCard(item, past = true) }
         }
@@ -1414,9 +1418,9 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
                     Text(if (item.kind == "exam") "📝" else "✏️", style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.ExtraBold,
+                    Text(item.subject.ifBlank { stringResource(R.string.other_subject) }, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.fillMaxWidth())
-                    Text(if (item.kind == "exam") "Контрольна робота" else "Домашнє завдання",
+                    Text(if (item.kind == "exam") stringResource(R.string.test) else stringResource(R.string.homework),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 formatHomeworkDateParts(item.date)?.let { (date, weekday) ->
@@ -1437,7 +1441,7 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
                 Text(listOf(item.category, item.time).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (item.teacher.isNotBlank()) Text("Учитель: ${item.teacher}", style = MaterialTheme.typography.bodySmall,
+            if (item.teacher.isNotBlank()) Text(stringResource(R.string.teacher_label) + item.teacher, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
