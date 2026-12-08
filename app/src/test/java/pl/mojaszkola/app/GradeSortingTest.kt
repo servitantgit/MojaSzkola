@@ -158,6 +158,7 @@ class GradeSortingTest {
             put("EndSchoolYear", JsonPrimitive("2027-06-25"))
         })
         assertEquals("2", gradeSemesterKey(grade("outside-year", "2027-08-01").copy(semester = "2"), metadata))
+        assertEquals("1", gradeSemesterKey(grade("undated-with-boundary", "").copy(semester = "1"), metadata))
     }
 
     private fun grade(id: String, date: String, addedDate: String = "") = LibrusGrade(
