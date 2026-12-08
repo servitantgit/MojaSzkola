@@ -316,6 +316,8 @@
     <string name="home_shortcut_announcements">Оголошення</string>
     <string name="home_shortcut_mailbox">Пошта</string>
     <string name="home_today_schedule">Сьогоднішній розклад</string>
+    <string name="home_current_lesson">ЗАРАЗ</string>
+    <string name="home_upcoming_lessons">Наступні уроки</string>
     <string name="home_no_lessons">На сьогодні уроків у кеші немає.</string>
     <string name="home_no_upcoming_lessons">Усі сьогоднішні уроки вже завершилися.</string>
     <string name="home_lesson_details_missing">Деталі недоступні</string>
