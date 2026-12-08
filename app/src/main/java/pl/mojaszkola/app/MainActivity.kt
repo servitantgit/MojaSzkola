@@ -23,10 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
@@ -47,7 +43,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -78,64 +73,10 @@ import pl.mojaszkola.app.update.AppUpdateContent
 import pl.mojaszkola.app.update.AppUpdateDownloadState
 import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
+import pl.mojaszkola.app.design.MojaSzkolaTheme
 
-
-private fun blendThemeColor(base: Color, tint: Color, amount: Float): Color = Color(
-    red = base.red + (tint.red - base.red) * amount,
-    green = base.green + (tint.green - base.green) * amount,
-    blue = base.blue + (tint.blue - base.blue) * amount,
-    alpha = base.alpha + (tint.alpha - base.alpha) * amount
-)
-
-private fun childColorScheme(base: ColorScheme, option: ChildThemeColor, darkTheme: Boolean): ColorScheme {
-    val accent = if (darkTheme) option.darkAccent else option.lightAccent
-    val onAccent = if (darkTheme) Color(0xFF17202B) else Color.White
-    return base.copy(
-        primary = accent,
-        onPrimary = onAccent,
-        primaryContainer = blendThemeColor(base.primaryContainer, accent, if (darkTheme) 0.34f else 0.22f),
-        onPrimaryContainer = base.onSurface,
-        secondary = accent,
-        onSecondary = onAccent,
-        secondaryContainer = blendThemeColor(base.surfaceVariant, accent, 0.22f),
-        onSecondaryContainer = base.onSurface,
-        background = blendThemeColor(base.background, accent, if (darkTheme) 0.075f else 0.055f),
-        surface = blendThemeColor(base.surface, accent, if (darkTheme) 0.055f else 0.035f),
-        surfaceVariant = blendThemeColor(base.surfaceVariant, accent, if (darkTheme) 0.16f else 0.11f),
-        outline = blendThemeColor(base.outline, accent, 0.2f),
-        surfaceTint = accent
-    )
-}
 
 private fun childThemePreferenceKey(accountId: String): String = "child_theme_$accountId"
-
-private val MojaSzkolaColorScheme = lightColorScheme(
-    primary = Color(0xFF586AF5), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8EBFF), onPrimaryContainer = Color(0xFF26347F),
-    secondary = Color(0xFF3FAF91), onSecondary = Color.White,
-    tertiary = Color(0xFFE99455),
-    background = Color(0xFFF4F6FC), onBackground = Color(0xFF1D2943),
-    surface = Color.White, onSurface = Color(0xFF1D2943),
-    surfaceVariant = Color(0xFFEDF0F7), onSurfaceVariant = Color(0xFF78839B),
-    outline = Color(0xFFDCE2EF), error = Color(0xFFD95F66)
-)
-private val MojaSzkolaDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFADB7FF), onPrimary = Color(0xFF17245F),
-    primaryContainer = Color(0xFF35447F), onPrimaryContainer = Color(0xFFE2E6FF),
-    secondary = Color(0xFF80D8BC), onSecondary = Color(0xFF063B2D),
-    secondaryContainer = Color(0xFF205846), onSecondaryContainer = Color(0xFFB8F2DC),
-    tertiary = Color(0xFFFFB978), onTertiary = Color(0xFF492400),
-    tertiaryContainer = Color(0xFF70451F), onTertiaryContainer = Color(0xFFFFDCC0),
-    background = Color(0xFF111522), onBackground = Color(0xFFE8ECF7),
-    surface = Color(0xFF191F2E), onSurface = Color(0xFFE8ECF7),
-    surfaceVariant = Color(0xFF252D40), onSurfaceVariant = Color(0xFFB0BAD0),
-    outline = Color(0xFF414B62), error = Color(0xFFFFB4AB)
-)
-private val MojaSzkolaShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(19.dp),
-    large = RoundedCornerShape(26.dp)
-)
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) { super.attachBaseContext(AppLocale.wrap(newBase)) }
@@ -573,9 +514,7 @@ private fun MojaSzkolaApp(
         }
     }
 
-    val baseColorScheme = if (darkTheme) MojaSzkolaDarkColorScheme else MojaSzkolaColorScheme
-    val activeColorScheme = childColorScheme(baseColorScheme, ChildThemePalette.resolve(childThemeColorId), darkTheme)
-    MaterialTheme(colorScheme = activeColorScheme, shapes = MojaSzkolaShapes) {
+    MojaSzkolaTheme(darkTheme = darkTheme, childThemeColorId = childThemeColorId) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
                 topBar = {
