@@ -324,3 +324,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The authenticated top app bar may be extracted as a presentation component, but active account/session state, account switching, and locale persistence must remain owned by the app layer. Keep the system status-bar inset and existing top-bar dimensions unless a separate visual redesign explicitly changes them.
 
 - Use shared spacing, shape, typography, elevation, and icon-size tokens from the design package for new or migrated Compose UI. Do not silently change existing visual values while extracting tokens.
+
+
+## Localization and accessibility audit
+
+- Do not add user-facing strings directly to Compose UI. Add or reuse matching resources in both values/strings.xml and values-uk/strings.xml.
+- Use Android plural resources for count-dependent phrases; do not concatenate translated prefixes/suffixes around counts.
+- Accessibility content descriptions must be localized using the active app locale.
+- Never derive account/session state by searching a translated display string for one language's phrase. Use typed state, or compare against all relevant localized resource values when a state model cannot yet be passed through.
+- Before marking a UI migration stage complete, scan the affected Compose files for hardcoded Polish/Ukrainian copy and verify both locale resource sets have matching keys.
