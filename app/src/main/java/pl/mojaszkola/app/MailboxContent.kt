@@ -64,6 +64,8 @@ internal fun MailboxContent(
     onLoadDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
     onLoadCachedMessages: suspend (String, Boolean) -> List<LibrusMessageSummary>?,
     onLoadCachedDetail: suspend (String, String, Boolean) -> LibrusMessageDetail?,
+    onCachedMessagesFresh: suspend (String, Boolean) -> Boolean,
+    onCachedDetailFresh: suspend (String, String, Boolean) -> Boolean,
     onLoadReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
     onLoadReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
     onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult
@@ -92,7 +94,7 @@ internal fun MailboxContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    suspend fun loadMessages() {
+    suspend fun loadMessages(forceRefresh: Boolean = false) {
         val id = accountId
         if (id.isNullOrBlank()) {
             status = "Nie wybrano konta Librus."
@@ -111,6 +113,12 @@ internal fun MailboxContent(
             if (cached != null) {
                 hasCachedSnapshot = true
                 messages = cached
+                if (!forceRefresh && onCachedMessagesFresh(id, sent)) {
+                    status = if (cached.isEmpty()) {
+                        if (sent) "Folder wysłanych wiadomości jest pusty." else "Skrzynka odbiorcza jest pusta."
+                    } else null
+                    return
+                }
             }
             when (val result = if (sent) onLoadSent(id) else onLoadInbox(id)) {
                 is LibrusMessagesInboxResult.Success -> {
@@ -186,7 +194,7 @@ internal fun MailboxContent(
             }, label = { Text("Wysłane") })
             Spacer(Modifier.weight(1f))
             IconButton(
-                onClick = { if (!loading) scope.launch { loadMessages() } },
+                onClick = { if (!loading) scope.launch { loadMessages(forceRefresh = true) } },
                 enabled = !loading
             ) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.mail_refresh))
@@ -222,7 +230,10 @@ internal fun MailboxContent(
                     scope.launch {
                         try {
                             val cachedDetail = onLoadCachedDetail(accountId.orEmpty(), message.id, sent)
-                            if (cachedDetail != null) detail = cachedDetail
+                            if (cachedDetail != null) {
+                                detail = cachedDetail
+                                if (onCachedDetailFresh(accountId.orEmpty(), message.id, sent)) return@launch
+                            }
                             when (val result = onLoadDetail(accountId.orEmpty(), message.id, sent)) {
                                 is LibrusMessagesDetailResult.Success -> {
                                     detail = result.detail

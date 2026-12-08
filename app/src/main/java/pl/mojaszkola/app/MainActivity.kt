@@ -202,6 +202,12 @@ class MainActivity : ComponentActivity() {
                 onLoadCachedMessageDetail = { accountId, messageId, sent ->
                     withContext(Dispatchers.IO) { container.loadCachedLibrusMessageDetail(accountId, messageId, sent) }
                 },
+                onCachedMessagesFresh = { accountId, sent ->
+                    withContext(Dispatchers.IO) { container.isCachedLibrusMessagesFresh(accountId, sent) }
+                },
+                onCachedMessageDetailFresh = { accountId, messageId, sent ->
+                    withContext(Dispatchers.IO) { container.isCachedLibrusMessageDetailFresh(accountId, messageId, sent) }
+                },
                 onLoadMessageReceiverGroups = { accountId ->
                     withContext(Dispatchers.IO) { container.loadLibrusMessageReceiverGroups(accountId) }
                 },
@@ -268,6 +274,8 @@ private fun MojaSzkolaApp(
     onLoadMessageDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
     onLoadCachedMessages: suspend (String, Boolean) -> List<pl.mojaszkola.app.protocol.LibrusMessageSummary>?,
     onLoadCachedMessageDetail: suspend (String, String, Boolean) -> pl.mojaszkola.app.protocol.LibrusMessageDetail?,
+    onCachedMessagesFresh: suspend (String, Boolean) -> Boolean,
+    onCachedMessageDetailFresh: suspend (String, String, Boolean) -> Boolean,
     onLoadMessageReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
     onLoadMessageReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
     onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult,
@@ -763,6 +771,8 @@ private fun MojaSzkolaApp(
                         onLoadMessageDetail = onLoadMessageDetail,
                         onLoadCachedMessages = onLoadCachedMessages,
                         onLoadCachedMessageDetail = onLoadCachedMessageDetail,
+                        onCachedMessagesFresh = onCachedMessagesFresh,
+                        onCachedMessageDetailFresh = onCachedMessageDetailFresh,
                         onLoadMessageReceiverGroups = onLoadMessageReceiverGroups,
                         onLoadMessageReceivers = onLoadMessageReceivers,
                         onSendMessage = onSendMessage,

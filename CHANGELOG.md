@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Add encrypted account-scoped mailbox caching for Inbox, Sent, and opened message details. Mailbox screens display saved data first and refresh from Librus afterward; cached content remains visible when refresh fails. Manual refresh still contacts Librus.
+- Add encrypted account-scoped mailbox caching for Inbox, Sent, and opened message details. Mailbox screens display saved data first, skip automatic requests for five minutes after a successful refresh, and retain cached content when refresh fails. Manual refresh bypasses the freshness window and contacts Librus.
 
 ## [0.1.82] - 2026-12-07
 

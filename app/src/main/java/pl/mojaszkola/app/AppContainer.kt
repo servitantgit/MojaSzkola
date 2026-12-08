@@ -50,6 +50,7 @@ import pl.mojaszkola.app.protocol.LibrusMessageFolder
 import pl.mojaszkola.app.protocol.LibrusMessageSummary
 import pl.mojaszkola.app.protocol.LibrusMessageDetail
 import pl.mojaszkola.app.protocol.LibrusMessagesCacheCodec
+import pl.mojaszkola.app.protocol.LibrusMessagesCacheFreshness
 import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
 import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
@@ -389,6 +390,20 @@ class AppContainer(
             mailboxCache(accountId).read("messages", mailboxDetailCacheKey(messageId, sent))
                 ?.let(LibrusMessagesCacheCodec::decodeDetail)
         }.getOrNull()
+
+    fun isCachedLibrusMessagesFresh(accountId: String, sent: Boolean): Boolean =
+        runCatching {
+            val key = if (sent) "sent" else "inbox"
+            LibrusMessagesCacheFreshness.isFresh(mailboxCache(accountId).updatedAt("messages", key), System.currentTimeMillis())
+        }.getOrDefault(false)
+
+    fun isCachedLibrusMessageDetailFresh(accountId: String, messageId: String, sent: Boolean): Boolean =
+        runCatching {
+            LibrusMessagesCacheFreshness.isFresh(
+                mailboxCache(accountId).updatedAt("messages", mailboxDetailCacheKey(messageId, sent)),
+                System.currentTimeMillis()
+            )
+        }.getOrDefault(false)
 
     private fun cacheLibrusMessages(accountId: String, sent: Boolean, messages: List<LibrusMessageSummary>) {
         runCatching {

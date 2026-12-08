@@ -29,6 +29,16 @@ class LibrusMessagesCacheCodecTest {
     )
 
     @Test
+    fun freshnessWindowAvoidsRequestsUntilCacheExpires() {
+        val now = 1_000_000L
+        assertEquals(true, LibrusMessagesCacheFreshness.isFresh(now, now))
+        assertEquals(true, LibrusMessagesCacheFreshness.isFresh(now, now + LibrusMessagesCacheFreshness.MAX_AGE_MILLIS))
+        assertEquals(false, LibrusMessagesCacheFreshness.isFresh(now, now + LibrusMessagesCacheFreshness.MAX_AGE_MILLIS + 1))
+        assertEquals(false, LibrusMessagesCacheFreshness.isFresh(null, now))
+        assertEquals(false, LibrusMessagesCacheFreshness.isFresh(now + 1, now))
+    }
+
+    @Test
     fun summariesAndDetailsRoundTripInSeparateAccountScopedKeys() {
         val storage = Storage()
         val base = EncryptedModuleCache(storage, Cipher())
