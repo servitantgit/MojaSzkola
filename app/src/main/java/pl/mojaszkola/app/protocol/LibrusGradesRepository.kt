@@ -52,6 +52,7 @@ class LibrusGradesRepository(
         val visited = mutableSetOf<String>()
         val rawGrades = mutableListOf<JsonObject>()
         val subjectNames = mutableMapOf<String, String>()
+        val teacherNames = mutableMapOf<String, String>()
         var current = first
         var pages = 0
         val maxPages = endpoint.pagination?.maxPages ?: DEFAULT_MAX_PAGES
@@ -79,12 +80,14 @@ class LibrusGradesRepository(
                 (raw as? JsonObject)?.let(rawGrades::add)
             }
             collectSubjects(collection.resources, subjectNames)
+            collectPeople(collection.resources, teacherNames)
             pages++
             val next = nextPageUrl(root)
             if (next == null) {
                 loadSubjectDirectory(subjectNames)
-                val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames) }
-                val result = loadAdditionalSources(standard, pages, subjectNames)
+                loadPeopleDirectory(teacherNames)
+                val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames, teacherNames) }
+                val result = loadAdditionalSources(standard, pages, subjectNames, teacherNames)
                 if (result is LibrusGradesResult.Success) {
                     runCatching { cache?.write(LibrusGradesCacheSnapshot(result.grades, result.pageCount)) }
                 }
@@ -113,7 +116,8 @@ class LibrusGradesRepository(
     private fun loadAdditionalSources(
         standard: List<LibrusGrade>,
         pageCount: Int,
-        subjectNames: Map<String, String>
+        subjectNames: Map<String, String>,
+        teacherNames: Map<String, String>
     ): LibrusGradesResult {
         val grades = standard.toMutableList()
         val units = executeEndpoint("units")
@@ -123,20 +127,20 @@ class LibrusGradesRepository(
         } ?: GradeUnitFlags(null, null)
 
         if (flags.point == true) {
-            val result = loadSource("grades-point", "point", subjectNames)
+            val result = loadSource("grades-point", "point", subjectNames, teacherNames)
             if (result.unauthorized) return LibrusGradesResult.Unauthorized
             result.grades.forEach(grades::add)
         }
         if (flags.descriptive == true) {
-            val result = loadSource("grades-descriptive", "descriptive", subjectNames)
+            val result = loadSource("grades-descriptive", "descriptive", subjectNames, teacherNames)
             if (result.unauthorized) return LibrusGradesResult.Unauthorized
             result.grades.forEach(grades::add)
         }
-        val text = loadSource("grades-text", "text", subjectNames)
+        val text = loadSource("grades-text", "text", subjectNames, teacherNames)
         if (text.unauthorized) return LibrusGradesResult.Unauthorized
         text.grades.forEach(grades::add)
 
-        val behaviour = loadSource("grades-behaviour", "behaviour", subjectNames)
+        val behaviour = loadSource("grades-behaviour", "behaviour", subjectNames, teacherNames)
         if (behaviour.unauthorized) return LibrusGradesResult.Unauthorized
         behaviour.grades.forEach(grades::add)
 
@@ -177,7 +181,8 @@ class LibrusGradesRepository(
     private fun loadSource(
         endpointId: String,
         sourceType: String,
-        directorySubjects: Map<String, String>
+        directorySubjects: Map<String, String>,
+        directoryTeachers: Map<String, String>
     ): AdditionalSourceResult {
         val response = executeEndpoint(endpointId) ?: return AdditionalSourceResult()
         if (response.statusCode == 401) return AdditionalSourceResult(unauthorized = true)
@@ -191,6 +196,8 @@ class LibrusGradesRepository(
             ?: return AdditionalSourceResult()
         val subjects = directorySubjects.toMutableMap()
         collectSubjects((root as? JsonObject)?.get("Resources") as? JsonObject, subjects)
+        val teachers = directoryTeachers.toMutableMap()
+        collectPeople((root as? JsonObject)?.get("Resources") as? JsonObject, teachers)
 
         val pointCategories = if (sourceType == "point" && collection.isNotEmpty()) {
             loadPointGradeCategories()
@@ -211,7 +218,7 @@ class LibrusGradesRepository(
         val parsed = collection.mapNotNull { raw ->
             val item = raw as? JsonObject ?: return@mapNotNull null
             parseAdditionalGrade(
-                item, sourceType, subjects, categoryNames, commentNames,
+                item, sourceType, subjects, categoryNames, commentNames, teachers,
                 pointCategories.mapValues { it.value.maxPoints }
             )
         }
@@ -233,6 +240,37 @@ class LibrusGradesRepository(
             val id = item.string("Id") ?: item.string("id") ?: return@forEach
             val name = item.string("Name") ?: item.string("name") ?: item.string("Short")
             if (!name.isNullOrBlank()) target[id] = name
+        }
+    }
+
+    /** Resolves author/teacher IDs returned by grade endpoints through Librus Users. */
+    private fun loadPeopleDirectory(target: MutableMap<String, String>) {
+        val response = executeEndpoint("users") ?: return
+        if (response.statusCode !in 200..299 ||
+            response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) return
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } ?: return
+        val values = extractNamedCollection(root, listOf("Users", "users", "Teachers", "Items")) ?: return
+        collectPeople(values, target)
+    }
+
+    private fun collectPeople(resources: JsonObject?, target: MutableMap<String, String>) {
+        if (resources == null) return
+        collectPeople(resources["Users"] ?: resources["users"] ?: resources["Teachers"], target)
+    }
+
+    private fun collectPeople(collection: JsonElement?, target: MutableMap<String, String>) {
+        val values = when (collection) {
+            is JsonArray -> collection.toList()
+            is JsonObject -> collection.values.toList()
+            else -> emptyList()
+        }
+        values.forEach { element ->
+            val item = element as? JsonObject ?: return@forEach
+            val id = item.string("Id") ?: item.string("id") ?: return@forEach
+            val fullName = listOf(item.string("FirstName"), item.string("LastName"))
+                .filterNotNull().filter(String::isNotBlank).joinToString(" ")
+                .ifBlank { item.string("Name") ?: item.string("name").orEmpty() }
+            if (fullName.isNotBlank()) target[id] = fullName
         }
     }
 
@@ -301,6 +339,7 @@ class LibrusGradesRepository(
         subjects: Map<String, String>,
         categories: Map<String, String>,
         comments: Map<String, String>,
+        directoryTeachers: Map<String, String>,
         pointCategoryMaxPoints: Map<String, Double?>
     ): LibrusGrade? {
         if (sourceType == "text" && item["ShowInGradesView"] == JsonPrimitive(false)) return null
@@ -363,12 +402,7 @@ class LibrusGradesRepository(
         val addedDate = normalizeAdditionalDate(
             item.string("AddDate") ?: item.string("AddedDate") ?: item.string("Created") ?: item.string("CreatedAt").orEmpty()
         )
-        val teacherValue = item["Teacher"] ?: item["AddedBy"] ?: item["Author"]
-        val teacher = when (teacherValue) {
-            is JsonObject -> teacherValue.personName()
-            is JsonPrimitive -> teacherValue.content
-            else -> ""
-        }
+        val teacher = resolvePersonName(item, directoryTeachers)
         val pointValue = if (sourceType == "point") item.number("GradeValue") else null
         val maxPoints = categoryId?.let(pointCategoryMaxPoints::get)
         val percentage = if (pointValue != null && maxPoints != null &&
@@ -445,7 +479,7 @@ class LibrusGradesRepository(
         }
     }
 
-    private fun parseGrade(item: JsonObject, subjects: Map<String, String>): LibrusGrade? {
+    private fun parseGrade(item: JsonObject, subjects: Map<String, String>, teachers: Map<String, String>): LibrusGrade? {
         val raw = item["Grade"] ?: item["grade"] ?: item["Value"] ?: item["value"] ?:
             item["GradeValue"] ?: item["Number"] ?: item["Symbol"] ?: item["Text"] ?: item["Name"] ?: return null
         val value = when (raw) {
@@ -478,12 +512,7 @@ class LibrusGradesRepository(
             is JsonPrimitive -> categoryValue.content
             else -> ""
         }.trim()
-        val teacherValue = item["Teacher"] ?: item["AddedBy"] ?: item["Author"]
-        val teacher = when (teacherValue) {
-            is JsonObject -> teacherValue.personName()
-            is JsonPrimitive -> teacherValue.content
-            else -> ""
-        }.trim()
+        val teacher = resolvePersonName(item, teachers).trim()
         val commentValue = item["Comment"] ?: item["Comments"] ?: item["Description"]
         val comment = when (commentValue) {
             is JsonObject -> commentValue.string("Content") ?: commentValue.string("Text") ?: commentValue.string("Name").orEmpty()
@@ -524,11 +553,21 @@ class LibrusGradesRepository(
     private fun JsonObject.number(key: String): Double? =
         string(key)?.replace(',', '.')?.toDoubleOrNull()
 
-    private fun JsonObject.personName(): String {
-        val first = string("FirstName").orEmpty()
-        val last = string("LastName").orEmpty()
-        return listOf(first, last).filter(String::isNotBlank).joinToString(" ")
-            .ifBlank { string("Name") ?: string("name").orEmpty() }
+    private fun resolvePersonName(item: JsonObject, directory: Map<String, String>): String {
+        val ref = listOf("Teacher", "AddedBy", "Author", "AddedByUser", "CreatedBy", "User")
+            .firstNotNullOfOrNull { key -> item[key]?.takeUnless { it is JsonNull } }
+            ?: return ""
+        return when (ref) {
+            is JsonPrimitive -> directory[ref.content] ?: ref.content
+            is JsonObject -> {
+                val first = ref.string("FirstName").orEmpty()
+                val last = ref.string("LastName").orEmpty()
+                listOf(first, last).filter(String::isNotBlank).joinToString(" ")
+                    .ifBlank { ref.string("Name") ?: ref.string("name") ?:
+                        (ref.string("Id") ?: ref.string("id"))?.let(directory::get).orEmpty() }
+            }
+            else -> ""
+        }
     }
 
     companion object {
