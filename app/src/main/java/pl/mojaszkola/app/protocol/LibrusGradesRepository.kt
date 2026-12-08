@@ -558,13 +558,19 @@ class LibrusGradesRepository(
             .firstNotNullOfOrNull { key ->
                 val ref = item[key]?.takeUnless { it is JsonNull } ?: return@firstNotNullOfOrNull null
                 val name = when (ref) {
-                    is JsonPrimitive -> directory[ref.content] ?: ref.content
+                    is JsonPrimitive -> {
+                        val raw = ref.content.trim()
+                        val id = raw.trimEnd('/').substringAfterLast('/')
+                        directory[raw] ?: directory[id] ?: raw
+                    }
                     is JsonObject -> {
                         val first = ref.string("FirstName").orEmpty()
                         val last = ref.string("LastName").orEmpty()
-                        listOf(first, last).filter(String::isNotBlank).joinToString(" ")
-                            .ifBlank { ref.string("Name") ?: ref.string("name") ?:
-                                (ref.string("Id") ?: ref.string("id"))?.let(directory::get).orEmpty() }
+                        val embeddedName = listOf(first, last).filter(String::isNotBlank).joinToString(" ")
+                            .ifBlank { ref.string("Name").orEmpty().ifBlank { ref.string("name").orEmpty() } }
+                        embeddedName.ifBlank {
+                            (ref.string("Id") ?: ref.string("id"))?.let(directory::get).orEmpty()
+                        }
                     }
                     else -> ""
                 }
