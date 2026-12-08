@@ -289,7 +289,7 @@ Use real cached data and explicit empty states. Do not invent production school 
 - Material typography defaults are now explicit in MojaSzkolaTypographyTokens, retaining the Material 3 defaults while establishing a single owner for future typography decisions.
 - Added shared MojaSzkolaSectionHeading and MojaSzkolaEmptyState primitives and moved the primary six-destination navigation bar into design/MojaSzkolaNavigationBar.kt.
 - Navigation labels now use localized Polish/Ukrainian string resources instead of fixed Ukrainian literals. A few adjacent Grades/Tasks headings and empty-state messages now use the existing localized resources.
-- Remaining in Stage 1: define elevation and icon conventions, extract/settle the full authenticated app shell and top app bar, and complete a broader localization/accessibility audit on representative screens.
+- Remaining in Stage 1: define elevation and icon conventions, settle the outer Scaffold/content shell (which still owns the screen layout in MainActivity), and complete a broader localization/accessibility audit on representative screens.
 
 ### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
@@ -413,9 +413,19 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 ### 2026-12-08 — Stage 1 shared components and navigation
 
 - Added shared section-heading and empty-state Compose primitives under the design package; dashboard/settings destinations now consume them.
-- Extracted the six-destination primary navigation bar into the design package while preserving destination indices and selection callbacks.
+- Extracted the six-destination primary navigation bar and authenticated top app bar into the design package while preserving destination indices, account selection, language switching, and callbacks.
 - Replaced hardcoded Ukrainian primary-navigation labels with existing Polish/Ukrainian resources. Also localized the adjacent Grades and Tasks section headings and empty-state messages using existing resources.
 - Made Material 3 typography defaults explicit in the shared theme. No typography values were changed.
 - No account/session, navigation-state ownership, sync, mailbox, cache, or protocol behavior was changed.
 - Verification: user confirmed the previous CI run was green; CI for these subsequent commits must also pass before this step is treated as build-verified. No real-device visual verification has been performed.
 - Stage 1 remains in progress: full app-shell/top-bar extraction, elevation/icon conventions, and broader localization/accessibility audit remain.
+
+
+### 2026-12-08 — Stage 1 authenticated top bar extraction
+
+- Moved the authenticated top app bar and its account/language dropdown presentation into design/MojaSzkolaTopBar.kt.
+- Account registry, active-account state, session switching, locale persistence, and callbacks remain owned by MainActivity. The extracted component owns only transient dropdown expansion state and forwards selections.
+- Preserved status-bar inset, 56 dp height, horizontal padding, account display fallback, disabled-while-loading behavior, and Polish/Ukrainian language options.
+- The outer Scaffold and screen content layout remain in MainActivity; this extraction does not transfer app state or screen ownership.
+- Verification: CI for the complete current set of commits is pending. No real-device visual verification has been performed.
+- Stage 1 remains in progress pending elevation/icon conventions and the broader localization/accessibility review.
