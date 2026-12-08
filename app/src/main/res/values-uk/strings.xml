@@ -332,4 +332,18 @@
     <string name="module_refresh_success">Оновлено: %1$s</string>
     <string name="module_refresh_failed">Не вдалося оновити: %1$s</string>
     <string name="module_refresh_test_hint">Після кожного оновлення перевір пошту, перш ніж запускати наступний розділ.</string>
+    <string name="language_polish_native">Polski</string>
+    <string name="language_ukrainian_native">Українська</string>
+    <plurals name="collapse_past_count">
+        <item quantity="one">Згорнути минуле (%1$d)</item>
+        <item quantity="few">Згорнути минулі (%1$d)</item>
+        <item quantity="many">Згорнути минулі (%1$d)</item>
+        <item quantity="other">Згорнути минулі (%1$d)</item>
+    </plurals>
+    <plurals name="show_past_count">
+        <item quantity="one">Показати минуле (%1$d)</item>
+        <item quantity="few">Показати минулі (%1$d)</item>
+        <item quantity="many">Показати минулі (%1$d)</item>
+        <item quantity="other">Показати минулі (%1$d)</item>
+    </plurals>
 </resources>
