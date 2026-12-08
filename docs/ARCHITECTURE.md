@@ -479,3 +479,6 @@ The shared design foundation also defines MojaSzkolaElevationTokens (card/raised
 ## Dashboard localization and accessibility
 
 All user-facing copy in SchoolDashboardContent.kt should be sourced from Android string/plural resources so the Polish base locale and Ukrainian locale remain equivalent. The timetable, additional-lesson editor, lesson/substitution detail, Grades, and homework/test screens use localized resources for labels, status text, and plural-aware past-item controls. Accessibility descriptions that describe homework/test types must use the active locale as well. Never inspect a translated UI string for business state; determine session/account state from typed state or known localized resource values, not a single hardcoded-language substring. Native language names ("Polski", "Українська") are intentionally displayed in their own language via shared resources.
+
+
+MainActivity's visible login, account-management, reauthentication, diagnostics, and update-dialog copy is also resource-backed in Polish and Ukrainian. Remaining bilingual literal sets in that file are internal sync-module matching values and must not be surfaced as UI labels.
