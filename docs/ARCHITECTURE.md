@@ -482,3 +482,10 @@ All user-facing copy in SchoolDashboardContent.kt should be sourced from Android
 
 
 MainActivity's visible login, account-management, reauthentication, diagnostics, and update-dialog copy is also resource-backed in Polish and Ukrainian. Remaining bilingual literal sets in that file are internal sync-module matching values and must not be surfaced as UI labels.
+
+
+## Librus grade authors and substitution details
+
+Grade repositories resolve author/teacher names from embedded `Teacher`, `AddedBy`, or `Author` values and from ID references backed by `Resources.Users` or the catalog-declared `users` endpoint. The directory is optional: unavailable user metadata must not turn a valid grades response into a failure. Additional grade collections use the same resolver.
+
+Timetable `ResourceMaps` resolves both object references and primitive ID references for subjects, users, and classrooms. Substitution detail presentation keeps the original lesson in the “Was” section and explicitly renders replacement subject, teacher, and room in the “Now” section, with the substitution note as supplementary information.
