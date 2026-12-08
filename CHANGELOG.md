@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Refine the Home dashboard: highlight the lesson in progress separately from the next two upcoming lessons, with localized Polish and Ukrainian labels.
+
 ## [0.1.85] - 2026-12-08
 
 - Fix substitution lesson details so the original and replacement subject, teacher, and room are shown in the correct “Was” and “Now” sections.
