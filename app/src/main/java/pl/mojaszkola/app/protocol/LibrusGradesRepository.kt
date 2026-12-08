@@ -553,22 +553,23 @@ class LibrusGradesRepository(
     private fun JsonObject.number(key: String): Double? =
         string(key)?.replace(',', '.')?.toDoubleOrNull()
 
-    private fun resolvePersonName(item: JsonObject, directory: Map<String, String>): String {
-        val ref = listOf("Teacher", "AddedBy", "Author", "AddedByUser", "CreatedBy", "User")
-            .firstNotNullOfOrNull { key -> item[key]?.takeUnless { it is JsonNull } }
-            ?: return ""
-        return when (ref) {
-            is JsonPrimitive -> directory[ref.content] ?: ref.content
-            is JsonObject -> {
-                val first = ref.string("FirstName").orEmpty()
-                val last = ref.string("LastName").orEmpty()
-                listOf(first, last).filter(String::isNotBlank).joinToString(" ")
-                    .ifBlank { ref.string("Name") ?: ref.string("name") ?:
-                        (ref.string("Id") ?: ref.string("id"))?.let(directory::get).orEmpty() }
-            }
-            else -> ""
-        }
-    }
+    private fun resolvePersonName(item: JsonObject, directory: Map<String, String>): String =
+        listOf("Teacher", "AddedBy", "Author", "AddedByUser", "CreatedBy", "User")
+            .firstNotNullOfOrNull { key ->
+                val ref = item[key]?.takeUnless { it is JsonNull } ?: return@firstNotNullOfOrNull null
+                val name = when (ref) {
+                    is JsonPrimitive -> directory[ref.content] ?: ref.content
+                    is JsonObject -> {
+                        val first = ref.string("FirstName").orEmpty()
+                        val last = ref.string("LastName").orEmpty()
+                        listOf(first, last).filter(String::isNotBlank).joinToString(" ")
+                            .ifBlank { ref.string("Name") ?: ref.string("name") ?:
+                                (ref.string("Id") ?: ref.string("id"))?.let(directory::get).orEmpty() }
+                    }
+                    else -> ""
+                }
+                name.takeIf(String::isNotBlank)
+            }.orEmpty()
 
     companion object {
         const val ENDPOINT_ID = "grades-standard"
