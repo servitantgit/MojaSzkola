@@ -1,6 +1,6 @@
 # NewUI — MojaSzkola redesign plan
 
-Status: **planning / not yet implemented**  
+Status: **baseline audit completed; design foundation pending; Home dashboard partially implemented**  
 Branch: `main`  
 Purpose: persistent product and implementation context for the complete MojaSzkola interface redesign. Read this document before every NewUI task and update it after every implementation stage.
 
@@ -264,18 +264,29 @@ Use real cached data and explicit empty states. Do not invent production school 
 
 ## 8. Implementation sequence
 
-### Stage 0 — Baseline audit (not started)
-- Inspect current `main`, navigation, theme setup, shared components, and screen composables.
-- Identify which parts of the earlier Smart school direction already exist and which were only partially attempted.
-- Map each destination to its composable, state, and data source.
-- Record a screen-by-screen gap list. Do not change UI during this stage unless a blocking defect is found.
+### Stage 0 — Baseline audit (completed 2026-12-08)
+- Inspected current `main` at baseline commit `69e2fc4db4428633b7650d8a64248828a28ecd09`, app version `0.1.83` / versionCode `85`. This is the user-confirmed good release and the rollback/reference point for future UI work.
+- Inspected `MainActivity.kt`, `SchoolDashboardContent.kt`, `AppText.kt`, Polish and Ukrainian string resources, `app/build.gradle.kts`, `AGENTS.md`, and `docs/ARCHITECTURE.md`.
+- Navigation currently has six destinations: Home (0), Timetable (1), Grades (2), Tasks (3), Settings/More (4), and Mailbox (5). The bottom bar shows all six; Tasks has a separate three-filter strip above it (homework, tests, notices).
+- The top app bar contains the active child/account selector and language selector. Account removal/addition and logout controls are currently partly injected by `MainActivity` around the Settings destination; updater UI is also hosted there.
+- Theme palettes, child-accent blending, and shapes are defined inside `MainActivity.kt`, not in a dedicated design-system package. There is no shared semantic token/component layer yet.
+- Most authenticated destination composition lives in the large `SchoolDashboardContent.kt` file: Home, Timetable, Grades, Homework, Notices, Settings, navigation, and supporting components. Mailbox is a separate composable/file. `MainActivity.kt` owns login/session state, account switching, cached dashboard loading, synchronization callbacks, shell, and update flow.
+- Home already has a first reference-inspired composition: greeting/date, six shortcut tiles, today's current/upcoming lessons, local-data status, substitution notice, upcoming tasks, and recent grades. It is the only destination with the new composition started; it remains a partial Stage 2 implementation pending review and refinement.
+- Timetable currently uses a week/date selector, a selected-day lesson list, refresh/download action, additional-lesson editor, and lesson detail dialog. It does not yet follow the reference's clear time-column plus pastel lesson-card timeline composition.
+- Grades currently uses a subject-by-subject horizontal grade table and a detail dialog. Preserve this data presentation and grade semantics while redesigning its composition.
+- Tasks currently uses a shared filter strip for homework/tests/notices, current/future plus collapsible past items, and date sorting. Notices are a separate list composition under the same destination.
+- Settings currently combines sync status/actions, expandable per-module freshness/refresh controls, theme toggle, child accent palette, language controls, diagnostics, about/update, account management, and logout. It needs grouping and hierarchy, not feature removal.
+- Mailbox currently provides received/sent, refresh, detail, compose, recipient selection, and reply UI. Keep its transport and account-scoped cache behavior unchanged during the visual migration.
+- Localization uses Polish base resources, Ukrainian resources, and the app's `AppText` mapping wrapper. Existing UI still mixes resource lookups and literal strings; complete screen-by-screen Polish/Ukrainian visual and accessibility verification remains outstanding.
+- The authenticated shell applies a general vertical scroll container and fixed content padding; navigation and content hierarchy are currently functional but not yet a shared, reusable app-shell design.
+- Screen-by-screen gaps are recorded in the findings above and implementation sequence below. No application source code or runtime behavior changed during this audit.
 
-### Stage 1 — Design foundation (not started)
+### Stage 1 — Design foundation (not started; next)
 - Define semantic light/dark palettes, typography, spacing, shapes, elevation, and icon conventions.
 - Build shared app shell, navigation, and reusable UI primitives.
 - Verify on a representative screen in both languages and both themes.
 
-### Stage 2 — Home dashboard (in progress; first implementation awaiting CI and device review)
+### Stage 2 — Home dashboard (partially implemented; awaiting design-system migration and device review)
 - Implement new information hierarchy and visual composition.
 - Connect existing cached state/data only.
 - Verify loading, empty, offline, and populated states.
@@ -352,6 +363,18 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - CI: documentation-only changes; workflow status will be checked separately.
 - Real-device verification: not applicable; no UI change made.
 - Real-device verification: not applicable; no UI change made.
+
+### 2026-12-08 — Stage 0 baseline audit completed
+
+- Audited the current app shell, navigation, theme setup, localization, and all primary destination composables before making further UI changes.
+- Baseline: user-confirmed good release `0.1.83`, versionCode `85`, source commit `69e2fc4db4428633b7650d8a64248828a28ecd09`. Preserve this commit as the known-good reference if a later UI change causes a regression.
+- Confirmed six primary destinations and mapped each to its current composition and state/data inputs. Details are recorded under Stage 0 above.
+- Confirmed that the Home dashboard is the only destination with a new composition started. Other screens still use their earlier layouts and are not considered redesigned.
+- Identified the next structural work: extract theme tokens and shared components from the Activity-level theme setup, define the reusable app shell/navigation, and audit localization coverage before migrating the Home screen further.
+- Changed files: `NewUI.md` only. No application code, data flow, cache, synchronization, mailbox transport, or runtime behavior changed.
+- CI: not run; documentation-only audit update.
+- Real-device verification: not performed as no UI/runtime changes were made.
+- Next: Stage 1 — establish the design foundation, then continue Stage 2 Home against the approved Vidyalaya LMS reference.
 
 ## 11. Current non-goals
 
