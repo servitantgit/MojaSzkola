@@ -94,6 +94,16 @@ class HomeworkListPresentationTest {
         assertEquals(listOf("hw", "exam"), homeworkForLesson(items, lesson.date, lesson.subject).map { it.id })
     }
 
+    @Test fun linksSameSubjectAssignmentsToTheirExactLessonNumber() {
+        val items = listOf(
+            LibrusHomework("first", "Język polski", "Kartkówka", "2026-12-09", "", kind = "exam", lessonNumber = 1),
+            LibrusHomework("second", "Język polski", "Kleksografia", "2026-12-09", "", lessonNumber = 2)
+        )
+
+        assertEquals(listOf("first"), homeworkForLesson(items, "2026-12-09", "Język polski", 1).map { it.id })
+        assertEquals(listOf("second"), homeworkForLesson(items, "2026-12-09", "Język polski", 2).map { it.id })
+        assertEquals(emptyList<String>(), homeworkForLesson(items, "2026-12-09", "Język polski").map { it.id })
+    }
     @Test fun doesNotGuessLessonAssociationWhenDateOrSubjectIsMissingOrInvalid() {
         val item = LibrusHomework("hw", "Mathematics", "Solve exercises", "2026-12-08", "")
         assertEquals(emptyList<String>(), homeworkForLesson(listOf(item), "invalid", "Mathematics").map { it.id })
