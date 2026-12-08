@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.85] - 2026-12-08
+
+- Fix substitution lesson details so the original and replacement subject, teacher, and room are shown in the correct “Was” and “Now” sections.
+- Resolve standard and additional grade author/teacher IDs through Librus user resources, including embedded and directory-based references.
+- Resolve primitive subject, teacher, and classroom IDs in timetable substitution records.
+- Bump Android `versionName` to `0.1.85` and `versionCode` to `87`.
+
 - Fix substitution details so the “Now” section explicitly displays the replacement subject, teacher, and room.
 - Resolve grade author/teacher ID references through Librus user resources for standard and optional grades.
 - Resolve primitive subject, teacher, and classroom IDs in timetable substitution records.
