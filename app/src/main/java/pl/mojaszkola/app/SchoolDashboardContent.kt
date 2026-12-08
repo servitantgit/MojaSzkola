@@ -1174,7 +1174,7 @@ private fun TimetableContent(
                         )
                     }
                     selectedLessons.forEachIndexed { lessonIndex, lesson ->
-                        val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
+                        val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject, lesson.number)
                         val linkedHomeworkDescription = linkedHomework.map {
                             if (it.kind == "exam") context.getString(R.string.test) else context.getString(R.string.homework)
                         }.distinct().joinToString(", ")
@@ -1297,7 +1297,7 @@ private fun TimetableContent(
         )
     }
     selectedLesson?.let { lesson ->
-        val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject)
+        val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject, lesson.number)
         AlertDialog(
             onDismissRequest = { selectedLesson = null },
             title = { Text(stringResource(R.string.lesson_details)) },
