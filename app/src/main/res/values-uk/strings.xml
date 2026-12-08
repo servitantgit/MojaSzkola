@@ -356,4 +356,8 @@
         <item quantity="many">Показати минулі (%1$d)</item>
         <item quantity="other">Показати минулі (%1$d)</item>
     </plurals>
+    <string name="grades_view_subjects">Предмети</string>
+    <string name="grades_view_chronology">Хронологія</string>
+    <string name="grades_view_periods">Періоди</string>
+    <string name="grade_period_unknown">Без визначеного періоду</string>
 </resources>
