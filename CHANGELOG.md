@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Localize timetable, additional-lesson, lesson/substitution details, Grades, and homework/test UI; add plural-aware past-task labels and localized accessibility descriptions.
+
 - Define shared elevation and vector-icon size tokens; use the existing 1 dp card elevation explicitly in the reusable empty-state component.
 
 - Extract the authenticated top app bar into the shared design package while keeping account/session and locale state in MainActivity.
