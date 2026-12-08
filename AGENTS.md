@@ -341,3 +341,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Timetable and substitution resource references may be either objects or primitive IDs. Resolve primitive IDs through the relevant resource map before falling back to the raw value.
 - Substitution detail dialogs must show the original lesson under “Was” and the actual replacement subject, teacher, and room under “Now”; do not leave the “Now” heading with only an optional note.
 - Add repository tests for both object and primitive ID references, standard and additional grade sources, and the complete original/replacement substitution details.
+
+
+## Home dashboard daily summary
+
+- Do not duplicate the persistent bottom navigation with a second grid of destination shortcuts on Home.
+- The Home header summarizes the current local date and counts today's non-cancelled lessons, homework, and tests from already-loaded cached data. Do not add network requests for dashboard counts.
+- Keep the current lesson visually primary below the summary, then upcoming lessons and the existing useful dashboard modules.
+- Keep summary labels and count plurals localized in Polish and Ukrainian; count tiles may navigate to their corresponding existing destination.
