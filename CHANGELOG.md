@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Extract the existing Compose light/dark palettes, child-specific accent tinting, Material shapes, and initial spacing/shape tokens into a shared design theme. No screen behavior or data flows changed.
+
 ## [0.1.83] - 2026-12-08
 
 - Add encrypted, account-scoped mailbox cache for Inbox, Sent, and opened message details. Display cached content immediately, skip automatic network requests while the cache is fresh for five minutes, and preserve cached content when refresh fails. Manual refresh always contacts Librus.
