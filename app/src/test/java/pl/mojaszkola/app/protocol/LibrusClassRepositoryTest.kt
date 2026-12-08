@@ -40,6 +40,17 @@ class LibrusClassRepositoryTest {
         assertTrue(result.metadata.fields.containsKey("Id"))
     }
 
+
+    @Test fun retainsDocumentedFirstSemesterBoundaryInClassMetadata() {
+        val result = repository(
+            body = """{"Class":{"Id":7,"BeginSchoolYear":"2026-09-01","EndFirstSemester":"2027-01-29","EndSchoolYear":"2027-06-25"}}"""
+        ).load() as LibrusClassResult.Success
+        assertEquals(
+            "2027-01-29",
+            (result.metadata.fields["EndFirstSemester"] as kotlinx.serialization.json.JsonPrimitive).content
+        )
+    }
+
     @Test fun mapsUnauthorizedAndForbiddenConservatively() {
         assertEquals(LibrusClassResult.Unauthorized, repository(status = 401).load())
         assertEquals(LibrusClassResult.Unknown, repository(status = 403).load())
