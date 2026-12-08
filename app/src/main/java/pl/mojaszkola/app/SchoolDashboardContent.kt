@@ -74,7 +74,6 @@ import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 
 import pl.mojaszkola.app.AdditionalLesson
 import pl.mojaszkola.app.design.MojaSzkolaEmptyState
-import pl.mojaszkola.app.design.MojaSzkolaNavigationBar
 import pl.mojaszkola.app.design.MojaSzkolaSectionHeading
 
 internal const val APP_AUTHOR = "Servitant"
@@ -1154,7 +1153,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     val subjectRows = visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MojaSzkolaSectionHeading("Оцінки за предметами")
+        MojaSzkolaSectionHeading(stringResource(R.string.grades_by_subject))
         FilterChip(
             selected = onlyCurrentWorkWeek,
             onClick = { onlyCurrentWorkWeek = !onlyCurrentWorkWeek },
@@ -1170,7 +1169,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
         if (loading) Text("Завантаження оцінок…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && visibleGrades.isEmpty() && status.isNullOrBlank()) {
-            MojaSzkolaEmptyState(if (onlyCurrentWorkWeek) "Цього навчального тижня оцінок не додано." else "Оцінок не знайдено.")
+            MojaSzkolaEmptyState(stringResource(if (onlyCurrentWorkWeek) R.string.current_week_grades_none else R.string.grades_not_found))
         }
         if (subjectRows.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
@@ -1323,7 +1322,7 @@ private fun HomeworkContent(
     )
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MojaSzkolaSectionHeading("Домашні та контрольні")
+        MojaSzkolaSectionHeading(stringResource(R.string.homework_and_exams))
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selectedKind == "exam") {
             OutlinedButton(
@@ -1336,7 +1335,7 @@ private fun HomeworkContent(
         if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && selectedItems.isEmpty() && status.isNullOrBlank()) {
-            MojaSzkolaEmptyState(if (selectedKind == "homework") "Домашніх завдань не знайдено." else "Контрольних не знайдено.")
+            MojaSzkolaEmptyState(stringResource(if (selectedKind == "homework") R.string.no_homework else R.string.exams_not_found))
         }
         sections.currentAndFuture.forEach { item -> HomeworkItemCard(item) }
         if (sections.past.isNotEmpty()) {
