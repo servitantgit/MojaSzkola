@@ -458,3 +458,8 @@ On-device checkpoint reported by the user on 2026-12-07: Inbox and Sent lists lo
 ## Mailbox local cache
 
 Mailbox Inbox, Sent, and opened message details are stored in the existing encrypted Room module cache under an account-scoped messages module. Folder snapshots use separate inbox and sent keys; detail snapshots use folder-qualified message keys. On opening a folder, the UI reads and displays the cached snapshot first. It skips the automatic network request while the snapshot is no older than five minutes; after that it refreshes from Librus. Manual refresh bypasses this freshness window. Successful network responses replace the corresponding encrypted snapshot. Network, invalid-response, or authorization failures must not erase a previously cached list or detail. The manual refresh control continues to call the real network loader. Cache serialization, folder separation, and account isolation are covered by LibrusMessagesCacheCodecTest. This is a local cache only; freshness is checked by a network request on folder open.
+
+
+## UI design foundation
+
+The shared Compose Material theme is owned by app/src/main/java/pl/mojaszkola/app/design/MojaSzkolaTheme.kt. It contains the application's light and dark color schemes, per-child accent blending, Material shape definitions, and the initial spacing/shape token scale. MainActivity.kt applies this theme through MojaSzkolaTheme; it should not own palette or shape definitions. This extraction preserves the existing palette values and theme behavior. UI screen migration is tracked separately in NewUI.md. Do not change navigation, account/session state, synchronization, mailbox transport, or cache behavior as a side effect of visual refactoring.
