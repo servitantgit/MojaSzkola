@@ -332,4 +332,18 @@
     <string name="module_refresh_success">Zaktualizowano: %1$s</string>
     <string name="module_refresh_failed">Nie udało się zaktualizować: %1$s</string>
     <string name="module_refresh_test_hint">Po każdej aktualizacji sprawdź pocztę przed uruchomieniem następnej sekcji.</string>
+    <string name="language_polish_native">Polski</string>
+    <string name="language_ukrainian_native">Українська</string>
+    <plurals name="collapse_past_count">
+        <item quantity="one">Ukryj przeszły (%1$d)</item>
+        <item quantity="few">Ukryj przeszłe (%1$d)</item>
+        <item quantity="many">Ukryj przeszłych (%1$d)</item>
+        <item quantity="other">Ukryj przeszłe (%1$d)</item>
+    </plurals>
+    <plurals name="show_past_count">
+        <item quantity="one">Pokaż przeszły (%1$d)</item>
+        <item quantity="few">Pokaż przeszłe (%1$d)</item>
+        <item quantity="many">Pokaż przeszłych (%1$d)</item>
+        <item quantity="other">Pokaż przeszłe (%1$d)</item>
+    </plurals>
 </resources>
