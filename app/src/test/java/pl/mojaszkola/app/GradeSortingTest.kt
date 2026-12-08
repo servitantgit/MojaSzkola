@@ -3,6 +3,10 @@ package pl.mojaszkola.app
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pl.mojaszkola.app.protocol.LibrusGrade
+import pl.mojaszkola.app.protocol.LibrusClassMetadata
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonPrimitive
 
 class GradeSortingTest {
     @Test fun sortsNewestGradeDatesFirstRegardlessOfInputOrder() {
@@ -119,6 +123,41 @@ class GradeSortingTest {
         val groups = groupGradesByMonthNewestFirst(grades)
         assertEquals(listOf("2026-12", null), groups.map { it.first?.toString() })
         assertEquals(listOf("undated"), groups.last().second.map { it.id })
+    }
+
+
+    @Test fun assignsSemestersUsingTheSchoolSpecificInclusiveBoundary() {
+        val metadata = LibrusClassMetadata(buildJsonObject {
+            put("BeginSchoolYear", JsonPrimitive("2026-09-01"))
+            put("EndFirstSemester", JsonPrimitive("2027-01-29"))
+            put("EndSchoolYear", JsonPrimitive("2027-06-25"))
+        })
+        val grades = listOf(
+            grade("last-first-day", "2027-01-29").copy(semester = ""),
+            grade("first-second-day", "2027-01-30").copy(semester = ""),
+            grade("earlier", "2026-09-02").copy(semester = "")
+        )
+
+        assertEquals(
+            listOf("first", "second", "first"),
+            grades.map { gradeSemesterKey(it, metadata) }
+        )
+        assertEquals(java.time.LocalDate.parse("2027-01-29"), firstSemesterEndDate(metadata))
+    }
+
+    @Test fun preservesLibrusSemesterWhenBoundaryOrGradeDateIsUnavailable() {
+        val metadataWithoutBoundary = LibrusClassMetadata(buildJsonObject {
+            put("BeginSchoolYear", JsonPrimitive("2026-09-01"))
+        })
+        assertEquals("2", gradeSemesterKey(grade("fallback", "2027-02-01").copy(semester = "2"), metadataWithoutBoundary))
+        assertEquals("1", gradeSemesterKey(grade("undated", "").copy(semester = "1"), metadataWithoutBoundary))
+
+        val metadata = LibrusClassMetadata(buildJsonObject {
+            put("BeginSchoolYear", JsonPrimitive("2026-09-01"))
+            put("EndFirstSemester", JsonPrimitive("2027-01-29"))
+            put("EndSchoolYear", JsonPrimitive("2027-06-25"))
+        })
+        assertEquals("2", gradeSemesterKey(grade("outside-year", "2027-08-01").copy(semester = "2"), metadata))
     }
 
     private fun grade(id: String, date: String, addedDate: String = "") = LibrusGrade(
