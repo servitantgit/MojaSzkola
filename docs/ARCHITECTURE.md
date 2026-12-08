@@ -463,3 +463,8 @@ Mailbox Inbox, Sent, and opened message details are stored in the existing encry
 ## UI design foundation
 
 The shared Compose Material theme is owned by app/src/main/java/pl/mojaszkola/app/design/MojaSzkolaTheme.kt. It contains the application's light and dark color schemes, per-child accent blending, Material shape definitions, and the initial spacing/shape token scale. MainActivity.kt applies this theme through MojaSzkolaTheme; it should not own palette or shape definitions. This extraction preserves the existing palette values and theme behavior. UI screen migration is tracked separately in NewUI.md. Do not change navigation, account/session state, synchronization, mailbox transport, or cache behavior as a side effect of visual refactoring.
+
+
+## Shared Compose UI primitives and navigation
+
+Reusable presentation-only Compose components live in app/src/main/java/pl/mojaszkola/app/design/. MojaSzkolaSectionHeading and MojaSzkolaEmptyState provide consistent section and empty-state treatment. MojaSzkolaNavigationBar owns the six primary navigation items and resolves labels through localized Android string resources. It preserves the existing destination index contract and delegates selection to the caller; it does not own navigation state. Material typography defaults are explicit in MojaSzkolaTypographyTokens and currently retain the standard Material 3 values. The authenticated app shell and top app bar remain in MainActivity pending a separate extraction that must preserve all account, language, update, and navigation behavior.
