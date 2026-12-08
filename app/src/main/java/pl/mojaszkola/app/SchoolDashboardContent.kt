@@ -319,6 +319,32 @@ private fun AccountSettingsContent(
 
 
 @Composable
+private fun DaySummaryMetric(
+    modifier: Modifier = Modifier,
+    value: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier
+            .background(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            value,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
+}
+
+@Composable
 private fun OverviewContent(
     timetable: LibrusTimetableWeek?,
     grades: List<LibrusGrade>,
@@ -347,73 +373,65 @@ private fun OverviewContent(
     val latestGrades = sortGradesNewestFirst(grades).take(3)
     val updatedAt = dashboardFreshness.values.filterNotNull().maxOrNull()
     val firstName = childName.substringBefore(" ").ifBlank { stringResource(R.string.student_fallback) }
-    val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
-    val shortcuts = listOf(
-        Triple("🗓️", stringResource(R.string.timetable), 1),
-        Triple("⭐", stringResource(R.string.grades), 2),
-        Triple("✏️", stringResource(R.string.homework_tab_title), 3),
-        Triple("📝", stringResource(R.string.exams_title), 4),
-        Triple("📢", stringResource(R.string.home_shortcut_announcements), 5),
-        Triple("✉️", stringResource(R.string.home_shortcut_mailbox), 6)
-    )
+    val date = today.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault()))
+        .replaceFirstChar { it.uppercase() }
+    val lessonsCount = todayLessons.count { !it.cancelled }
+    val homeworkCount = homework.count { parseHomeworkDate(it.date) == today && it.kind != "exam" }
+    val examsCount = homework.count { parseHomeworkDate(it.date) == today && it.kind == "exam" }
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // Profile context
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    stringResource(R.string.greeting_prefix) + firstName + " 👋",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    date.replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Box(
-                Modifier.size(48.dp).background(
-                    MaterialTheme.colorScheme.primaryContainer,
-                    RoundedCornerShape(16.dp)
-                ),
-                contentAlignment = Alignment.Center
+        // Today's summary replaces navigation shortcuts that duplicated the bottom bar.
+        Column(
+            Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(22.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("🎒", style = MaterialTheme.typography.titleLarge)
-            }
-        }
-
-        // Reference-inspired 2 x 3 shortcut grid.
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.home_shortcuts),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            shortcuts.chunked(2).forEach { rowItems ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    rowItems.forEach { (icon, label, destination) ->
-                        OverviewShortcutTile(
-                            modifier = Modifier.weight(1f),
-                            icon = icon,
-                            label = label,
-                            onClick = {
-                                when (destination) {
-                                    1, 2 -> onOpenTab(destination)
-                                    3 -> onOpenTasks("homework")
-                                    4 -> onOpenTasks("exam")
-                                    5 -> onOpenTasks("announcements")
-                                    else -> onOpenTab(5)
-                                }
-                            }
-                        )
-                    }
-                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.home_day_summary),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        date,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        stringResource(R.string.greeting_prefix) + firstName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                    )
                 }
+                Text("📚", style = MaterialTheme.typography.headlineMedium)
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DaySummaryMetric(
+                    modifier = Modifier.weight(1f),
+                    value = pluralStringResource(R.plurals.lesson_count, lessonsCount, lessonsCount),
+                    onClick = { onOpenTab(1) }
+                )
+                DaySummaryMetric(
+                    modifier = Modifier.weight(1f),
+                    value = pluralStringResource(R.plurals.homework_count, homeworkCount, homeworkCount),
+                    onClick = { onOpenTasks("homework") }
+                )
+                DaySummaryMetric(
+                    modifier = Modifier.weight(1f),
+                    value = pluralStringResource(R.plurals.exam_count, examsCount, examsCount),
+                    onClick = { onOpenTasks("exam") }
+                )
             }
         }
 
