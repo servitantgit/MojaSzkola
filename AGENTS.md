@@ -322,3 +322,5 @@ Do not split, reorder, or replace these steps without updating the contract test
 
 
 - The authenticated top app bar may be extracted as a presentation component, but active account/session state, account switching, and locale persistence must remain owned by the app layer. Keep the system status-bar inset and existing top-bar dimensions unless a separate visual redesign explicitly changes them.
+
+- Use shared spacing, shape, typography, elevation, and icon-size tokens from the design package for new or migrated Compose UI. Do not silently change existing visual values while extracting tokens.
