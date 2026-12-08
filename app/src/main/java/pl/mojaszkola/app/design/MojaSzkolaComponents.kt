@@ -3,6 +3,7 @@ package pl.mojaszkola.app.design
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +24,10 @@ internal fun MojaSzkolaSectionHeading(text: String) {
 /** Standard full-width informational/empty state surface. */
 @Composable
 internal fun MojaSzkolaEmptyState(text: String) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = MojaSzkolaElevationTokens.card)
+    ) {
         Text(
             text = text,
             Modifier.padding(14.dp),
