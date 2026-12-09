@@ -16,7 +16,7 @@ internal data class HomeworkSections(
 internal fun splitHomeworkItems(
     items: List<LibrusHomework>,
     today: LocalDate = LocalDate.now(),
-    nearestFirst: Boolean = false
+    nearestFirst: Boolean = true
 ): HomeworkSections {
     val past = mutableListOf<LibrusHomework>()
     val currentAndFuture = mutableListOf<LibrusHomework>()
