@@ -871,8 +871,9 @@ class AppContainer(
         val id = LibrusAccountId.fromValue(accountId)
         val fullSyncDue = force || isFullSyncDue(accountId, nowEpochMillis)
         if (!fullSyncDue) {
-            val mailboxAttempted = refreshMailboxListsIfDue(accountId, nowEpochMillis, force = false)
-            return if (mailboxAttempted) LibrusSyncSummary(0, 0, 0, 0) else null
+            val diagnostics = mutableListOf<SyncDiagnostic>()
+            val mailboxAttempted = refreshMailboxListsIfDue(accountId, nowEpochMillis, force = false, diagnostics = diagnostics)
+            return if (mailboxAttempted) LibrusSyncSummary(0, 0, 0, 0, diagnostics) else null
         }
 
         val scopedCache = accountScopedModuleCache(id)
@@ -885,14 +886,15 @@ class AppContainer(
             }
         }
 
-        return when (val outcome = refreshAccountData(accountId, weekStart)) {
+        val diagnostics = mutableListOf<SyncDiagnostic>()
+        return when (val outcome = refreshAccountData(accountId, weekStart, diagnostics)) {
             AccountSyncOutcome.Updated -> {
                 // Mailbox list failures are isolated from the six-module dashboard success marker.
-                refreshMailboxListsIfDue(accountId, nowEpochMillis, force = force)
-                LibrusSyncSummary(1, 0, 0, 0)
+                refreshMailboxListsIfDue(accountId, nowEpochMillis, force = force, diagnostics = diagnostics)
+                LibrusSyncSummary(1, 0, 0, 0, diagnostics)
             }
-            AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
-            AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
+            AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0, diagnostics)
+            AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0, diagnostics)
         }
     }
 
@@ -904,7 +906,8 @@ class AppContainer(
     private fun refreshMailboxListsIfDue(
         accountId: String,
         nowEpochMillis: Long,
-        force: Boolean
+        force: Boolean,
+        diagnostics: MutableList<SyncDiagnostic>? = null
     ): Boolean {
         val inboxDue = force || !isCachedLibrusMessagesFresh(accountId, sent = false)
         val sentDue = force || !isCachedLibrusMessagesFresh(accountId, sent = true)
@@ -919,8 +922,26 @@ class AppContainer(
             }
         }
 
-        if (inboxDue) runCatching { loadLibrusMessagesInbox(accountId) }
-        if (sentDue) runCatching { loadLibrusSentMessages(accountId) }
+        val accountLabel = librusAccountRegistry.snapshot().accounts
+            .firstOrNull { it.accountId == accountId }?.displayName.orEmpty().ifBlank { "Обліковий запис" }
+        if (inboxDue) {
+            val result = runCatching { loadLibrusMessagesInbox(accountId) }
+                .getOrElse { LibrusMessagesInboxResult.Unavailable }
+            if (result !is LibrusMessagesInboxResult.Success) {
+                diagnostics?.add(SyncDiagnosticCatalog.create(
+                    accountLabel, "Inbox", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE, "mailbox_list_refresh_failed"
+                ))
+            }
+        }
+        if (sentDue) {
+            val result = runCatching { loadLibrusSentMessages(accountId) }
+                .getOrElse { LibrusMessagesInboxResult.Unavailable }
+            if (result !is LibrusMessagesInboxResult.Success) {
+                diagnostics?.add(SyncDiagnosticCatalog.create(
+                    accountLabel, "Sent", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE, "mailbox_list_refresh_failed"
+                ))
+            }
+        }
         return true
     }
 
