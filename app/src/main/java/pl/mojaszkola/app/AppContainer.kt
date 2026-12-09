@@ -123,6 +123,25 @@ class AppContainer(
     fun accountScopedModuleCache(accountId: LibrusAccountId): AccountScopedModuleCache =
         AccountScopedModuleCache(moduleCache, accountId)
 
+    /** Timestamp of the last complete, network-successful dashboard sync for this account. */
+    fun lastSuccessfulFullSyncAt(accountId: String): Long? =
+        runCatching {
+            accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+                .read("sync_state", "last_full_sync")?.toLongOrNull()
+        }.getOrNull()
+
+    /** True when a full sync is missing or at least 30 minutes old. */
+    fun isFullSyncDue(accountId: String, nowEpochMillis: Long = System.currentTimeMillis()): Boolean =
+        pl.mojaszkola.app.protocol.LibrusAutoSyncFreshness.isDue(
+            lastSuccessfulFullSyncAt(accountId),
+            nowEpochMillis
+        )
+
+    private fun recordSuccessfulFullSync(accountId: String, completedAtEpochMillis: Long = System.currentTimeMillis()) {
+        accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+            .save("sync_state", "last_full_sync", completedAtEpochMillis.toString())
+    }
+
     /** Last successful cache write for each dashboard module, isolated to the selected account. */
     fun dashboardFreshness(accountId: String?, weekStart: String): Map<String, Long?> {
         val modules = listOf("profile" to "current", "class" to "current", "timetable" to weekStart,
@@ -1188,7 +1207,12 @@ class AppContainer(
         if (transientFailure && successfulModules > 0) {
             record("Синхронізація", SyncDiagnosticCodes.PARTIAL_SYNC)
         }
-        return if (transientFailure) AccountSyncOutcome.Unavailable else AccountSyncOutcome.Updated
+        if (transientFailure) return AccountSyncOutcome.Unavailable
+
+        // This timestamp represents the complete six-module dashboard sync only.
+        // Independent module and timetable-only refreshes return before reaching here.
+        recordSuccessfulFullSync(accountId)
+        return AccountSyncOutcome.Updated
     }
     /** User-created recurring activities are encrypted and isolated per child account. */
     fun loadAdditionalLessons(accountId: String): List<AdditionalLesson> {
