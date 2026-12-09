@@ -721,35 +721,25 @@ private fun MojaSzkolaApp(
                                 timetableLoading = true
                                 try {
                                     val selectedAccountId = activeAccountId
-                                    val cached = selectedAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
-                                    timetable = cached?.timetable
-                                    timetableStatus = if (cached?.timetable == null) {
-                                        context.getString(R.string.week_not_loaded)
-                                    } else null
-                                    dashboardFreshness = onDashboardFreshness(targetWeek)
-                                } finally {
-                                    timetableLoading = false
-                                }
-                            }
-                        },
-                        onRefreshTimetableWeek = {
-                            val selectedAccountId = activeAccountId
-                            if (selectedAccountId != null && !timetableLoading) scope.launch {
-                                timetableLoading = true
-                                timetableStatus = null
-                                try {
-                                    val refreshed = onLoadTimetableWeek(selectedAccountId, weekStart)
-                                    val cached = onLoadCachedDashboard(selectedAccountId, weekStart)
-                                    classMetadata = cached.classMetadata
-                                    timetable = cached.timetable
-                                    timetableStatus = when (resolveTimetableWeekRefreshStatus(refreshed, cached.timetable != null)) {
-                                        TimetableWeekRefreshStatus.UPDATED -> null
-                                        TimetableWeekRefreshStatus.CACHED_FALLBACK ->
-                                            context.getString(R.string.timetable_refresh_failed)
-                                        TimetableWeekRefreshStatus.NOT_AVAILABLE ->
-                                            context.getString(R.string.timetable_download_failed)
+                                    var cached = selectedAccountId?.let { onLoadCachedDashboard(it, targetWeek) }
+                                    if (selectedAccountId != null && cached?.timetable == null) {
+                                        val refreshed = onLoadTimetableWeek(selectedAccountId, targetWeek)
+                                        cached = onLoadCachedDashboard(selectedAccountId, targetWeek)
+                                        timetableStatus = when (resolveTimetableWeekRefreshStatus(refreshed, cached.timetable != null)) {
+                                            TimetableWeekRefreshStatus.UPDATED -> null
+                                            TimetableWeekRefreshStatus.CACHED_FALLBACK ->
+                                                context.getString(R.string.timetable_refresh_failed)
+                                            TimetableWeekRefreshStatus.NOT_AVAILABLE ->
+                                                context.getString(R.string.timetable_download_failed)
+                                        }
+                                    } else {
+                                        timetableStatus = if (cached?.timetable == null) {
+                                            context.getString(R.string.week_not_loaded)
+                                        } else null
                                     }
-                                    dashboardFreshness = onDashboardFreshness(weekStart)
+                                    classMetadata = cached?.classMetadata
+                                    timetable = cached?.timetable
+                                    dashboardFreshness = onDashboardFreshness(targetWeek)
                                     accounts = onAccountSnapshot().accounts
                                 } finally {
                                     timetableLoading = false
