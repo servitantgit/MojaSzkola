@@ -1385,9 +1385,8 @@ private fun GradesContent(
     val monthRows = groupGradesByMonthNewestFirst(visibleGrades)
     val monthLocale = Locale(AppLocale.language(LocalContext.current))
     val periodRows = newestFirst.groupBy { grade -> gradeSemesterKey(grade, classMetadata).ifBlank { "unknown" } }
-    val averageRows = periodRows.mapValues { (_, semesterGrades) ->
-        calculateSubjectGradeAverages(semesterGrades)
-    }
+    val averageRows = grades.groupBy { grade -> gradeSemesterKey(grade, classMetadata).ifBlank { "unknown" } }
+        .mapValues { (_, semesterGrades) -> calculateSubjectGradeAverages(semesterGrades) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.grades_by_subject))
