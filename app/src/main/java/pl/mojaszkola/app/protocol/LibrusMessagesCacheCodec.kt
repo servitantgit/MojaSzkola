@@ -36,3 +36,14 @@ object LibrusMessagesCacheFreshness {
     fun isFresh(updatedAtEpochMillis: Long?, nowEpochMillis: Long): Boolean =
         LibrusAutoSyncFreshness.isFresh(updatedAtEpochMillis, nowEpochMillis)
 }
+
+/** Timestamp-based retry guard; it never schedules work or starts a timer. */
+object LibrusAutoSyncRetryPolicy {
+    const val RETRY_DELAY_MILLIS = 2 * 60 * 1000L
+
+    fun isInCooldown(lastAttemptAtEpochMillis: Long?, nowEpochMillis: Long): Boolean {
+        val lastAttempt = lastAttemptAtEpochMillis ?: return false
+        val age = nowEpochMillis - lastAttempt
+        return age < 0 || age < RETRY_DELAY_MILLIS
+    }
+}
