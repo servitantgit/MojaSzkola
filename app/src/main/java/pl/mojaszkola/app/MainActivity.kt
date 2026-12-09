@@ -295,6 +295,7 @@ private fun MojaSzkolaApp(
     var autoSyncInProgress by remember { mutableStateOf(false) }
     var autoSyncAccountId by remember { mutableStateOf<String?>(null) }
     var pendingAutoSyncAccountId by remember { mutableStateOf<String?>(null) }
+    var mailboxCacheRevision by remember { mutableIntStateOf(0) }
     var refreshingModule by remember { mutableStateOf<String?>(null) }
     var syncDiagnostics by remember { mutableStateOf<List<SyncDiagnostic>>(emptyList()) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
@@ -316,6 +317,7 @@ private fun MojaSzkolaApp(
             try {
                 val summary = onAutoSyncActiveAccount(accountId, weekStart)
                 if (summary != null && activeAccountId == accountId) {
+                    mailboxCacheRevision++
                     syncDiagnostics = summary.diagnostics
                     val snapshot = onAccountSnapshot()
                     accounts = snapshot.accounts
@@ -739,6 +741,7 @@ private fun MojaSzkolaApp(
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
                         activeAccountId = activeAccountId,
+                        mailboxCacheRevision = mailboxCacheRevision,
                         onLoadAdditionalLessons = onLoadAdditionalLessons,
                         onSaveAdditionalLessons = onSaveAdditionalLessons,
                         onLoadMessagesInbox = onLoadMessagesInbox,
