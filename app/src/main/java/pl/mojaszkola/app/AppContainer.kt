@@ -501,7 +501,8 @@ class AppContainer(
         accountId: LibrusAccountId,
         mailboxDiagnostics: Boolean = false,
         trackActivity: Boolean = true,
-        onExchange: ((pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit)? = null
+        onExchange: ((pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit)? = null,
+        onRequest: ((String, String) -> Unit)? = null
     ): LibrusAuthenticationTransport {
         val cookieJar = accountRuntime(accountId).cookieJar
         val activityCallback = if (trackActivity) {
@@ -516,7 +517,7 @@ class AppContainer(
             else -> onExchange
         }
         return if (exchangeCallback != null) {
-            LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback)
+            LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback, onRequest)
         } else {
             LibrusAuthenticationTransport(cookieJar, onResponse = activityCallback)
         }
@@ -528,7 +529,11 @@ class AppContainer(
     private fun <T> withSyncRequestCache(accountId: LibrusAccountId, block: () -> T): T {
         val previous = activeSyncRequestExecutor.get()
         val tracker = LibrusSyncNetworkRequestTracker()
-        val transport = accountTransport(accountId, onExchange = tracker::record)
+        val transport = accountTransport(
+            accountId,
+            onExchange = tracker::recordResponse,
+            onRequest = tracker::recordRequest
+        )
         val cachedExecutor = LibrusSyncRequestCacheExecutor(transport, tracker::recordDirectoryCacheHit)
         activeSyncRequestExecutor.set(cachedExecutor)
         return try {
