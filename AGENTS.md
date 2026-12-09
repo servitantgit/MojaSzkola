@@ -379,3 +379,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Implementation commits: `abebe52c0f70a7b12eefabe9db81022f5c44a354`, `fc4ea860015d9795f44374a997fc1eacf57ebbe3`, `1ac5f4163bfeef738549dc6df7acb952149e446f`, `414c780e7da3ec4ec481d2dad85e9e78b4b561aa`, `ac6970efd4db653ea0896abd9215337abf138a05`, `379af997cff9151f92c1f8b39411e39883b1872c`.
 - Test commits: `b9336dcb4745ed11523d2ed99ecd730223d046f9`, `3e47e6140fce9b04dd99466838b5d9d1059f261b`, `97fd704c4bb49b116e74a3265e43d1ce2d1ffc65`.
 - CI for the final source state and documentation is pending. No release or real-device verification has been performed.
+
+
+### 2026-12-09 — Separate point-grade averages in Periods
+
+- Root cause: Grades > Periods calculated only ordinary weighted 1–6 grades, while the grade list also contains point-grade records with Librus-provided percentage metadata. This made a subject with point grades appear to have only its single ordinary grade average.
+- The view now displays the ordinary weighted average with a / 6 marker and the arithmetic mean of valid point-grade percentages with a % marker. Their counts remain separate; the scales are never combined. Point values without validated percentage metadata are not inferred from their displayed text.
+- Added calculator regression tests for mixed standard/point records, the separate percentage mean, and missing percentage metadata. Updated Polish/Ukrainian labels and grade/architecture documentation.
+- Implementation commit: `6dada2ec5039954e639477332a3cdd47a450ecac`. CI status: pending at documentation update. No real-device verification of this change yet.
