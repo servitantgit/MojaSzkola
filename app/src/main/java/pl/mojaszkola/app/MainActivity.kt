@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.autofill.AutofillManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -266,6 +268,16 @@ private fun MojaSzkolaApp(
     var diagnosticMessage by remember { mutableStateOf<String?>(null) }
     var authenticated by remember { mutableStateOf(false) }
     var dashboardTab by remember { mutableIntStateOf(0) }
+    val tabBackStack = remember { mutableStateListOf<Int>() }
+    val navigateToTab: (Int) -> Unit = { target ->
+        if (target != dashboardTab) {
+            tabBackStack.add(dashboardTab)
+            dashboardTab = target
+        }
+    }
+    BackHandler(enabled = authenticated && tabBackStack.isNotEmpty()) {
+        dashboardTab = tabBackStack.removeAt(tabBackStack.lastIndex)
+    }
     var selectedHomeworkKind by remember { mutableStateOf("homework") }
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
@@ -605,7 +617,7 @@ private fun MojaSzkolaApp(
                             }
                             MojaSzkolaNavigationBar(
                                 selectedTab = dashboardTab,
-                                onTabSelected = { dashboardTab = it }
+                                onTabSelected = navigateToTab
                             )
                         }
                     }
@@ -697,7 +709,7 @@ private fun MojaSzkolaApp(
                         onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
-                        onOpenTasks = { kind -> selectedHomeworkKind = kind; dashboardTab = 3 },
+                        onOpenTasks = { kind -> selectedHomeworkKind = kind; navigateToTab(3) },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
                         activeAccountId = activeAccountId,
