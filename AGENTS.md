@@ -396,3 +396,10 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Added localized page description in Polish and Ukrainian.
 - UI implementation commit: `1396edc86a670da5c3f7a15b2d0f28b31513738f`; localization commits: `c5e49053f301bd2430eba9abd22bf3413c4dad61`, `7ad37040062e514fa7748006fbf2d279d09427a1`.
 - Android CI for the final localization commit: run `48280027066`, pending at the time of this documentation update. No real-device visual test has been performed yet.
+
+
+### Share app QR code
+
+- The More/Settings page can show a locally generated QR code for the public releases repository's `/releases/latest` URL and share that same URL through Android's system Sharesheet.
+- Keep the URL version-independent so existing QR codes continue to lead to the newest published release.
+- QR generation is on-device; do not use hosted QR generation services.
