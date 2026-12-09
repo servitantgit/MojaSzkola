@@ -50,6 +50,7 @@
     <string name="project_page">Сторінка проєкту</string>
     <string name="home">Головна</string>
     <string name="more">Ще</string>
+    <string name="more_description">Налаштування застосунку, синхронізація та інформація.</string>
     <string name="plan_today">ПЛАН НА СЬОГОДНІ</string>
     <string name="open_timetable">Відкрити розклад  ↗</string>
     <string name="login_required_sync">Потрібен вхід для синхронізації</string>
