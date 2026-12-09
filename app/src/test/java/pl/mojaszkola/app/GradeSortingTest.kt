@@ -180,4 +180,19 @@ class GradeSortingTest {
         comment = "",
         addedDate = addedDate
     )
+    @Test fun prefersSemesterAssignedByLibrusOverCalendarBoundary() {
+        val metadata = LibrusClassMetadata(
+            kotlinx.serialization.json.buildJsonObject {
+                put("BeginSchoolYear", "2026-09-01")
+                put("EndFirstSemester", "2027-01-31")
+                put("EndSchoolYear", "2027-06-30")
+            }
+        )
+        val grade = LibrusGrade(
+            id = "semester-check", value = "5", subject = "Math", category = "",
+            date = "2027-02-02", semester = "I", teacher = "", comment = ""
+        )
+        assertEquals("first", gradeSemesterKey(grade, metadata))
+    }
+
 }
