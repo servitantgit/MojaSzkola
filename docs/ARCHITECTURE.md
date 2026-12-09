@@ -552,6 +552,6 @@ The user's confirmed Librus semantics are that ordinary grades use a 0–100 sca
 - Inbox/Sent list loaders acquire the same account lock. The lock is reentrant so calls made inside the coordinator do not deadlock. Opening a stale mailbox folder routes through the coordinator and then reads the updated cache; the separate mailbox refresh button is removed. Mailbox details and attachments remain on-demand.
 - Dashboard marker semantics are deliberately unchanged: Inbox/Sent failures do not invalidate a successful six-module dashboard timestamp. Each mailbox folder advances its own cache timestamp only after a successful API response.
 - Removed the all-registered-accounts manual refresh entry point and the public single-module refresh entry point. Removed the test-only per-module refresh UI/callbacks. Per-module timestamps remain read-only in Settings.
-- Preserved `refreshTimetableWeek()` for loading a different week during timetable navigation; it uses the same account lock and is not exposed as a separate module refresh command.
+- Preserved `refreshTimetableWeek()` for loading a different week during timetable navigation. Selecting a week that is not cached fetches it automatically under the same account lock; the separate timetable refresh button is removed.
 - No mailbox authentication or recovery behavior was changed.
 - Implementation branch: `feature/unified-sync-coordinator`. Build/CI and real-device validation are pending; do not treat this implementation as verified until those checks pass.
