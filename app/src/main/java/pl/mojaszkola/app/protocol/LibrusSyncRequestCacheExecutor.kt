@@ -102,7 +102,7 @@ internal class LibrusSyncNetworkRequestTracker {
         if (known != null) return known
         if (segments.last().matches(Regex("\\d+"))) {
             val parent = segments.dropLast(1).lastOrNull()?.lowercase()
-            return SAFE_ENDPOINTS[parent]?.plus("/{id}") ?: "other"
+            return parent?.let(SAFE_ENDPOINTS::get)?.plus("/{id}") ?: "other"
         }
         return "other"
     }
