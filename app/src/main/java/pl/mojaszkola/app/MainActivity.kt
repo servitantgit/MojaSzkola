@@ -298,6 +298,7 @@ private fun MojaSzkolaApp(
     var mailboxCacheRevision by remember { mutableIntStateOf(0) }
     var refreshingModule by remember { mutableStateOf<String?>(null) }
     var syncDiagnostics by remember { mutableStateOf<List<SyncDiagnostic>>(emptyList()) }
+    var syncNetworkDiagnostics by remember { mutableStateOf<String?>(null) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var appUpdateDownloadState by remember { mutableStateOf<AppUpdateDownloadState?>(null) }
     var appUpdateChecking by remember { mutableStateOf(false) }
@@ -319,6 +320,9 @@ private fun MojaSzkolaApp(
                 if (summary != null && activeAccountId == accountId) {
                     mailboxCacheRevision++
                     syncDiagnostics = summary.diagnostics
+                    if (summary.accountsUpdated > 0) {
+                        syncNetworkDiagnostics = summary.networkDiagnostics
+                    }
                     val snapshot = onAccountSnapshot()
                     accounts = snapshot.accounts
                     if (summary.accountsUpdated > 0) {
@@ -458,6 +462,7 @@ private fun MojaSzkolaApp(
             try {
                 val summary = onRefreshAllAccounts(weekStart)
                 syncDiagnostics = summary.diagnostics
+                syncNetworkDiagnostics = summary.networkDiagnostics
                 val postSyncSnapshot = onAccountSnapshot()
                 accounts = postSyncSnapshot.accounts
                 reauthQueue = postSyncSnapshot.accounts.filter { it.requiresLogin }
@@ -731,6 +736,7 @@ private fun MojaSzkolaApp(
                         dashboardFreshness = dashboardFreshness,
                         timetableUpdatedAt = dashboardFreshness["timetable"],
                         syncDiagnostics = syncDiagnostics,
+                        syncNetworkDiagnostics = syncNetworkDiagnostics,
                         refreshingAll = refreshingAll || refreshingModule != null,
                         refreshingModule = refreshingModule,
                         onRefreshAll = refreshAll,
