@@ -80,8 +80,7 @@ data class LibrusSyncSummary(
     val accountsNeedingLogin: Int,
     val accountsUnavailable: Int,
     val accountsAlreadySyncing: Int,
-    val diagnostics: List<SyncDiagnostic> = emptyList(),
-    val networkDiagnostics: String? = null
+    val diagnostics: List<SyncDiagnostic> = emptyList()
 ) {
     val shouldRetry: Boolean get() = accountsUnavailable > 0
 }
@@ -379,7 +378,6 @@ class AppContainer(
     private val accountSessionRefreshers = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusSessionRefresher>()
     private val activeSyncRequestExecutor = ThreadLocal<LibrusAuthenticationExecutor?>()
     private val activeSyncRequestTracker = ThreadLocal<LibrusSyncNetworkRequestTracker?>()
-    private val syncNetworkDiagnostics = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, String>()
 
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
@@ -519,8 +517,6 @@ class AppContainer(
         return LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback, requestCallback)
     }
 
-    fun lastSuccessfulSyncNetworkDiagnostics(accountId: String): String? =
-        syncNetworkDiagnostics[LibrusAccountId.fromValue(accountId)]
 
     private fun accountExecutor(accountId: LibrusAccountId): LibrusAuthenticationExecutor =
         activeSyncRequestExecutor.get() ?: accountTransport(accountId)
@@ -539,8 +535,7 @@ class AppContainer(
             activeSyncRequestExecutor.set(cachedExecutor)
             block()
         } finally {
-            val networkLog = tracker.logSummary(cachedExecutor?.directoryCacheHitCount ?: 0)
-            syncNetworkDiagnostics[accountId] = networkLog
+            tracker.logSummary(cachedExecutor?.directoryCacheHitCount ?: 0)
             activeSyncRequestExecutor.set(previousExecutor)
             activeSyncRequestTracker.set(previousTracker)
         }
@@ -874,7 +869,6 @@ class AppContainer(
         var unavailable = 0
         var alreadySyncing = 0
         val diagnostics = mutableListOf<SyncDiagnostic>()
-        val updatedAccountIds = mutableListOf<String>()
         librusAccountRegistry.snapshot().accounts.forEach { account ->
             val id = LibrusAccountId.fromValue(account.accountId)
             val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
@@ -884,10 +878,7 @@ class AppContainer(
             }
             try {
                 when (refreshAccountData(account.accountId, weekStart, diagnostics)) {
-                    AccountSyncOutcome.Updated -> {
-                        updated++
-                        updatedAccountIds += account.accountId
-                    }
+                    AccountSyncOutcome.Updated -> updated++
                     AccountSyncOutcome.NeedsLogin -> needsLogin++
                     AccountSyncOutcome.Unavailable -> unavailable++
                 }
@@ -895,11 +886,7 @@ class AppContainer(
                 lock.unlock()
             }
         }
-        val networkLog = updatedAccountIds
-            .mapNotNull { accountId -> syncNetworkDiagnostics[LibrusAccountId.fromValue(accountId)] }
-            .joinToString("\n\n")
-            .ifBlank { null }
-        return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics, networkLog)
+        return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics)
     }
 
     /**
@@ -936,8 +923,7 @@ class AppContainer(
                             accountsUpdated = 1,
                             accountsNeedingLogin = 0,
                             accountsUnavailable = 0,
-                            accountsAlreadySyncing = 0,
-                            networkDiagnostics = lastSuccessfulSyncNetworkDiagnostics(accountId)
+                            accountsAlreadySyncing = 0
                         )
                     }
                     AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
