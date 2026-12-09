@@ -41,21 +41,23 @@ class LibrusAuthenticationTransport internal constructor(
     baseClient: OkHttpClient,
     private val onResponse: (() -> Unit)? = null,
     private val onExchange: ((LibrusHttpExchangeDiagnostic) -> Unit)? = null,
-    private val userAgent: String? = DEFAULT_USER_AGENT
+    private val userAgent: String? = DEFAULT_USER_AGENT,
+    private val onRequest: ((String, String) -> Unit)? = null
 ) : LibrusAuthenticationExecutor {
     constructor(
         cookieJar: LibrusCookieJar,
         redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver(),
         onResponse: (() -> Unit)? = null,
         userAgent: String? = DEFAULT_USER_AGENT
-    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse, null, userAgent)
+    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse, null, userAgent, null)
 
     internal constructor(
         cookieJar: LibrusCookieJar,
         onExchange: (LibrusHttpExchangeDiagnostic) -> Unit,
         userAgent: String? = DEFAULT_USER_AGENT,
-        onResponse: (() -> Unit)? = null
-    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), onResponse, onExchange, userAgent)
+        onResponse: (() -> Unit)? = null,
+        onRequest: ((String, String) -> Unit)? = null
+    ) : this(cookieJar, LibrusRedirectResolver(), OkHttpClient(), onResponse, onExchange, userAgent, onRequest)
 
     private val client = baseClient.newBuilder()
         .followRedirects(false)
@@ -77,6 +79,7 @@ class LibrusAuthenticationTransport internal constructor(
 
         while (true) {
             val eligibleRequestCookies = client.cookieJar.loadForRequest(currentRequest.url)
+            onRequest?.invoke(currentRequest.url.host, currentRequest.url.encodedPath)
             client.newCall(currentRequest).execute().use { response ->
                 onResponse?.invoke()
                 val location = response.header("Location")
