@@ -1490,7 +1490,7 @@ private fun GradesContent(
                                 .horizontalScroll(rememberScrollState())
                         ) {
                             Box(
-                                Modifier.width(56.dp * maxGradeCount)
+                                Modifier.width(56.dp * maxGradeCount.toFloat())
                                     .height(48.dp)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -1513,7 +1513,7 @@ private fun GradesContent(
                                         val (gradeBackground, gradeForeground) = gradeColors(grade)
                                         Box(
                                             Modifier.width(56.dp)
-                                                .fillMaxHeight()
+                                                .height(68.dp)
                                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                                 .background(gradeBackground)
                                                 .clickable { selectedGrade = grade }
