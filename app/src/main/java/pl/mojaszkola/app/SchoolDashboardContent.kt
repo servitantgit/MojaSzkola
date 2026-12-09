@@ -1445,48 +1445,67 @@ private fun GradesContent(
 
         when (selectedView) {
             "subjects" -> if (subjectRows.isNotEmpty()) {
+                val rows = subjectRows.entries.toList()
+                val maxGradeCount = rows.maxOfOrNull { it.value.size }?.coerceAtLeast(1) ?: 1
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(Modifier.width(116.dp)) {
                             Box(
-                                Modifier.width(116.dp)
+                                Modifier.fillMaxWidth()
                                     .height(48.dp)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
-                                Text(stringResource(R.string.subject), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    stringResource(R.string.subject),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                            Box(
-                                Modifier.weight(1f)
-                                    .height(48.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(stringResource(R.string.grades_oldest_first), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        subjectRows.entries.forEach { (subject, items) ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            rows.forEach { (subject, _) ->
                                 Box(
-                                    Modifier.width(116.dp)
+                                    Modifier.fillMaxWidth()
                                         .height(68.dp)
                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
-                                    Text(subject, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        subject,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2
+                                    )
                                 }
+                            }
+                        }
+                        Column(
+                            Modifier.weight(1f)
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            Box(
+                                Modifier.width(56.dp * maxGradeCount)
+                                    .height(48.dp)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    stringResource(R.string.grades_oldest_first),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            rows.forEach { (_, items) ->
                                 Row(
-                                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                    Modifier.height(68.dp),
                                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1494,18 +1513,30 @@ private fun GradesContent(
                                         val (gradeBackground, gradeForeground) = gradeColors(grade)
                                         Box(
                                             Modifier.width(56.dp)
-                                                .height(68.dp)
+                                                .fillMaxHeight()
                                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                                 .background(gradeBackground)
                                                 .clickable { selectedGrade = grade }
                                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground,
-                                                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                                                Text(grade.category.ifBlank { grade.date }, color = gradeForeground.copy(alpha = 0.78f),
-                                                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Text(
+                                                    formatGradeValue(grade.value).ifBlank { "—" },
+                                                    color = gradeForeground,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    grade.category.ifBlank { grade.date },
+                                                    color = gradeForeground.copy(alpha = 0.78f),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1
+                                                )
                                             }
                                         }
                                     }
