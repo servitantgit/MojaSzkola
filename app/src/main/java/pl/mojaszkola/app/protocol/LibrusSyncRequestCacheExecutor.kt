@@ -57,7 +57,7 @@ internal class LibrusSyncRequestCacheExecutor(
 /** Counts actual HTTP exchanges, including each manually followed redirect hop. */
 internal class LibrusSyncNetworkRequestTracker {
     data class Snapshot(
-        val totalExchanges: Int,
+        val totalRequests: Int,
         val byEndpoint: Map<String, Int>,
         val byStatus: Map<Int, Int>
     )
@@ -67,10 +67,14 @@ internal class LibrusSyncNetworkRequestTracker {
     private var total = 0
 
     @Synchronized
-    fun record(exchange: LibrusHttpExchangeDiagnostic) {
+    fun recordRequest(host: String, path: String) {
         total++
-        val endpoint = endpointLabel(exchange.requestPath)
+        val endpoint = endpointLabel(path)
         endpointCounts[endpoint] = (endpointCounts[endpoint] ?: 0) + 1
+    }
+
+    @Synchronized
+    fun recordResponse(exchange: LibrusHttpExchangeDiagnostic) {
         statusCounts[exchange.statusCode] = (statusCounts[exchange.statusCode] ?: 0) + 1
     }
 
@@ -85,7 +89,7 @@ internal class LibrusSyncNetworkRequestTracker {
         val value = snapshot()
         val endpoints = value.byEndpoint.entries.joinToString(",") { "${it.key}:${it.value}" }.ifBlank { "none" }
         val statuses = value.byStatus.entries.joinToString(",") { "${it.key}:${it.value}" }.ifBlank { "none" }
-        val line = "sync-network httpExchanges=${value.totalExchanges} directoryCacheHits=$directoryCacheHits endpoints=$endpoints statuses=$statuses"
+        val line = "sync-network dataHttpRequests=${value.totalRequests} directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses"
         Log.d(TAG, line)
         LibrusMailboxRingBuffer.add(line)
     }
