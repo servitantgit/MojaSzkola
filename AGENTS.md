@@ -4,7 +4,7 @@ Read this file completely before making changes. Then read `docs/ARCHITECTURE.md
 
 ## Working rules
 
-- Mailbox Inbox, Sent, and opened message details must use the existing encrypted, account-scoped Room cache. On folder open, render cached data first. Skip the automatic network request while the cached snapshot is within its five-minute freshness window; after that, refresh from Librus. Manual refresh bypasses the freshness window. Preserve cached content when refresh fails. Manual refresh must still perform a real network request. Keep mailbox authentication and recovery unchanged when changing cache behavior.
+- Mailbox Inbox, Sent, and opened message details must use the existing encrypted, account-scoped Room cache. On folder open, render cached data first. Skip the automatic network request while the cached snapshot is within its shared 30-minute freshness window; after that, refresh from Librus. Manual refresh bypasses the freshness window. Preserve cached content when refresh fails. Manual refresh must still perform a real network request. Keep mailbox authentication and recovery unchanged when changing cache behavior.
 - Add regression tests for mailbox cache serialization, folder separation, and account isolation.
 
 - The current repository state and approved architecture are authoritative.
@@ -51,7 +51,7 @@ The current implementation is native Kotlin in `app/src/main/java/pl/mojaszkola/
 - Details use the corresponding SPA inbox/outbox detail endpoint, then legacy Synergia HTML and selected-root Synergia `/Messages/{id}`.
 - Recipient discovery uses the Synergia compose form, hidden fields/CSRF token and `POST /getRecipients`.
 - Compose/reply uses the Librus form and `POST /wiadomosci/5`; the client first submits `DoKogo[]` and retries an ambiguous success with scalar `DoKogo`. Only a positive Librus success notice confirms sending.
-- The Compose UI currently exposes received/sent folders, details, recipient selection, new-message composition, and reply. Inbox, Sent, and opened message details are persisted in the encrypted, account-scoped Room cache through LibrusMessagesCacheCodec and AccountScopedModuleCache. Cached snapshots are rendered first; folder/detail network requests are skipped while their cache entries are fresh. The current freshness window is five minutes. Preserve cache serialization, folder separation, account isolation, and stale-cache fallback.
+- The Compose UI currently exposes received/sent folders, details, recipient selection, new-message composition, and reply. Inbox, Sent, and opened message details are persisted in the encrypted, account-scoped Room cache through LibrusMessagesCacheCodec and AccountScopedModuleCache. Cached snapshots are rendered first; folder/detail network requests are skipped while their cache entries are fresh. The current freshness window is 30 minutes. Preserve cache serialization, folder separation, account isolation, and stale-cache fallback.
 
 ### Security and change rules
 
