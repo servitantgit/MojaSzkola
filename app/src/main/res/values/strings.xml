@@ -48,6 +48,10 @@
     <string name="enable_dark_theme">🌙 Włącz ciemny motyw</string>
     <string name="about_app">O aplikacji</string>
     <string name="project_page">Strona projektu</string>
+    <string name="share_app">Udostępnij aplikację</string>
+    <string name="share_app_qr_description">Kod QR prowadzący do najnowszego wydania MojaSzkola</string>
+    <string name="share_qr_unavailable">Nie udało się wygenerować kodu QR.</string>
+    <string name="share_link">Udostępnij link</string>
     <string name="home">Główna</string>
     <string name="more">Więcej</string>
     <string name="more_description">Ustawienia aplikacji, synchronizacja i informacje.</string>
