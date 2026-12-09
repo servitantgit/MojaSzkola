@@ -124,7 +124,6 @@ internal fun SchoolDashboardContent(
     refreshingAll: Boolean,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
-    onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onOpenTasks: (String) -> Unit,
@@ -152,7 +151,7 @@ internal fun SchoolDashboardContent(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected, onOpenTasks)
-            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
+            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus, classMetadata)
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
@@ -1102,7 +1101,7 @@ private fun TimetableLessonTimelineItem(
 private fun TimetableContent(
     timetable: LibrusTimetableWeek?, homework: List<LibrusHomework>, loading: Boolean, status: String?,
     weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit,
-    timetableUpdatedAt: Long?, onRefreshTimetableWeek: () -> Unit,
+    timetableUpdatedAt: Long?,
     activeAccountId: String?,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit
@@ -1122,9 +1121,6 @@ private fun TimetableContent(
     var additionalLessonFormError by remember { mutableStateOf<String?>(null) }
     var weekdayMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    val weekActionDescription = stringResource(
-        if (timetable == null) R.string.download_week else R.string.refresh_week
-    )
 
     LaunchedEffect(activeAccountId) {
         additionalLessons = emptyList()
@@ -1232,13 +1228,7 @@ private fun TimetableContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(
-                onClick = onRefreshTimetableWeek,
-                enabled = !loading && activeAccountId != null,
-                modifier = Modifier.semantics {
-                    contentDescription = weekActionDescription
-                }
-            ) {
+ {
                 if (timetable == null) {
                     val iconTint = MaterialTheme.colorScheme.onSurface
                     Canvas(Modifier.size(24.dp)) {
