@@ -387,3 +387,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The view now displays the ordinary weighted average with a / 6 marker and the arithmetic mean of valid point-grade percentages with a % marker. Their counts remain separate; the scales are never combined. Point values without validated percentage metadata are not inferred from their displayed text.
 - Added calculator regression tests for mixed standard/point records, the separate percentage mean, and missing percentage metadata. Updated Polish/Ukrainian labels and grade/architecture documentation.
 - Implementation commit: `6dada2ec5039954e639477332a3cdd47a450ecac`. CI status: pending at documentation update. No real-device verification of this change yet.
+
+
+### 2026-12-09 More screen redesign
+
+- Reworked the `Więcej` / `Ще` destination into a clearer page hierarchy: page heading and description, a prominent synchronization panel with expandable per-module refresh timestamps/actions, separate appearance and language panels, and a compact app-information panel.
+- Existing actions and state are preserved: full Librus sync, per-module refresh for Profile/Class/Timetable/Grades/Tasks, diagnostics, dark/light theme, child accent color, Polish/Ukrainian language, and project link. No mailbox/authentication behavior was changed.
+- Added localized page description in Polish and Ukrainian.
+- UI implementation commit: `1396edc86a670da5c3f7a15b2d0f28b31513738f`; localization commits: `c5e49053f301bd2430eba9abd22bf3413c4dad61`, `7ad37040062e514fa7748006fbf2d279d09427a1`.
+- Android CI for the final localization commit: run `48280027066`, pending at the time of this documentation update. No real-device visual test has been performed yet.
