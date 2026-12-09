@@ -54,7 +54,7 @@ internal class LibrusSyncRequestCacheExecutor(
     }
 }
 
-/** Counts actual HTTP exchanges, including each manually followed redirect hop. */
+/** Counts HTTP request attempts, including each manually followed redirect hop. */
 internal class LibrusSyncNetworkRequestTracker {
     data class Snapshot(
         val totalRequests: Int,
