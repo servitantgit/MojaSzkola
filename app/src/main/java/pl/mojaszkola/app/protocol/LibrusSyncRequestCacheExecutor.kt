@@ -96,15 +96,37 @@ internal class LibrusSyncNetworkRequestTracker {
 
     private fun endpointLabel(path: String): String {
         val segments = path.split('/').filter(String::isNotBlank)
-        if (segments.isEmpty()) return "/"
-        val last = segments.last()
-        if (last.matches(Regex("\\d+"))) {
-            return segments.dropLast(1).lastOrNull()?.takeIf(String::isNotBlank)?.plus("/{id}") ?: "{id}"
+        if (segments.isEmpty()) return "other"
+        val last = segments.last().lowercase()
+        val known = SAFE_ENDPOINTS[last]
+        if (known != null) return known
+        if (segments.last().matches(Regex("\\d+"))) {
+            val parent = segments.dropLast(1).lastOrNull()?.lowercase()
+            return SAFE_ENDPOINTS[parent]?.plus("/{id}") ?: "other"
         }
-        return last.take(48)
+        return "other"
     }
 
     private companion object {
         const val TAG = "LibrusSyncNetwork"
+        val SAFE_ENDPOINTS = mapOf(
+            "me" to "Me",
+            "classes" to "Classes",
+            "timetables" to "Timetables",
+            "substitutions" to "Substitutions",
+            "subjects" to "Subjects",
+            "users" to "Users",
+            "classrooms" to "Classrooms",
+            "grades" to "Grades",
+            "grades-standard" to "GradesStandard",
+            "grades-point" to "GradesPoint",
+            "grades-point-categories" to "GradesPointCategories",
+            "grades-standard-categories" to "GradesStandardCategories",
+            "grading-settings" to "GradingSettings",
+            "homeworkassignments" to "HomeWorkAssignments",
+            "homeworks" to "HomeWorks",
+            "categories" to "Categories",
+            "schoolnotices" to "SchoolNotices"
+        )
     }
 }
