@@ -59,6 +59,7 @@ import java.util.Locale
 @Composable
 internal fun MailboxContent(
     accountId: String?,
+    mailboxCacheRevision: Int,
     onLoadInbox: suspend (String) -> LibrusMessagesInboxResult,
     onLoadSent: suspend (String) -> LibrusMessagesInboxResult,
     onLoadDetail: suspend (String, String, Boolean) -> LibrusMessagesDetailResult,
@@ -171,6 +172,20 @@ internal fun MailboxContent(
     }
 
     LaunchedEffect(accountId, sent) { loadMessages() }
+    LaunchedEffect(mailboxCacheRevision) {
+        if (mailboxCacheRevision > 0) {
+            val id = accountId
+            if (!id.isNullOrBlank()) {
+                val cached = onLoadCachedMessages(id, sent)
+                if (cached != null) {
+                    messages = cached
+                    status = if (cached.isEmpty()) {
+                        if (sent) "Folder wysłanych wiadomości jest pusty." else "Skrzynka odbiorcza jest pusta."
+                    } else null
+                }
+            }
+        }
+    }
     LaunchedEffect(composeOpen, accountId) {
         if (composeOpen && replyTo == null && accountId != null) {
             groups = runCatching { onLoadReceiverGroups(accountId) }.getOrDefault(emptyList())
