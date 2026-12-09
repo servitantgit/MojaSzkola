@@ -1,6 +1,10 @@
 package pl.mojaszkola.app
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 
@@ -78,6 +82,7 @@ import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
+import pl.mojaszkola.app.protocol.LibrusMailboxRingBuffer
 
 import pl.mojaszkola.app.AdditionalLesson
 import pl.mojaszkola.app.design.MojaSzkolaEmptyState
@@ -202,7 +207,10 @@ private fun AccountSettingsContent(
             )
         }
 
-        if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
+        val networkDiagnostics = LibrusMailboxRingBuffer.dump()
+        if (syncDiagnostics.isNotEmpty() || networkDiagnostics.isNotEmpty()) {
+            SyncDiagnosticsCard(syncDiagnostics, networkDiagnostics)
+        }
 
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
             Column(
@@ -2062,8 +2070,22 @@ private fun formatFreshness(epochMillis: Long): String {
 
 
 @Composable
-private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
-    var expanded by remember(items) { mutableStateOf(false) }
+private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>, networkLines: List<String>) {
+    val context = LocalContext.current
+    var expanded by remember(items, networkLines) { mutableStateOf(false) }
+    val diagnosticText = buildList {
+        items.forEach { item ->
+            add("${item.accountLabel} · ${item.module} · ${item.code}")
+            add(item.title)
+            add(item.message)
+            add(item.technicalDetails)
+            add("")
+        }
+        if (networkLines.isNotEmpty()) {
+            add("NETWORK / HTTP")
+            addAll(networkLines)
+        }
+    }.joinToString("\n")
     Card(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(14.dp),
@@ -2075,10 +2097,10 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.sync_problems), style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.sync_diagnostics_title), style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
                     Text(
-                        pluralStringResource(R.plurals.sync_problem_count, items.size, items.size),
+                        stringResource(R.string.sync_diagnostics_counts, items.size, networkLines.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2086,6 +2108,17 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                 Text(if (expanded) stringResource(R.string.collapse) else stringResource(R.string.details_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary)
+            }
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("mojaszkola-sync-diagnostics", diagnosticText))
+                    Toast.makeText(context, context.getString(R.string.sync_diagnostics_copied), Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = diagnosticText.isNotBlank()
+            ) {
+                Text(stringResource(R.string.sync_diagnostics_copy))
             }
             if (expanded) {
                 items.forEachIndexed { index, item ->
@@ -2098,6 +2131,13 @@ private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
                         Text(item.message, style = MaterialTheme.typography.bodySmall)
                         Text(item.technicalDetails, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (networkLines.isNotEmpty()) {
+                    if (items.isNotEmpty()) HorizontalDivider()
+                    Text("NETWORK / HTTP", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    networkLines.takeLast(120).forEach { line ->
+                        Text(line, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
