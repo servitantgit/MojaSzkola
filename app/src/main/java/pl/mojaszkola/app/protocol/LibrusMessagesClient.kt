@@ -69,7 +69,8 @@ class LibrusMessagesClient internal constructor(
     apiRoots: List<String>,
     private val reauthenticate: (() -> Boolean)? = null,
     private val diagnostics: LibrusMailboxDiagnostics = NoOpLibrusMailboxDiagnostics,
-    private val refreshSession: ((Boolean) -> LibrusSessionRefreshResult)? = null
+    private val refreshSession: ((Boolean) -> LibrusSessionRefreshResult)? = null,
+    private val mailboxAccessBootstrap: (() -> Boolean)? = null
 ) {
     private val roots = apiRoots.map { raw ->
         val url = raw.toHttpUrlOrNull() ?: throw CatalogValidationException("Invalid Librus API root")
@@ -556,6 +557,12 @@ class LibrusMessagesClient internal constructor(
                 LibrusSessionRefreshResult.NotRefreshed, null -> Unit
             }
         }
+        val moduleBootstrapSucceeded = runCatching { mailboxAccessBootstrap?.invoke() == true }
+            .getOrDefault(false)
+        diagnostics.logEvent(
+            "mailbox-module-access-bootstrap",
+            "outcome=${if (moduleBootstrapSucceeded) "all-modules-responded" else "partial-or-unavailable"}"
+        )
         activateWiadomosciUser()
         visit("$SYNERGIA/wiadomosci2")
         val outcome = bootstrapWiadomosci()
