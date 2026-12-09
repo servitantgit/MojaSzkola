@@ -436,3 +436,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - After an automatic mailbox Inbox/Sent refresh, the currently open mailbox screen must reload the selected folder from the account-scoped local cache. Do not issue a second network request just to update the visible list.
 - MainActivity increments a mailbox cache revision after the active account's AutoSync attempt; SchoolDashboardContent passes it to MailboxContent, which reloads the selected folder cache when the revision changes.
 - This UI propagation change passed GitHub Actions run 48356217840 (build + unit tests, commit 7f898487e8a8181a2704baabcf3f86fe19ac38e4). No real-device verification has been performed yet.
+
+### AutoSync network request accounting and directory reuse
+
+- Each `refreshAccountData` operation gets a temporary shared executor for its account. Across the dashboard repositories, successful JSON GET responses for the exact query-free `Subjects` and `Users` URLs are reused within that operation only.
+- Never cache directory errors, non-JSON responses, empty bodies, or URLs with query parameters. Never persist these responses or share them across accounts/sync operations.
+- The account transport records request attempts, including manually followed redirect hops, plus received HTTP status codes. Metrics are emitted as `sync-network` entries under Android Logcat tag `LibrusSyncNetwork` and the existing diagnostics ring buffer. Endpoint labels are allowlisted to avoid logging arbitrary path identifiers.
+- The metric covers account-transport requests made during dashboard refresh, including session transport calls on the same sync thread. The mailbox client's separate transport is not included.
+- On a successful full sync, current repository call paths imply up to four duplicate directory requests avoided: two repeated `Subjects` requests and two repeated `Users` requests. This is a code-path expectation, not a measured on-device result; validate using `directoryCacheHits` and `dataHttpRequests`.
