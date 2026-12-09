@@ -44,6 +44,7 @@ import pl.mojaszkola.app.protocol.LibrusSessionValidator
 import pl.mojaszkola.app.protocol.LibrusSessionRefresher
 import pl.mojaszkola.app.protocol.LibrusSessionRefreshResult
 import pl.mojaszkola.app.protocol.LibrusMessagesClient
+import pl.mojaszkola.app.protocol.LibrusMailboxAccessBootstrapper
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
 import pl.mojaszkola.app.protocol.LibrusMessagesDetailResult
 import pl.mojaszkola.app.protocol.LibrusMessageFolder
@@ -371,7 +372,13 @@ class AppContainer(
                 apiRoots = roots,
                 reauthenticate = { tryAutomaticLibrusReauthentication(id) },
                 diagnostics = LibrusMailboxDebugLogger,
-                refreshSession = { force -> accountCoordinator(id).refreshSession(force) }
+                refreshSession = { force -> accountCoordinator(id).refreshSession(force) },
+                mailboxAccessBootstrap = {
+                    val pair = accountCatalogFactory()
+                    pair != null && runCatching {
+                        LibrusMailboxAccessBootstrapper(pair.second, accountTransport(id)).run()
+                    }.getOrDefault(false)
+                }
             )
         }
     }
