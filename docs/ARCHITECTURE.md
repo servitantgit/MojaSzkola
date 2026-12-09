@@ -521,7 +521,7 @@ Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`. CI and device
 
 ## Grade averages by scale
 
-Grades > Periods calculates ordinary weighted 1–6 averages and point-grade percentage averages separately for each subject and semester. Point-grade percentages use only the normalized percentage metadata derived by the repository from Librus point values and category maximums; a displayed point value is never treated as a percentage by itself. Ordinary values are labeled / 6, point values %, and counts are shown separately. The two scales are never combined into one average. Both calculations are local fallbacks because a usable per-subject Librus average response has not been verified.
+Grades > Periods calculates ordinary weighted 0–100 averages and point-grade percentage averages separately for each subject and semester. Standard grade values are weighted by the Librus category weight and included only when Librus explicitly marks the grade/category as counting toward the average. Teacher forecasts and semester/year grades on the separate 0–6 scale are excluded from the ordinary average. Point-grade percentages use only normalized percentage metadata derived from Librus point values and category maximums; a displayed point value is never treated as a percentage by itself. Ordinary values are labeled / 100, point values %, and counts are shown separately. The two sources are never combined. Both calculations are local fallbacks because a usable per-subject Librus average response has not been verified.
 
 
 ### 2026-12-09 More screen redesign

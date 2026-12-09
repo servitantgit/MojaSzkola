@@ -19,7 +19,7 @@ data class LibrusGrade(
     val addedDate: String = "",
     val percentage: Double? = null,
     val weight: Double = 1.0,
-    val countsToAverage: Boolean = true,
+    val countsToAverage: Boolean = false,
     val plusValue: Double = 0.5,
     val minusValue: Double = 0.25,
     val countZero: Boolean = false,

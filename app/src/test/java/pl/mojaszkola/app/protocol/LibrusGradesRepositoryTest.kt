@@ -381,4 +381,40 @@ class LibrusGradesRepositoryTest {
             LibrusAuthenticationHttpResponse(200, """{"Grades":[]}""", "text/html", null, request.url)
         }.load())
     }
+
+    @Test fun marksTeacherForecastsAndSemesterGradesSeparatelyAndHonoursAverageFlag() {
+        val result = repository { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[
+                    {"Id":801,"Grade":"95","SubjectName":"German","Category":{"Id":10,"Name":"Test"}},
+                    {"Id":802,"Grade":"Ocena 5","SubjectName":"German","Category":{"Id":11,"Name":"przewidywana śródroczna"}},
+                    {"Id":803,"Grade":"5","SubjectName":"German","Category":{"Id":12,"Name":"śródroczna"}},
+                    {"Id":804,"Grade":"87","SubjectName":"German","Category":{"Id":13,"Name":"Optional"}}
+                ]}"""
+                "/Grades/Categories" -> """{"Categories":[
+                    {"Id":10,"Name":"Test","Weight":1,"CountToTheAverage":true},
+                    {"Id":11,"Name":"przewidywana śródroczna","Weight":1,"CountToTheAverage":true},
+                    {"Id":12,"Name":"śródroczna","Weight":1,"CountToTheAverage":true},
+                    {"Id":13,"Name":"Optional","Weight":1,"CountToTheAverage":false}
+                ]}"""
+                "/GradingSystem" -> """{"GradingSystem":{"plusValue":0.5,"minusValue":0.25,"countZero":false}}"""
+                "/Subjects" -> """{"Subjects":[]}"""
+                "/Users" -> """{"Users":[]}"""
+                "/Units" -> """{"Units":[]}"""
+                "/BaseTextGrades", "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        val byId = result.grades.associateBy { it.id }
+        assertEquals(true, byId.getValue("librus-standard-801").countsToAverage)
+        assertEquals(true, byId.getValue("librus-standard-802").isForecast)
+        assertEquals(false, byId.getValue("librus-standard-802").countsToAverage)
+        assertEquals(true, byId.getValue("librus-standard-803").isFinalGrade)
+        assertEquals(false, byId.getValue("librus-standard-803").countsToAverage)
+        assertEquals(false, byId.getValue("librus-standard-804").countsToAverage)
+    }
+
 }
