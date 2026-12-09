@@ -138,8 +138,10 @@ class AppContainer(
         )
 
     private fun recordSuccessfulFullSync(accountId: String, completedAtEpochMillis: Long = System.currentTimeMillis()) {
-        accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
-            .save("sync_state", "last_full_sync", completedAtEpochMillis.toString())
+        runCatching {
+            accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+                .save("sync_state", "last_full_sync", completedAtEpochMillis.toString())
+        }
     }
 
     /** Last successful cache write for each dashboard module, isolated to the selected account. */
