@@ -52,6 +52,7 @@ import pl.mojaszkola.app.protocol.LibrusMessageSummary
 import pl.mojaszkola.app.protocol.LibrusMessageDetail
 import pl.mojaszkola.app.protocol.LibrusMessagesCacheCodec
 import pl.mojaszkola.app.protocol.LibrusMessagesCacheFreshness
+import pl.mojaszkola.app.protocol.LibrusAutoSyncRetryPolicy
 import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
 import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
@@ -849,6 +850,44 @@ class AppContainer(
             }
         }
         return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics)
+    }
+
+    /**
+     * Runs a timestamp-gated full sync for the active account only.
+     * Returns null when the account is not active, still fresh, or inside retry cooldown.
+     */
+    fun refreshActiveAccountIfDue(
+        accountId: String,
+        weekStart: String,
+        nowEpochMillis: Long = System.currentTimeMillis()
+    ): LibrusSyncSummary? {
+        if (librusAccountRegistry.snapshot().activeAccountId != accountId) return null
+        if (!isFullSyncDue(accountId, nowEpochMillis)) return null
+
+        val scopedCache = accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+        val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
+        if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
+
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        if (!lock.tryLock()) return LibrusSyncSummary(0, 0, 0, 1)
+        return try {
+            // Re-check after acquiring the account lock; a manual sync may have completed meanwhile.
+            if (librusAccountRegistry.snapshot().activeAccountId != accountId ||
+                !isFullSyncDue(accountId, nowEpochMillis)
+            ) return null
+            val latestAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
+            if (LibrusAutoSyncRetryPolicy.isInCooldown(latestAttempt, nowEpochMillis)) return null
+            scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
+
+            when (refreshAccountData(accountId, weekStart)) {
+                AccountSyncOutcome.Updated -> LibrusSyncSummary(1, 0, 0, 0)
+                AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
+                AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
+            }
+        } finally {
+            lock.unlock()
+        }
     }
 
     /** Refreshes only the requested timetable week using the established account/session path. */
