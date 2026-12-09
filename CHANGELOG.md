@@ -1,3 +1,9 @@
+## [0.1.98] - 2026-12-09
+
+- Restore copyable synchronization diagnostics in More: show the latest sanitized network/HTTP ring-buffer entries alongside structured sync errors.
+- Keep diagnostics collapsed by default; expose a single copy action that includes both error details and network traces.
+- Bump Android `versionName` to `0.1.98` and `versionCode` to `100`.
+
 # Changelog
 
 ## [Unreleased]

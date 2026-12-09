@@ -570,3 +570,12 @@
 - Тести/перевірки, що ручний запуск зачіпає лише активний акаунт, паралельні тригери не дублюють цикл, mailbox list timestamps змінюються лише після успіху, а mailbox transport входить у спільний request tracker.
 - Реальний пристрій: перевірити кеш-first UI, «Оновити зараз», Inbox/Sent, перемикання акаунта і навігацію на інший тиждень.
 - Виміряти загальну кількість HTTP-спроб повного циклу до/після; поточний попередній показник 26 dashboard HTTP-спроб не включав окремий mailbox transport, тому його не можна напряму порівнювати з новим загальним лічильником.
+
+
+## Copyable on-device diagnostics (2026-12-09)
+
+- The More/Ще page displays the latest entries from `LibrusMailboxRingBuffer` alongside structured synchronization errors. The section is collapsed by default.
+- The copy action exports both structured errors and the sanitized network/HTTP event history, including `sync-network` request totals, endpoint/status aggregates, and mailbox transport events.
+- The UI displays the latest 120 network lines; copying includes the full ring buffer (up to its 300-entry capacity).
+- The logger continues to mask cookie values, tokens, response bodies, and personal message data. Do not add credentials or raw response payloads to diagnostics.
+- This is intended for real-device validation of the shared AutoSync/manual coordinator.

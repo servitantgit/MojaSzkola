@@ -370,4 +370,8 @@
     <string name="grade_average_count">%1$d ocen w średniej</string>
     <string name="grade_point_average_count">%1$d ocen punktowych</string>
     <string name="grade_average_unavailable">Brak ocen liczonych do średniej.</string>
+    <string name="sync_diagnostics_title">Diagnostyka synchronizacji i sieci</string>
+    <string name="sync_diagnostics_counts">Błędy: %1$d · Zdarzenia sieciowe: %2$d</string>
+    <string name="sync_diagnostics_copy">Kopiuj diagnostykę</string>
+    <string name="sync_diagnostics_copied">Skopiowano diagnostykę</string>
 </resources>
