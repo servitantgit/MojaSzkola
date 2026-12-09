@@ -445,8 +445,10 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The metric covers account-transport requests made during dashboard refresh, including session transport calls on the same sync thread. The mailbox client's separate transport is not included.
 - On a successful full sync, current repository call paths imply up to four duplicate directory requests avoided: two repeated `Subjects` requests and two repeated `Users` requests. This is a code-path expectation, not a measured on-device result; validate using `directoryCacheHits` and `dataHttpRequests`.
 
-### Temporary in-app sync network diagnostics
+### On-device request-cache measurement (2026-12-09)
 
-- After a successful full dashboard sync, expose the generated sync-network summary on the More page in a temporary diagnostics card with a copy-to-clipboard action.
-- The displayed/copyable summary contains request counts, allowlisted endpoint names, directory cache hits, and response status counts only. Do not include account IDs, names, credentials, cookies, full URLs, query parameters, or response bodies.
-- The card is diagnostic-only and must be removed after the request-count log has been collected; do not keep it as a permanent user-facing feature.
+- A complete device sync reported `dataHttpRequests=26` and `directoryCacheHits=4`. This confirms all four expected repeated directory lookups were served from the per-sync cache: two `Subjects` and two `Users` hits.
+- The same run reported `endpoints=Categories:3,Classes:1,Classrooms:1,Grades:1,HomeWorkAssignments:1,HomeWorks:1,Me:2,SchoolNotices:1,Subjects:1,Substitutions:3,Timetables:1,Users:1,other:9` and `responseStatuses=200:24,403:2`.
+- The first shorter sample (`dataHttpRequests=10`, `directoryCacheHits=0`) is a separate/incomplete cycle and is not combined with the full-sync sample.
+- Endpoint and status counts are aggregated independently, so the two 403 responses cannot be attributed to specific endpoints. No endpoint behavior or substitution fallback was changed based on an unproven attribution.
+- The temporary copyable diagnostics card and its UI/state plumbing were removed after collection. The privacy-safe aggregate remains available in Logcat and the existing diagnostics ring buffer for internal troubleshooting.
