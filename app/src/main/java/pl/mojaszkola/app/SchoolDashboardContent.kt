@@ -1,5 +1,9 @@
 package pl.mojaszkola.app
 
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -55,6 +60,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -78,6 +85,17 @@ import pl.mojaszkola.app.design.MojaSzkolaSectionHeading
 
 internal const val APP_AUTHOR = "Servitant"
 internal const val APP_PROJECT_URL = "https://github.com/servitantgit/MojaSkola-releases"
+internal const val APP_RELEASES_LATEST_URL = "https://github.com/servitantgit/MojaSzkola-releases/releases/latest"
+
+private fun createShareQrBitmap(content: String, size: Int = 720): Bitmap? = runCatching {
+    val matrix = MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
+    val pixels = IntArray(size * size) { index ->
+        val x = index % size
+        val y = index / size
+        if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+}.getOrNull()
 
 /** Removes insignificant decimal zeroes from numeric grade labels without changing their value. */
 internal fun formatGradeValue(value: String): String {
@@ -170,6 +188,7 @@ private fun AccountSettingsContent(
     val context = LocalContext.current
     val selectedLanguage = AppLocale.language(context)
     var freshnessExpanded by remember { mutableStateOf(false) }
+    var shareDialogVisible by remember { mutableStateOf(false) }
     val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -402,8 +421,62 @@ private fun AccountSettingsContent(
                     TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
                         Text(stringResource(R.string.project_page))
                     }
+                    OutlinedButton(
+                        onClick = { shareDialogVisible = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.share_app))
+                    }
                 }
             }
+        }
+
+        if (shareDialogVisible) {
+            val qrBitmap = remember { createShareQrBitmap(APP_RELEASES_LATEST_URL) }
+            AlertDialog(
+                onDismissRequest = { shareDialogVisible = false },
+                title = { Text(stringResource(R.string.share_app)) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        qrBitmap?.let { bitmap ->
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = stringResource(R.string.share_app_qr_description),
+                                modifier = Modifier.size(240.dp)
+                            )
+                        } ?: Text(stringResource(R.string.share_qr_unavailable))
+                        Text(
+                            APP_RELEASES_LATEST_URL,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, APP_RELEASES_LATEST_URL)
+                            }
+                            context.startActivity(
+                                Intent.createChooser(sendIntent, context.getString(R.string.share_app))
+                            )
+                        }
+                    ) {
+                        Text(stringResource(R.string.share_link))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { shareDialogVisible = false }) {
+                        Text(stringResource(R.string.close))
+                    }
+                }
+            )
         }
     }
 }
