@@ -463,3 +463,17 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Trace the manual mailbox refresh call chain and all writers/readers of `last_full_sync` and per-module timestamps. Add privacy-safe operation correlation if needed; never log tokens, cookies, message content, or personal data.
 - Reproduce with before/after timestamps and verify actual data changes separately for Profile/Class, Timetable, Grades, Tasks, Inbox, and Sent. Preserve mailbox auth/recovery unless a separately demonstrated defect requires changes.
 - Acceptance: after a stale interval, the selected automatic/manual path refreshes all required data with the minimum measured requests, avoids duplicate work, preserves cache on failures, and records truthful per-module/global timestamps. Mailbox and dashboard work may be coordinated or separate according to measured efficiency and reliability.
+
+
+## Shared synchronization coordinator — audit finding (2026-12-09)
+
+- The architecture target is one account-scoped synchronization coordinator for every refresh entry point, not a mailbox-centered design and not artificially isolated module refreshes.
+- Current verified entry points are not fully unified: AutoSync uses `refreshActiveAccountIfDue`; manual full sync uses `refreshAllRegisteredAccounts`; one-module and timetable-week refreshes call `refreshAccountData` independently; MailboxContent calls Inbox/Sent loaders directly.
+- `withSyncRequestCache` and its request tracker exist only for one `refreshAccountData` invocation. Mailbox transport is outside that scope. Do not claim cross-entry-point response reuse.
+- Mailbox client locking serializes mailbox-client calls only; it does not coordinate with the account sync lock. Route mailbox list refresh through the shared account coordinator before changing concurrency behavior.
+- The current `last_full_sync` marker means six dashboard modules succeeded (Profile, Class, Timetable, Grades, Homework, School Notices). Inbox/Sent are refreshed afterward by AutoSync and their failures do not invalidate that dashboard marker. Keep this distinction explicit until a tested product-level definition decides whether a separate app-wide completion marker is needed.
+- The next refactor must accept requested work/modules from every entry point, coalesce overlapping work for the same account, reuse only verified same-account/same-session responses, and update each module timestamp only after its data is actually refreshed.
+- Preserve active-account-only automatic sync, 30-minute timestamp freshness, retry cooldown, cache-first UI, offline cache, and no timer/periodic worker/background polling.
+- Before implementation, add characterization tests for all current entry points, lock contention, overlapping requests, response reuse, partial failures, and timestamp ownership. Measure HTTP attempts, useful responses, duplicate requests, and resulting cache completeness.
+- Do not use the mailbox as the canonical trigger by default. The best trigger is whichever entry point requests stale data; the shared coordinator decides the minimum reliable work.
+- Audit status: source files `AppContainer.kt`, `MainActivity.kt`, `SchoolDashboardContent.kt`, and `MailboxContent.kt` were read on main. This is a documentation-only audit; no application code, build, tests, CI, or device behavior changed/was verified.
