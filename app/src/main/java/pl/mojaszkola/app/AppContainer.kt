@@ -15,6 +15,9 @@ import pl.mojaszkola.app.data.MojaSzkolaCacheDatabase
 import pl.mojaszkola.app.data.RoomModuleCacheStorage
 import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
+import pl.mojaszkola.app.protocol.LibrusAuthenticationExecutor
+import pl.mojaszkola.app.protocol.LibrusSyncNetworkRequestTracker
+import pl.mojaszkola.app.protocol.LibrusSyncRequestCacheExecutor
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusClassCache
@@ -373,6 +376,7 @@ class AppContainer(
     private val accountSyncLocks = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, java.util.concurrent.locks.ReentrantLock>()
     private val accountMessagesClients = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusMessagesClient>()
     private val accountSessionRefreshers = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusSessionRefresher>()
+    private val activeSyncRequestExecutor = ThreadLocal<LibrusAuthenticationExecutor?>()
 
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
@@ -496,21 +500,42 @@ class AppContainer(
     private fun accountTransport(
         accountId: LibrusAccountId,
         mailboxDiagnostics: Boolean = false,
-        trackActivity: Boolean = true
+        trackActivity: Boolean = true,
+        onExchange: ((pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit)? = null
     ): LibrusAuthenticationTransport {
         val cookieJar = accountRuntime(accountId).cookieJar
         val activityCallback = if (trackActivity) {
             { accountSessionRefresher(accountId).recordActivity() }
         } else null
-        return if (mailboxDiagnostics) {
-            LibrusAuthenticationTransport(
-                cookieJar,
-                LibrusMailboxDebugLogger::logExchange,
-                mailboxUserAgent,
-                activityCallback
-            )
+        val exchangeCallback: ((pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit)? = when {
+            mailboxDiagnostics && onExchange != null -> { diagnostic ->
+                LibrusMailboxDebugLogger.logExchange(diagnostic)
+                onExchange(diagnostic)
+            }
+            mailboxDiagnostics -> LibrusMailboxDebugLogger::logExchange
+            else -> onExchange
+        }
+        return if (exchangeCallback != null) {
+            LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback)
         } else {
             LibrusAuthenticationTransport(cookieJar, onResponse = activityCallback)
+        }
+    }
+
+    private fun accountExecutor(accountId: LibrusAccountId): LibrusAuthenticationExecutor =
+        activeSyncRequestExecutor.get() ?: accountTransport(accountId)
+
+    private fun <T> withSyncRequestCache(accountId: LibrusAccountId, block: () -> T): T {
+        val previous = activeSyncRequestExecutor.get()
+        val tracker = LibrusSyncNetworkRequestTracker()
+        val transport = accountTransport(accountId, onExchange = tracker::record)
+        val cachedExecutor = LibrusSyncRequestCacheExecutor(transport, tracker::recordDirectoryCacheHit)
+        activeSyncRequestExecutor.set(cachedExecutor)
+        return try {
+            block()
+        } finally {
+            tracker.logSummary(cachedExecutor.directoryCacheHitCount)
+            activeSyncRequestExecutor.set(previous)
         }
     }
 
@@ -701,7 +726,7 @@ class AppContainer(
             }
             override fun write(profile: LibrusProfile) { cache.save("profile", "current", Json.encodeToString(profile)) }
         }
-        return LibrusProfileRepository(pair.second, accountTransport(id), profileCache).load()
+        return LibrusProfileRepository(pair.second, accountExecutor(id), profileCache).load()
     }
 
     fun loadLibrusClass(accountId: String): LibrusClassResult {
@@ -715,7 +740,7 @@ class AppContainer(
             }
             override fun write(metadata: LibrusClassMetadata) { cache.save("class", "current", Json.encodeToString(metadata)) }
         }
-        return LibrusClassRepository(pair.second, accountTransport(id), classCache).load()
+        return LibrusClassRepository(pair.second, accountExecutor(id), classCache).load()
     }
 
     fun loadLibrusGrades(accountId: String): LibrusGradesResult {
@@ -729,7 +754,7 @@ class AppContainer(
             }
             override fun write(snapshot: LibrusGradesCacheSnapshot) { cache.save("grades", "current", Json.encodeToString(snapshot)) }
         }
-        return LibrusGradesRepository(pair.second, accountTransport(id), gradesCache).load()
+        return LibrusGradesRepository(pair.second, accountExecutor(id), gradesCache).load()
     }
 
     fun loadLibrusHomework(accountId: String, teacherSubjects: Map<String, String> = emptyMap()): LibrusHomeworkResult {
@@ -743,7 +768,7 @@ class AppContainer(
             }
             override fun write(items: List<pl.mojaszkola.app.protocol.LibrusHomework>) { cache.save("homework", "current", Json.encodeToString(items)) }
         }
-        return LibrusHomeworkRepository(pair.second, accountTransport(id), homeworkCache).load(teacherSubjects)
+        return LibrusHomeworkRepository(pair.second, accountExecutor(id), homeworkCache).load(teacherSubjects)
     }
 
     /** Loads read-only school notices using the account's existing Synergia session and encrypted cache. */
@@ -762,7 +787,7 @@ class AppContainer(
                 cache.save("announcements", "current", Json.encodeToString(notices))
             }
         }
-        return LibrusSchoolNoticesRepository(pair.second, accountTransport(id), noticesCache).load()
+        return LibrusSchoolNoticesRepository(pair.second, accountExecutor(id), noticesCache).load()
     }
 
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
@@ -776,7 +801,7 @@ class AppContainer(
             }
             override fun write(week: LibrusTimetableWeek) { cache.save("timetable", week.weekStart, Json.encodeToString(week)) }
         }
-        return LibrusTimetableRepository(pair.second, accountTransport(id), timetableCache).load(weekStart)
+        return LibrusTimetableRepository(pair.second, accountExecutor(id), timetableCache).load(weekStart)
     }
 
     /**
@@ -970,6 +995,22 @@ class AppContainer(
         automaticLoginAttempted: Boolean = false,
         timetableOnly: Boolean = false,
         moduleOnly: String? = null
+    ): AccountSyncOutcome = withSyncRequestCache(LibrusAccountId.fromValue(accountId)) {
+        refreshAccountDataInternal(
+            accountId, weekStart, diagnostics, sessionRetryCount, skipSessionRefresh,
+            automaticLoginAttempted, timetableOnly, moduleOnly
+        )
+    }
+
+    private fun refreshAccountDataInternal(
+        accountId: String,
+        weekStart: String,
+        diagnostics: MutableList<SyncDiagnostic>? = null,
+        sessionRetryCount: Int = 0,
+        skipSessionRefresh: Boolean = false,
+        automaticLoginAttempted: Boolean = false,
+        timetableOnly: Boolean = false,
+        moduleOnly: String? = null
     ): AccountSyncOutcome {
         val diagnosticsStartIndex = diagnostics?.size ?: 0
         val id = LibrusAccountId.fromValue(accountId)
@@ -980,7 +1021,7 @@ class AppContainer(
         }
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
             if (!automaticLoginAttempted && tryAutomaticLibrusReauthentication(id)) {
-                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly, moduleOnly)
+                return refreshAccountDataInternal(accountId, weekStart, diagnostics, sessionRetryCount, false, true, timetableOnly, moduleOnly)
             }
             record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED, "reason=flag_already_set")
             return AccountSyncOutcome.NeedsLogin
@@ -1005,7 +1046,7 @@ class AppContainer(
                 diagnostics?.let {
                     while (it.size > diagnosticsStartIndex) it.removeAt(it.lastIndex)
                 }
-                return refreshAccountData(
+                return refreshAccountDataInternal(
                     accountId = accountId,
                     weekStart = weekStart,
                     diagnostics = diagnostics,
