@@ -1385,6 +1385,9 @@ private fun GradesContent(
     val monthRows = groupGradesByMonthNewestFirst(visibleGrades)
     val monthLocale = Locale(AppLocale.language(LocalContext.current))
     val periodRows = newestFirst.groupBy { grade -> gradeSemesterKey(grade, classMetadata).ifBlank { "unknown" } }
+    val averageRows = periodRows.mapValues { (_, semesterGrades) ->
+        calculateSubjectGradeAverages(semesterGrades)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.grades_by_subject))
@@ -1573,27 +1576,50 @@ private fun GradesContent(
                     }
                 }
             }
-            "periods" -> periodRows.forEach { (period, items) ->
+            "periods" -> averageRows.forEach { (period, rows) ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            when (period) {
-                                "first" -> stringResource(R.string.grade_period_first)
-                                "second" -> stringResource(R.string.grade_period_second)
-                                "unknown" -> stringResource(R.string.grade_period_unknown)
-                                else -> period
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(items.size.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    items.forEach { grade ->
-                        GradeListRow(grade = grade, onClick = { selectedGrade = grade }, showSubject = true)
+                    Text(
+                        when (period) {
+                            "first" -> stringResource(R.string.grade_period_first)
+                            "second" -> stringResource(R.string.grade_period_second)
+                            "unknown" -> stringResource(R.string.grade_period_unknown)
+                            else -> period
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Card(Modifier.fillMaxWidth()) {
+                        Column {
+                            rows.forEachIndexed { index, row ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(row.subject, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            stringResource(R.string.grade_average_count, row.gradeCount),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        row.average?.let { String.format(Locale.getDefault(), "%.2f", it) } ?: "—",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                if (index != rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            }
+                            if (rows.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.grade_average_unavailable),
+                                    Modifier.padding(14.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
