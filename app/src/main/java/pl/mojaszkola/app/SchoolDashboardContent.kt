@@ -1956,7 +1956,7 @@ private fun HomeworkContent(
     val selectedItems = items.filter { it.kind == selectedKind }
     val sections = splitHomeworkItems(
         selectedItems,
-        nearestFirst = selectedKind == "exam" && examsNearestFirst
+        nearestFirst = selectedKind != "exam" || examsNearestFirst
     )
     val title = if (selectedKind == "homework") stringResource(R.string.homework_title) else stringResource(R.string.exams_title)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
