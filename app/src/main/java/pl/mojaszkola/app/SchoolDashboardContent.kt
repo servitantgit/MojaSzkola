@@ -1228,24 +1228,7 @@ private fun TimetableContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
- {
-                if (timetable == null) {
-                    val iconTint = MaterialTheme.colorScheme.onSurface
-                    Canvas(Modifier.size(24.dp)) {
-                        val stroke = 2.dp.toPx()
-                        val centerX = size.width / 2f
-                        val color = iconTint
-                        drawLine(color, Offset(centerX, size.height * 0.12f), Offset(centerX, size.height * 0.62f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.30f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.70f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.76f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.76f), Offset(size.width * 0.18f, size.height * 0.88f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.82f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.88f), stroke, cap = StrokeCap.Round)
-                    }
-                } else {
-                    Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-                }
-            }
+
         }
         if (loading) Text(stringResource(R.string.loading_timetable), color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
