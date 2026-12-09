@@ -122,9 +122,7 @@ internal fun SchoolDashboardContent(
     timetableUpdatedAt: Long?,
     syncDiagnostics: List<SyncDiagnostic>,
     refreshingAll: Boolean,
-    refreshingModule: String?,
     onRefreshAll: () -> Unit,
-    onRefreshModule: (String) -> Unit,
     onWeekChange: (String) -> Unit,
     onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
@@ -161,7 +159,7 @@ internal fun SchoolDashboardContent(
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, refreshingModule, onRefreshAll, onRefreshModule, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
+                dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
             5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
         }
@@ -176,9 +174,7 @@ private fun AccountSettingsContent(
     classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
-    refreshingModule: String?,
     onRefreshAll: () -> Unit,
-    onRefreshModule: (String) -> Unit,
     syncDiagnostics: List<SyncDiagnostic>,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
@@ -278,7 +274,7 @@ private fun AccountSettingsContent(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(stringResource(R.string.last_librus_update), fontWeight = FontWeight.SemiBold)
                         Text(
-                            stringResource(R.string.module_refresh_test_hint),
+                            stringResource(R.string.last_librus_update),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -292,35 +288,23 @@ private fun AccountSettingsContent(
 
                 if (freshnessExpanded) {
                     listOf(
-                        stringResource(R.string.profile) to IndependentSyncModules.PROFILE,
-                        stringResource(R.string.school_class) to IndependentSyncModules.CLASS,
-                        stringResource(R.string.timetable) to IndependentSyncModules.TIMETABLE,
-                        stringResource(R.string.grades) to IndependentSyncModules.GRADES,
-                        stringResource(R.string.tasks) to IndependentSyncModules.HOMEWORK
+                        stringResource(R.string.profile) to "profile",
+                        stringResource(R.string.school_class) to "class",
+                        stringResource(R.string.timetable) to "timetable",
+                        stringResource(R.string.grades) to "grades",
+                        stringResource(R.string.tasks) to "homework"
                     ).forEach { (label, key) ->
-                        val refreshDescription = stringResource(R.string.refresh_section, label)
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 dashboardFreshness[key]?.let { formatFreshness(it) } ?: stringResource(R.string.not_updated),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            IconButton(
-                                onClick = { onRefreshModule(key) },
-                                enabled = !refreshingAll && refreshingModule == null,
-                                modifier = Modifier.semantics { contentDescription = refreshDescription }
-                            ) {
-                                if (refreshingModule == key) {
-                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                }
-                            }
                         }
                     }
                 }
