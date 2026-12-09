@@ -452,3 +452,13 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The first shorter sample (`dataHttpRequests=10`, `directoryCacheHits=0`) is a separate/incomplete cycle and is not combined with the full-sync sample.
 - Endpoint and status counts are aggregated independently, so the two 403 responses cannot be attributed to specific endpoints. No endpoint behavior or substitution fallback was changed based on an unproven attribution.
 - The temporary copyable diagnostics card and its UI/state plumbing were removed after collection. The privacy-safe aggregate remains available in Logcat and the existing diagnostics ring buffer for internal troubleshooting.
+
+
+## AutoSync: timestamp ownership and mailbox-refresh regression guard (2026-12-09)
+
+- The 30-minute AutoSync policy is timestamp-driven. Do not add timers, periodic WorkManager jobs, or background polling.
+- Keep dashboard full-sync freshness separate from Inbox/Sent list freshness and mailbox retry-attempt timestamps. A successful mailbox-only refresh must never advance the dashboard `last_full_sync` timestamp.
+- User-reported device observation: dashboard/settings timestamps appeared older than one hour; after manually refreshing the mailbox, the Settings timestamps appeared current. The exact call chain and timestamp writes were not captured, so this is an unresolved observation, not proof that mailbox refresh re-fetched dashboard data.
+- Before changing behavior, trace the manual mailbox refresh call chain and all writers/readers of `last_full_sync` and per-module timestamps. Add privacy-safe operation correlation if needed; never log tokens, cookies, message content, or personal data.
+- Reproduce with before/after timestamps and verify actual data changes separately for Profile/Class, Timetable, Grades, Tasks, Inbox, and Sent. Do not alter mailbox auth/recovery or couple mailbox refresh to dashboard sync without evidence and regression tests.
+- Acceptance: mailbox-only refresh changes only Inbox/Sent freshness and mailbox cache; full dashboard freshness changes only after all required dashboard modules succeed.
