@@ -5,7 +5,7 @@ import okhttp3.Request
 
 /**
  * Reuses only successful JSON responses for global Subjects/Users directories,
- * and only within one full synchronization operation.
+ * and only within one synchronization operation.
  *
  * The exact URL is the cache key, so different query parameters are never merged.
  * No error, empty, HTML, or non-JSON response is cached.
@@ -17,7 +17,7 @@ internal class LibrusSyncRequestCacheExecutor(
     private val directoryResponses = linkedMapOf<String, LibrusAuthenticationHttpResponse>()
 
     val directoryCacheHitCount: Int
-        @Synchronized get() = directoryResponses.values.sumOf { 0 } + cacheHits
+        @Synchronized get() = cacheHits
 
     private var cacheHits: Int = 0
 
