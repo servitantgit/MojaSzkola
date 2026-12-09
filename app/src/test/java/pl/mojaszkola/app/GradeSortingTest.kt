@@ -71,6 +71,14 @@ class GradeSortingTest {
         assertEquals(listOf("newer", "older"), sortGradesNewestFirst(grades).map { it.id })
     }
 
+    @Test fun formatsGradeTableDateAsShortDayMonthYear() {
+        assertEquals("31.06.26", formatGradeShortDate("2026-06-31"))
+        assertEquals("09.12.26", formatGradeShortDate("2026-12-09"))
+        assertEquals("02.12.26", formatGradeShortDate("02.12.2026"))
+        assertEquals(null, formatGradeShortDate("Test sprawdzianu"))
+        assertEquals(null, formatGradeShortDate(""))
+    }
+
 
     @Test fun usesOnlyStoredPointGradePercentageForColorClassification() {
         assertEquals(80, gradePercentage(grade("point", "2026-12-01").copy(percentage = 80.0)))
