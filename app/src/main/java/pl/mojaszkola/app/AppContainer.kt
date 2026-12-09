@@ -377,6 +377,7 @@ class AppContainer(
     private val accountMessagesClients = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusMessagesClient>()
     private val accountSessionRefreshers = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusSessionRefresher>()
     private val activeSyncRequestExecutor = ThreadLocal<LibrusAuthenticationExecutor?>()
+    private val activeSyncRequestTracker = ThreadLocal<LibrusSyncNetworkRequestTracker?>()
 
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
@@ -500,47 +501,42 @@ class AppContainer(
     private fun accountTransport(
         accountId: LibrusAccountId,
         mailboxDiagnostics: Boolean = false,
-        trackActivity: Boolean = true,
-        onExchange: ((pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit)? = null,
-        onRequest: ((String, String) -> Unit)? = null
+        trackActivity: Boolean = true
     ): LibrusAuthenticationTransport {
         val cookieJar = accountRuntime(accountId).cookieJar
         val activityCallback = if (trackActivity) {
             { accountSessionRefresher(accountId).recordActivity() }
         } else null
-        val exchangeCallback: ((pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit)? = when {
-            mailboxDiagnostics && onExchange != null -> { diagnostic ->
-                LibrusMailboxDebugLogger.logExchange(diagnostic)
-                onExchange(diagnostic)
-            }
-            mailboxDiagnostics -> LibrusMailboxDebugLogger::logExchange
-            else -> onExchange
+        val exchangeCallback: (pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit = { diagnostic ->
+            if (mailboxDiagnostics) LibrusMailboxDebugLogger.logExchange(diagnostic)
+            activeSyncRequestTracker.get()?.recordResponse(diagnostic)
         }
-        return if (exchangeCallback != null) {
-            LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback, onRequest)
-        } else {
-            LibrusAuthenticationTransport(cookieJar, onResponse = activityCallback)
+        val requestCallback: (String, String) -> Unit = { host, path ->
+            activeSyncRequestTracker.get()?.recordRequest(host, path)
         }
+        return LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback, requestCallback)
     }
 
     private fun accountExecutor(accountId: LibrusAccountId): LibrusAuthenticationExecutor =
         activeSyncRequestExecutor.get() ?: accountTransport(accountId)
 
     private fun <T> withSyncRequestCache(accountId: LibrusAccountId, block: () -> T): T {
-        val previous = activeSyncRequestExecutor.get()
+        val previousExecutor = activeSyncRequestExecutor.get()
+        val previousTracker = activeSyncRequestTracker.get()
         val tracker = LibrusSyncNetworkRequestTracker()
-        val transport = accountTransport(
-            accountId,
-            onExchange = tracker::recordResponse,
-            onRequest = tracker::recordRequest
-        )
-        val cachedExecutor = LibrusSyncRequestCacheExecutor(transport, tracker::recordDirectoryCacheHit)
-        activeSyncRequestExecutor.set(cachedExecutor)
+        var cachedExecutor: LibrusSyncRequestCacheExecutor? = null
+        activeSyncRequestTracker.set(tracker)
         return try {
+            cachedExecutor = LibrusSyncRequestCacheExecutor(
+                accountTransport(accountId),
+                tracker::recordDirectoryCacheHit
+            )
+            activeSyncRequestExecutor.set(cachedExecutor)
             block()
         } finally {
-            tracker.logSummary(cachedExecutor.directoryCacheHitCount)
-            activeSyncRequestExecutor.set(previous)
+            tracker.logSummary(cachedExecutor?.directoryCacheHitCount ?: 0)
+            activeSyncRequestExecutor.set(previousExecutor)
+            activeSyncRequestTracker.set(previousTracker)
         }
     }
 
