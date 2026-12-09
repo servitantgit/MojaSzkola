@@ -554,4 +554,4 @@ The user's confirmed Librus semantics are that ordinary grades use a 0–100 sca
 - Removed the all-registered-accounts manual refresh entry point and the public single-module refresh entry point. Removed the test-only per-module refresh UI/callbacks. Per-module timestamps remain read-only in Settings.
 - Preserved `refreshTimetableWeek()` for loading a different week during timetable navigation. Selecting a week that is not cached fetches it automatically under the same account lock; the separate timetable refresh button is removed.
 - No mailbox authentication or recovery behavior was changed.
-- Implementation branch: `feature/unified-sync-coordinator`. Build/CI and real-device validation are pending; do not treat this implementation as verified until those checks pass.
+- Merged into `main` as commit `c0d073cd78429ce8e4e4a53a74386bbff7db2248`. GitHub Actions PR run #1418 (`48400367134`) passed `assembleDebug` and `testDebugUnitTest`. Real-device validation remains pending; no release was created.
