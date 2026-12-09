@@ -1446,101 +1446,101 @@ private fun GradesContent(
         when (selectedView) {
             "subjects" -> if (subjectRows.isNotEmpty()) {
                 val rows = subjectRows.entries.toList()
-                val maxGradeCount = rows.maxOfOrNull { it.value.size }?.coerceAtLeast(1) ?: 1
                 Card(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(Modifier.width(116.dp)) {
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().height(44.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
-                                Modifier.fillMaxWidth()
-                                    .height(48.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                Modifier.width(116.dp).height(44.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                                    .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 Text(
                                     stringResource(R.string.subject),
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            rows.forEach { (subject, _) ->
+                            Box(
+                                Modifier.weight(1f).height(44.dp)
+                                    .horizontalScroll(rememberScrollState())
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    stringResource(R.string.grades_oldest_first),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                        rows.forEachIndexed { index, (subject, items) ->
+                            Row(
+                                Modifier.fillMaxWidth().height(68.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Box(
-                                    Modifier.fillMaxWidth()
-                                        .height(68.dp)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    Modifier.width(116.dp).height(68.dp)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
                                     Text(
                                         subject,
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 2
                                     )
                                 }
-                            }
-                        }
-                        Column(
-                            Modifier.weight(1f)
-                                .horizontalScroll(rememberScrollState())
-                        ) {
-                            Box(
-                                Modifier.width(56.dp * maxGradeCount.toFloat())
-                                    .height(48.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(
-                                    stringResource(R.string.grades_oldest_first),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            rows.forEach { (_, items) ->
                                 Row(
-                                    Modifier.height(68.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     sortGradesOldestFirst(items).forEach { grade ->
                                         val (gradeBackground, gradeForeground) = gradeColors(grade)
-                                        Box(
-                                            Modifier.width(56.dp)
-                                                .height(68.dp)
-                                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                                .background(gradeBackground)
+                                        Column(
+                                            Modifier.width(56.dp).height(68.dp)
                                                 .clickable { selectedGrade = grade }
-                                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                                            contentAlignment = Alignment.Center
+                                                .padding(vertical = 5.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
                                         ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            Box(
+                                                Modifier.size(width = 46.dp, height = 38.dp)
+                                                    .background(gradeBackground, RoundedCornerShape(11.dp)),
+                                                contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     formatGradeValue(grade.value).ifBlank { "—" },
                                                     color = gradeForeground,
-                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1
                                                 )
-                                                Text(
-                                                    grade.category.ifBlank { grade.date },
-                                                    color = gradeForeground.copy(alpha = 0.78f),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    maxLines = 1
-                                                )
                                             }
+                                            Text(
+                                                grade.category.ifBlank { grade.date },
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
                                 }
+                            }
+                            if (index < rows.lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                )
                             }
                         }
                     }
