@@ -26,6 +26,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -168,6 +173,9 @@ class MainActivity : ComponentActivity() {
                 onRefreshAllAccounts = { weekStart ->
                     withContext(Dispatchers.IO) { container.refreshAllRegisteredAccounts(weekStart) }
                 },
+                onAutoSyncActiveAccount = { accountId, weekStart ->
+                    withContext(Dispatchers.IO) { container.refreshActiveAccountIfDue(accountId, weekStart) }
+                },
                 onRefreshModule = { accountId, module, weekStart ->
                     withContext(Dispatchers.IO) { container.refreshLibrusModule(accountId, module, weekStart) }
                 },
@@ -222,6 +230,7 @@ private fun MojaSzkolaApp(
     onLoadMessageReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
     onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult,
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
+    onAutoSyncActiveAccount: suspend (String, String) -> LibrusSyncSummary?,
     onRefreshModule: suspend (String, String, String) -> LibrusModuleRefreshResult,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
@@ -283,6 +292,7 @@ private fun MojaSzkolaApp(
     var timetableStatus by remember { mutableStateOf<String?>(null) }
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
+    var autoSyncInProgress by remember { mutableStateOf(false) }
     var refreshingModule by remember { mutableStateOf<String?>(null) }
     var syncDiagnostics by remember { mutableStateOf<List<SyncDiagnostic>>(emptyList()) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
@@ -293,6 +303,63 @@ private fun MojaSzkolaApp(
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = context as? LifecycleOwner
+
+    val runAutoSync: suspend (String) -> Unit = { accountId ->
+        if (!autoSyncInProgress && !restoreChecking && !loading && authenticated) {
+            autoSyncInProgress = true
+            try {
+                val summary = onAutoSyncActiveAccount(accountId, weekStart)
+                if (summary != null) {
+                    syncDiagnostics = summary.diagnostics
+                    val snapshot = onAccountSnapshot()
+                    accounts = snapshot.accounts
+                    if (summary.accountsUpdated > 0) {
+                        val cached = onLoadCachedDashboard(accountId, weekStart)
+                        profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                        classMetadata = cached.classMetadata
+                        classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
+                        timetable = cached.timetable
+                        timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
+                        grades = cached.grades.orEmpty()
+                        gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
+                        homework = cached.homework.orEmpty()
+                        announcements = cached.announcements.orEmpty()
+                        announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
+                        homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
+                        dashboardFreshness = onDashboardFreshness(weekStart)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the already-rendered cache; a later lifecycle resume can retry after cooldown.
+            } finally {
+                autoSyncInProgress = false
+            }
+        }
+    }
+    val latestAutoSync by rememberUpdatedState(runAutoSync)
+
+    LaunchedEffect(restoreChecking, activeAccountId, loading, authenticated) {
+        val accountId = activeAccountId
+        if (!restoreChecking && !loading && authenticated && accountId != null) {
+            latestAutoSync(accountId)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val accountId = activeAccountId
+                if (!restoreChecking && !loading && authenticated && accountId != null) {
+                    scope.launch { latestAutoSync(accountId) }
+                }
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         try {
