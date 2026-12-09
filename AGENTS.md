@@ -428,10 +428,10 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Use one account-scoped coordinator/lock for full automatic and manual refresh and any remaining data-loading entry point that can overlap it. Coalesce overlapping requests and recheck active account/freshness after acquiring the lock.
 - The shared freshness threshold is 30 minutes. Store successful full-sync time and retry-attempt time in the encrypted account-scoped cache. Failed/partial sync must not advance the successful timestamp; retry cooldown is timestamp-based and must not schedule work.
 - Keep cached UI visible during refresh. Do not clear cache on offline, auth, or partial failures. Do not change mailbox auth/recovery as part of AutoSync orchestration.
-- Full AutoSync currently covers six dashboard modules only. Do not claim Inbox/Sent are part of it until mailbox list refresh is deliberately integrated and tested.
+- The coordinated refresh cycle updates the six dashboard modules and stale Inbox/Sent summary lists. The persisted `last_full_sync` marker still specifically means the six dashboard modules succeeded; Inbox/Sent retain their own cache timestamps and retry state. Do not conflate these completion markers.
 
-- AutoSync refreshes Inbox and Sent summary lists independently when their account-scoped cache timestamps are at least 30 minutes old. Keep message bodies/details and attachments on-demand.
-- Use a separate account-scoped mailbox attempt timestamp and retry cooldown; mailbox failures must not invalidate a successful dashboard full-sync timestamp or erase cached messages.
+- After the dashboard refresh succeeds, the coordinator refreshes Inbox/Sent lists when their account-scoped cache timestamps are at least 30 minutes old. If the dashboard is still fresh, it may refresh only stale mailbox lists within the same coordinator. Keep message bodies/details and attachments on-demand.
+- Use a separate account-scoped mailbox attempt timestamp and retry cooldown; mailbox failures must not invalidate a successful dashboard full-sync timestamp or erase cached messages. The shared operation request tracker must include mailbox transport attempts.
 - When a successful full dashboard sync is still fresh, do not repeat the five mailbox module-bootstrap GETs. The actual Inbox/Sent API response remains the proof of mailbox access.
 
 ### AutoSync mailbox UI refresh
@@ -489,3 +489,15 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Do not use `refreshAllRegisteredAccounts()` for the manual command.
 - Per-module refresh controls were test-only. Remove their UI/callbacks after call-site audit when no longer needed; retain low-level repository methods only where internal consumers require them.
 - Keep loading a different timetable week for navigation when that week is not cached. This is not a module refresh action.
+
+
+## Unified synchronization coordinator implementation (2026-12-09)
+
+- `refreshActiveAccountIfDue()` and `refreshActiveAccountNow()` must delegate to the same account-scoped coordinator. The manual command is force-full for the active account only; it must not iterate through registered accounts.
+- Hold the per-account lock across dashboard modules and Inbox/Sent list refresh. Recheck that the account is still active after acquiring the lock.
+- The outer operation owns one request-cache executor and request tracker across session preparation, all six dashboard modules, and Inbox/Sent lists. Nested `refreshAccountData()` calls must reuse the existing context rather than opening a second tracker/cache.
+- Account transport callbacks for mailbox requests must report into the same active operation tracker. Keep message bodies, attachments, recipients, and send/reply actions on-demand rather than loading them during full sync.
+- A successful `last_full_sync` still means all six dashboard modules succeeded. Mailbox list timestamps advance only on successful list responses; mailbox failures do not erase cached lists or rewrite the dashboard marker.
+- Keep one visible manual action, «Оновити зараз». Do not reintroduce per-module refresh buttons or callbacks.
+- Timetable week navigation is a separate data-demand operation, not a module refresh feature; keep it under the same per-account lock so it cannot overlap a full sync.
+- When changing coordinator behavior, add tests for active-account isolation, lock contention/single-flight, forced manual refresh, mailbox success/failure timestamps, and shared request tracking before claiming the full cycle is verified.
