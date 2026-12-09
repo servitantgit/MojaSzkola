@@ -429,6 +429,9 @@ class AppContainer(
                 ?.let(LibrusMessagesCacheCodec::decodeSummaries)
         }.getOrNull()
 
+    fun loadCachedLibrusMessagesResult(accountId: String, sent: Boolean): LibrusMessagesInboxResult? =
+        loadCachedLibrusMessages(accountId, sent)?.let { LibrusMessagesInboxResult.Success(it) }
+
     fun loadCachedLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean): LibrusMessageDetail? =
         runCatching {
             mailboxCache(accountId).read("messages", mailboxDetailCacheKey(messageId, sent))
