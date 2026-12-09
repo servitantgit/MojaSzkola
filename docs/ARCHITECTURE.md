@@ -522,3 +522,12 @@ Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`. CI and device
 ## Grade averages by scale
 
 Grades > Periods calculates ordinary weighted 1–6 averages and point-grade percentage averages separately for each subject and semester. Point-grade percentages use only the normalized percentage metadata derived by the repository from Librus point values and category maximums; a displayed point value is never treated as a percentage by itself. Ordinary values are labeled / 6, point values %, and counts are shown separately. The two scales are never combined into one average. Both calculations are local fallbacks because a usable per-subject Librus average response has not been verified.
+
+
+### 2026-12-09 More screen redesign
+
+- Reworked the `Więcej` / `Ще` destination into a clearer page hierarchy: page heading and description, a prominent synchronization panel with expandable per-module refresh timestamps/actions, separate appearance and language panels, and a compact app-information panel.
+- Existing actions and state are preserved: full Librus sync, per-module refresh for Profile/Class/Timetable/Grades/Tasks, diagnostics, dark/light theme, child accent color, Polish/Ukrainian language, and project link. No mailbox/authentication behavior was changed.
+- Added localized page description in Polish and Ukrainian.
+- UI implementation commit: `1396edc86a670da5c3f7a15b2d0f28b31513738f`; localization commits: `c5e49053f301bd2430eba9abd22bf3413c4dad61`, `7ad37040062e514fa7748006fbf2d279d09427a1`.
+- Android CI for the final localization commit: run `48280027066`, pending at the time of this documentation update. No real-device visual test has been performed yet.
