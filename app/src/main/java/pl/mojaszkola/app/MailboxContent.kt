@@ -1,5 +1,7 @@
 package pl.mojaszkola.app
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,6 +95,13 @@ internal fun MailboxContent(
     var diagnosticsText by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    BackHandler(enabled = selected != null) {
+        selected = null
+        detail = null
+        detailStatus = null
+        detailLoading = false
+    }
 
     suspend fun loadMessages() {
         val id = accountId
