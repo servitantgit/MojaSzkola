@@ -170,15 +170,13 @@ class MainActivity : ComponentActivity() {
                 onSaveAdditionalLessons = { accountId, lessons ->
                     withContext(Dispatchers.IO) { container.saveAdditionalLessons(accountId, lessons) }
                 },
-                onRefreshAllAccounts = { weekStart ->
-                    withContext(Dispatchers.IO) { container.refreshAllRegisteredAccounts(weekStart) }
+                onRefreshActiveAccountNow = { accountId, weekStart ->
+                    withContext(Dispatchers.IO) { container.refreshActiveAccountNow(accountId, weekStart) }
                 },
                 onAutoSyncActiveAccount = { accountId, weekStart ->
                     withContext(Dispatchers.IO) { container.refreshActiveAccountIfDue(accountId, weekStart) }
                 },
-                onRefreshModule = { accountId, module, weekStart ->
-                    withContext(Dispatchers.IO) { container.refreshLibrusModule(accountId, module, weekStart) }
-                },
+
                 onSelectAccount = { accountId ->
                     withContext(Dispatchers.IO) {
                         container.selectLibrusAccount(accountId)
@@ -229,9 +227,8 @@ private fun MojaSzkolaApp(
     onLoadMessageReceiverGroups: suspend (String) -> List<LibrusMessageReceiverGroup>,
     onLoadMessageReceivers: suspend (String, String) -> List<LibrusMessageReceiver>,
     onSendMessage: suspend (String, LibrusMessageSendRequest) -> LibrusMessagesSendResult,
-    onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
+    onRefreshActiveAccountNow: suspend (String, String) -> LibrusSyncSummary,
     onAutoSyncActiveAccount: suspend (String, String) -> LibrusSyncSummary?,
-    onRefreshModule: suspend (String, String, String) -> LibrusModuleRefreshResult,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
     onLogin: suspend (String, String, String?) -> Unit,
@@ -296,7 +293,6 @@ private fun MojaSzkolaApp(
     var autoSyncAccountId by remember { mutableStateOf<String?>(null) }
     var pendingAutoSyncAccountId by remember { mutableStateOf<String?>(null) }
     var mailboxCacheRevision by remember { mutableIntStateOf(0) }
-    var refreshingModule by remember { mutableStateOf<String?>(null) }
     var syncDiagnostics by remember { mutableStateOf<List<SyncDiagnostic>>(emptyList()) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var appUpdateDownloadState by remember { mutableStateOf<AppUpdateDownloadState?>(null) }
@@ -453,10 +449,12 @@ private fun MojaSzkolaApp(
     }
 
     val refreshAll: () -> Unit = {
-        if (!refreshingAll && refreshingModule == null) scope.launch {
+        val selectedAccountId = activeAccountId
+        if (selectedAccountId != null && !refreshingAll && !autoSyncInProgress) scope.launch {
             refreshingAll = true
             try {
-                val summary = onRefreshAllAccounts(weekStart)
+                val summary = onRefreshActiveAccountNow(selectedAccountId, weekStart)
+                mailboxCacheRevision++
                 syncDiagnostics = summary.diagnostics
                 val postSyncSnapshot = onAccountSnapshot()
                 accounts = postSyncSnapshot.accounts
@@ -465,78 +463,28 @@ private fun MojaSzkolaApp(
                 reauthLogin = ""
                 reauthPassword = ""
                 reauthError = null
-                activeAccountId?.let { selectedId ->
-                    val cached = onLoadCachedDashboard(selectedId, weekStart)
-                    profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
-                    classMetadata = cached.classMetadata
-                    classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
-                    timetable = cached.timetable
-                    timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
-                    grades = cached.grades.orEmpty()
-                    gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
-                    homework = cached.homework.orEmpty()
+                val cached = onLoadCachedDashboard(selectedAccountId, weekStart)
+                profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
+                classMetadata = cached.classMetadata
+                classStatus = if (cached.classMetadata == null) context.getString(R.string.class_cache_missing) else context.getString(R.string.class_data_cached)
+                timetable = cached.timetable
+                timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
+                grades = cached.grades.orEmpty()
+                gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
+                homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
-                    homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
-                }
-                restoredStatus = context.getString(R.string.sync_all_accounts_summary, summary.accountsUpdated, summary.accountsNeedingLogin, summary.accountsUnavailable, summary.accountsAlreadySyncing)
+                homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
+                restoredStatus = context.getString(
+                    R.string.sync_active_account_summary,
+                    summary.accountsUpdated,
+                    summary.accountsNeedingLogin,
+                    summary.accountsUnavailable,
+                    summary.accountsAlreadySyncing
+                )
                 dashboardFreshness = onDashboardFreshness(weekStart)
             } finally {
                 refreshingAll = false
-            }
-        }
-    }
-
-    val refreshModule: (String) -> Unit = { module ->
-        val selectedAccountId = activeAccountId
-        if (selectedAccountId != null && !refreshingAll && refreshingModule == null) {
-            refreshingModule = module
-            scope.launch {
-                try {
-                    val result = onRefreshModule(selectedAccountId, module, weekStart)
-                    val accountLabel = accounts.firstOrNull { it.accountId == selectedAccountId }
-                        ?.displayName.orEmpty().ifBlank { context.getString(R.string.account_label) }
-                    val diagnosticModuleLabels = when (module) {
-                        IndependentSyncModules.PROFILE -> setOf("Profil", "Профіль")
-                        IndependentSyncModules.CLASS -> setOf("Klasa", "Клас")
-                        IndependentSyncModules.TIMETABLE -> setOf("Plan lekcji", "Розклад")
-                        IndependentSyncModules.GRADES -> setOf("Oceny", "Оцінки")
-                        else -> setOf("Zadania", "Завдання")
-                    }
-                    syncDiagnostics = syncDiagnostics.filterNot {
-                        it.accountLabel == accountLabel && it.module in diagnosticModuleLabels
-                    } + result.diagnostics
-
-                    val cached = onLoadCachedDashboard(selectedAccountId, weekStart)
-                    profileStatus = cached.profile?.displayName ?: context.getString(R.string.profile_cache_missing)
-                    classMetadata = cached.classMetadata
-                    classStatus = if (cached.classMetadata == null) {
-                        context.getString(R.string.class_cache_missing)
-                    } else context.getString(R.string.class_data_cached)
-                    timetable = cached.timetable
-                    timetableStatus = if (cached.timetable == null) context.getString(R.string.timetable_not_cached) else null
-                    grades = cached.grades.orEmpty()
-                    gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
-                    homework = cached.homework.orEmpty()
-                    homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
-                    announcements = cached.announcements.orEmpty()
-                    announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
-                    val moduleLabelRes = when (module) {
-                        IndependentSyncModules.PROFILE -> R.string.profile
-                        IndependentSyncModules.CLASS -> R.string.school_class
-                        IndependentSyncModules.TIMETABLE -> R.string.timetable
-                        IndependentSyncModules.GRADES -> R.string.grades
-                        else -> R.string.tasks
-                    }
-                    restoredStatus = context.getString(
-                        if (result.updated) R.string.module_refresh_success else R.string.module_refresh_failed,
-                        context.getString(moduleLabelRes)
-                    )
-                    accounts = onAccountSnapshot().accounts
-                    dashboardFreshness = onDashboardFreshness(weekStart)
-                } finally {
-                    refreshingModule = null
-                }
             }
         }
     }
@@ -731,10 +679,8 @@ private fun MojaSzkolaApp(
                         dashboardFreshness = dashboardFreshness,
                         timetableUpdatedAt = dashboardFreshness["timetable"],
                         syncDiagnostics = syncDiagnostics,
-                        refreshingAll = refreshingAll || refreshingModule != null,
-                        refreshingModule = refreshingModule,
+                        refreshingAll = refreshingAll || autoSyncInProgress,
                         onRefreshAll = refreshAll,
-                        onRefreshModule = refreshModule,
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
                         onOpenTasks = { kind -> selectedHomeworkKind = kind; dashboardTab = 3 },
