@@ -92,11 +92,10 @@ internal class LibrusSyncNetworkRequestTracker {
         return "sync-network dataHttpRequests=${value.totalRequests} directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses"
     }
 
-    fun logSummary(directoryCacheHits: Int): String {
+    fun logSummary(directoryCacheHits: Int) {
         val line = summaryLine(directoryCacheHits)
         Log.d(TAG, line)
         LibrusMailboxRingBuffer.add(line)
-        return line
     }
 
     private fun endpointLabel(path: String): String {
