@@ -98,5 +98,9 @@ internal fun gradeSemesterKey(grade: LibrusGrade, metadata: LibrusClassMetadata?
             return if (!gradeDate.isAfter(firstSemesterEnd)) "first" else "second"
         }
     }
-    return grade.semester.trim()
+    return when (explicitSemester) {
+        "1", "i", "i semestr", "first", "firstsemester" -> "first"
+        "2", "ii", "ii semestr", "second", "secondsemester" -> "second"
+        else -> grade.semester.trim()
+    }
 }
