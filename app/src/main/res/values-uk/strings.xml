@@ -48,6 +48,10 @@
     <string name="enable_dark_theme">🌙 Увімкнути темну тему</string>
     <string name="about_app">Про застосунок</string>
     <string name="project_page">Сторінка проєкту</string>
+    <string name="share_app">Поділитися застосунком</string>
+    <string name="share_app_qr_description">QR-код із посиланням на останній реліз MojaSzkola</string>
+    <string name="share_qr_unavailable">Не вдалося створити QR-код.</string>
+    <string name="share_link">Поділитися посиланням</string>
     <string name="home">Головна</string>
     <string name="more">Ще</string>
     <string name="more_description">Налаштування застосунку, синхронізація та інформація.</string>
