@@ -144,6 +144,18 @@
       "path": "/Units"
     },
     {
+      "id": "grades-categories",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Grades/Categories"
+    },
+    {
+      "id": "grading-system",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/GradingSystem"
+    },
+    {
       "id": "grades-standard",
       "method": "GET",
       "baseUrlId": "gateway",
