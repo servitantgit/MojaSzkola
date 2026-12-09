@@ -878,7 +878,8 @@ class AppContainer(
             ) return null
             val latestAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
             if (LibrusAutoSyncRetryPolicy.isInCooldown(latestAttempt, nowEpochMillis)) return null
-            scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
+            // Cooldown persistence is best-effort; a cache write failure must not block a valid sync.
+            runCatching { scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString()) }
 
             when (refreshAccountData(accountId, weekStart)) {
                 AccountSyncOutcome.Updated -> LibrusSyncSummary(1, 0, 0, 0)
