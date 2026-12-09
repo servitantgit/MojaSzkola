@@ -414,3 +414,15 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Use Librus-provided per-subject averages when a usable response is available. Otherwise calculate locally using category weights, separately by subject and Librus semester.
 - Keep point-grade percentages separate from standard grades. Never invent a conversion between the 0–100 and 0–6 scales. Symbolic, text, descriptive, and behaviour grades are not numeric inputs to the ordinary average.
 - These rules are evolving project requirements; incorporate later user clarifications rather than treating this section as immutable.
+
+
+## AutoSync implementation rules
+
+- AutoSync is timestamp-driven, not timer-driven. Never add periodic WorkManager work, countdown timers, or background polling for Librus.
+- Read and render the active account's local cache before any automatic network sync.
+- On initial startup, run the due check only after local restore/cache load. Recheck on Activity foreground resume and after switching accounts, once the selected account's cache is loaded.
+- Automatic sync must target only the currently active account. Manual full sync retains its existing all-registered-accounts behavior.
+- Use the existing per-account sync lock for single-flight across automatic, manual, and independent module refreshes. Recheck active account and freshness after acquiring the lock.
+- The shared freshness threshold is 30 minutes. Store successful full-sync time and retry-attempt time in the encrypted account-scoped cache. Failed/partial sync must not advance the successful timestamp; retry cooldown is timestamp-based and must not schedule work.
+- Keep cached UI visible during refresh. Do not clear cache on offline, auth, or partial failures. Do not change mailbox auth/recovery as part of AutoSync orchestration.
+- Full AutoSync currently covers six dashboard modules only. Do not claim Inbox/Sent are part of it until mailbox list refresh is deliberately integrated and tested.
