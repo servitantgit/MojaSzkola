@@ -65,12 +65,15 @@ class LibrusSyncRequestCacheExecutorTest {
     @Test
     fun trackerCountsEachHttpExchangeByEndpointAndStatus() {
         val tracker = LibrusSyncNetworkRequestTracker()
-        tracker.record(exchange("/2.0/Subjects", 200))
-        tracker.record(exchange("/2.0/Subjects", 304))
-        tracker.record(exchange("/2.0/Users", 200))
+        tracker.recordRequest("api.librus.pl", "/2.0/Subjects")
+        tracker.recordResponse(exchange("/2.0/Subjects", 200))
+        tracker.recordRequest("api.librus.pl", "/2.0/Subjects")
+        tracker.recordResponse(exchange("/2.0/Subjects", 304))
+        tracker.recordRequest("api.librus.pl", "/2.0/Users")
+        tracker.recordResponse(exchange("/2.0/Users", 200))
 
         val snapshot = tracker.snapshot()
-        assertEquals(3, snapshot.totalExchanges)
+        assertEquals(3, snapshot.totalRequests)
         assertEquals(2, snapshot.byEndpoint["Subjects"])
         assertEquals(1, snapshot.byEndpoint["Users"])
         assertEquals(2, snapshot.byStatus[200])
