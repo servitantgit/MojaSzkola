@@ -40,7 +40,7 @@
     <string name="announcement_empty_body">Ogłoszenie nie zawiera treści.</string>
     <string name="not_updated">Nie aktualizowano</string>
     <string name="updating">Aktualizowanie…</string>
-    <string name="sync_from_librus">Pobierz z Librus</string>
+    <string name="sync_from_librus">Aktualizuj teraz</string>
     <string name="appearance">Wygląd</string>
     <string name="dark_theme_enabled">Włączono ciemny motyw</string>
     <string name="light_theme_enabled">Obecnie używany jest jasny motyw</string>
