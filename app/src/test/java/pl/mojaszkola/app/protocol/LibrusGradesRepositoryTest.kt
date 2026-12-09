@@ -82,12 +82,14 @@ class LibrusGradesRepositoryTest {
                 "/Grades" -> """{"Grades":[
                     {"Id":1,"Grade":"5","SubjectName":"Math","Category":{"Id":10,"Name":"Test"},"Semester":"I"},
                     {"Id":2,"Grade":"4+","SubjectName":"Math","Category":{"Id":11,"Name":"Quiz"},"Semester":"I"},
-                    {"Id":3,"Grade":"6","SubjectName":"Math","Category":{"Id":12,"Name":"Optional"},"Semester":"I"}
+                    {"Id":3,"Grade":"6","SubjectName":"Math","Category":{"Id":12,"Name":"Optional"},"Semester":"I"},
+                    {"Id":4,"Grade":"6","SubjectName":"Math","Category":{"Id":13,"Name":"Final"},"Semester":"I","IsFinal":true}
                 ]}"""
                 "/Grades/Categories" -> """{"Categories":[
                     {"Id":10,"Name":"Test","Weight":2,"CountToTheAverage":true},
                     {"Id":11,"Name":"Quiz","Weight":"1,5","CountToTheAverage":true},
-                    {"Id":12,"Name":"Optional","Weight":1,"CountToTheAverage":false}
+                    {"Id":12,"Name":"Optional","Weight":1,"CountToTheAverage":false},
+                    {"Id":13,"Name":"Final","Weight":1,"CountToTheAverage":true}
                 ]}"""
                 "/GradingSystem" -> """{"GradingSystem":{"plusValue":0.75,"minusValue":"0.5","countZero":true}}"""
                 "/Subjects" -> """{"Subjects":[]}"""
@@ -103,6 +105,7 @@ class LibrusGradesRepositoryTest {
         assertEquals(2.0, byId.getValue("librus-standard-1").weight, 0.001)
         assertEquals(1.5, byId.getValue("librus-standard-2").weight, 0.001)
         assertEquals(false, byId.getValue("librus-standard-3").countsToAverage)
+        assertEquals(false, byId.getValue("librus-standard-4").countsToAverage)
         assertEquals(0.75, byId.getValue("librus-standard-2").plusValue, 0.001)
         assertEquals(0.5, byId.getValue("librus-standard-2").minusValue, 0.001)
         assertEquals(true, byId.getValue("librus-standard-2").countZero)
