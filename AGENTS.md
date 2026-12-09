@@ -498,6 +498,6 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The outer operation owns one request-cache executor and request tracker across session preparation, all six dashboard modules, and Inbox/Sent lists. Nested `refreshAccountData()` calls must reuse the existing context rather than opening a second tracker/cache.
 - Account transport callbacks for mailbox requests must report into the same active operation tracker. Keep message bodies, attachments, recipients, and send/reply actions on-demand rather than loading them during full sync.
 - A successful `last_full_sync` still means all six dashboard modules succeeded. Mailbox list timestamps advance only on successful list responses; mailbox failures do not erase cached lists or rewrite the dashboard marker.
-- Keep one visible manual action, «Оновити зараз». Do not reintroduce per-module refresh buttons or callbacks.
+- Keep one visible manual action, «Оновити зараз». Do not reintroduce per-module refresh buttons, mailbox-only refresh buttons, or callbacks. Opening a stale Inbox/Sent folder must route through the same coordinator and then render the resulting cache.
 - Timetable week navigation is a separate data-demand operation, not a module refresh feature; keep it under the same per-account lock so it cannot overlap a full sync.
 - When changing coordinator behavior, add tests for active-account isolation, lock contention/single-flight, forced manual refresh, mailbox success/failure timestamps, and shared request tracking before claiming the full cycle is verified.
