@@ -708,7 +708,7 @@ private fun MojaSzkolaApp(
                         refreshingAll = refreshingAll || autoSyncInProgress,
                         onRefreshAll = refreshAll,
                         selectedTab = dashboardTab,
-                        onTabSelected = { dashboardTab = it },
+                        onTabSelected = navigateToTab,
                         onOpenTasks = { kind -> selectedHomeworkKind = kind; navigateToTab(3) },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         selectedHomeworkKind = selectedHomeworkKind,
