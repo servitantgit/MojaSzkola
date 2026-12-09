@@ -426,3 +426,7 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The shared freshness threshold is 30 minutes. Store successful full-sync time and retry-attempt time in the encrypted account-scoped cache. Failed/partial sync must not advance the successful timestamp; retry cooldown is timestamp-based and must not schedule work.
 - Keep cached UI visible during refresh. Do not clear cache on offline, auth, or partial failures. Do not change mailbox auth/recovery as part of AutoSync orchestration.
 - Full AutoSync currently covers six dashboard modules only. Do not claim Inbox/Sent are part of it until mailbox list refresh is deliberately integrated and tested.
+
+- AutoSync refreshes Inbox and Sent summary lists independently when their account-scoped cache timestamps are at least 30 minutes old. Keep message bodies/details and attachments on-demand.
+- Use a separate account-scoped mailbox attempt timestamp and retry cooldown; mailbox failures must not invalidate a successful dashboard full-sync timestamp or erase cached messages.
+- When a successful full dashboard sync is still fresh, do not repeat the five mailbox module-bootstrap GETs. The actual Inbox/Sent API response remains the proof of mailbox access.
