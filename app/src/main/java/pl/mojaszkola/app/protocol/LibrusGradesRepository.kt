@@ -17,7 +17,9 @@ data class LibrusGrade(
     val date: String, val semester: String, val teacher: String, val comment: String,
     val sourceType: String = "standard",
     val addedDate: String = "",
-    val percentage: Double? = null
+    val percentage: Double? = null,
+    val weight: Double = 1.0,
+    val countsToAverage: Boolean = true
 )
 
 @Serializable
