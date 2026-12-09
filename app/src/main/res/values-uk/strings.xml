@@ -40,7 +40,7 @@
     <string name="announcement_empty_body">Оголошення не містить тексту.</string>
     <string name="not_updated">Не оновлювалося</string>
     <string name="updating">Оновлення…</string>
-    <string name="sync_from_librus">Підтягнути з Librus</string>
+    <string name="sync_from_librus">Оновити зараз</string>
     <string name="appearance">Оформлення</string>
     <string name="dark_theme_enabled">Темну тему увімкнено</string>
     <string name="light_theme_enabled">Зараз використовується світла тема</string>
@@ -217,6 +217,7 @@
     <string name="skip">Пропустити</string>
     <string name="account_number">Обліковий запис %1$d</string>
     <string name="sync_all_accounts_summary">Синхронізація всіх акаунтів: оновлено %1$d, потрібен повторний вхід %2$d, тимчасово недоступні %3$d, уже синхронізуються %4$d.</string>
+    <string name="sync_active_account_summary">Синхронізація активного акаунта: оновлено %1$d, потрібен повторний вхід %2$d, тимчасово недоступні %3$d, уже синхронізуються %4$d.</string>
     <string name="reauth_skipped">Повторний вхід пропущено. Акаунтів, які ще потребують входу: %1$d. Локальні дані збережено.</string>
     <string name="reauth_remaining">Вхід виконано. Ще %1$d акаунтів потребують повторної авторизації.</string>
     <string name="reauth_next_account">Вхід для %1$s виконано. Переходимо до наступного акаунта.</string>
@@ -346,7 +347,6 @@
     <string name="refresh_section">Оновити: %1$s</string>
     <string name="module_refresh_success">Оновлено: %1$s</string>
     <string name="module_refresh_failed">Не вдалося оновити: %1$s</string>
-    <string name="module_refresh_test_hint">Після кожного оновлення перевір пошту, перш ніж запускати наступний розділ.</string>
     <string name="language_polish_native">Polski</string>
     <string name="language_ukrainian_native">Українська</string>
     <plurals name="collapse_past_count">

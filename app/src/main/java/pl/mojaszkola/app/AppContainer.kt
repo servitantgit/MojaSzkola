@@ -429,6 +429,9 @@ class AppContainer(
                 ?.let(LibrusMessagesCacheCodec::decodeSummaries)
         }.getOrNull()
 
+    fun loadCachedLibrusMessagesResult(accountId: String, sent: Boolean): LibrusMessagesInboxResult? =
+        loadCachedLibrusMessages(accountId, sent)?.let { LibrusMessagesInboxResult.Success(it) }
+
     fun loadCachedLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean): LibrusMessageDetail? =
         runCatching {
             mailboxCache(accountId).read("messages", mailboxDetailCacheKey(messageId, sent))
@@ -469,15 +472,29 @@ class AppContainer(
     }
 
     fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult {
-        val result = messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
-        if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, false, result.messages)
-        return result
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        lock.lock()
+        return try {
+            val result = messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
+            if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, false, result.messages)
+            result
+        } finally {
+            lock.unlock()
+        }
     }
 
     fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult {
-        val result = messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
-        if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, true, result.messages)
-        return result
+        val id = LibrusAccountId.fromValue(accountId)
+        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+        lock.lock()
+        return try {
+            val result = messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
+            if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, true, result.messages)
+            result
+        } finally {
+            lock.unlock()
+        }
     }
 
     fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult {
@@ -522,6 +539,10 @@ class AppContainer(
         activeSyncRequestExecutor.get() ?: accountTransport(accountId)
 
     private fun <T> withSyncRequestCache(accountId: LibrusAccountId, block: () -> T): T {
+        // Nested refresh calls reuse the outer account operation's request cache and tracker.
+        if (activeSyncRequestExecutor.get() != null && activeSyncRequestTracker.get() != null) {
+            return block()
+        }
         val previousExecutor = activeSyncRequestExecutor.get()
         val previousTracker = activeSyncRequestTracker.get()
         val tracker = LibrusSyncNetworkRequestTracker()
@@ -807,96 +828,26 @@ class AppContainer(
     }
 
     /**
-     * Refreshes exactly one visible synchronization module.
-     *
-     * Uses the same account-session restore, refresh, and bounded recovery preflight as full sync,
-     * then fetches only the requested module. No unrelated data modules are requested.
+     * Runs the one account-scoped full-sync coordinator for automatic and manual refresh.
+     * The manual action bypasses freshness/cooldown, but still targets only the active account.
      */
-    fun refreshLibrusModule(accountId: String, module: String, weekStart: String): LibrusModuleRefreshResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val moduleLabel = when (module) {
-            IndependentSyncModules.PROFILE -> "Профіль"
-            IndependentSyncModules.CLASS -> "Клас"
-            IndependentSyncModules.TIMETABLE -> "Розклад"
-            IndependentSyncModules.GRADES -> "Оцінки"
-            IndependentSyncModules.HOMEWORK -> "Завдання"
-            else -> module
-        }
-        val accountLabel = librusAccountRegistry.snapshot().accounts
-            .firstOrNull { it.accountId == accountId }?.displayName.orEmpty().ifBlank { "Обліковий запис" }
-        fun failed(reason: String) = LibrusModuleRefreshResult(
-            updated = false,
-            diagnostics = listOf(
-                SyncDiagnosticCatalog.create(
-                    accountLabel,
-                    moduleLabel,
-                    SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE,
-                    "isolated_refresh=$module; reason=$reason"
-                )
-            )
-        )
-        if (module !in IndependentSyncModules.keys) return failed("unsupported_module")
+    fun refreshActiveAccountNow(accountId: String, weekStart: String): LibrusSyncSummary =
+        coordinateActiveAccountSync(accountId, weekStart, System.currentTimeMillis(), force = true)
+            ?: LibrusSyncSummary(0, 0, 1, 0)
 
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        if (!lock.tryLock()) return failed("account_sync_already_running")
-        return try {
-            val diagnostics = mutableListOf<SyncDiagnostic>()
-            val outcome = refreshAccountData(
-                accountId = accountId,
-                weekStart = weekStart,
-                diagnostics = diagnostics,
-                moduleOnly = module
-            )
-            LibrusModuleRefreshResult(
-                updated = outcome == AccountSyncOutcome.Updated,
-                diagnostics = diagnostics
-            )
-        } catch (_: Exception) {
-            failed("request_exception")
-        } finally {
-            lock.unlock()
-        }
-    }
-
-    /**
-     * One shared synchronization path for manual and scheduled refresh.
-     * Each account is restored locally, then its data modules are fetched once in sequence.
-     * A running sync for an account is never duplicated by another trigger.
-     */
-    fun refreshAllRegisteredAccounts(weekStart: String): LibrusSyncSummary {
-        var updated = 0
-        var needsLogin = 0
-        var unavailable = 0
-        var alreadySyncing = 0
-        val diagnostics = mutableListOf<SyncDiagnostic>()
-        librusAccountRegistry.snapshot().accounts.forEach { account ->
-            val id = LibrusAccountId.fromValue(account.accountId)
-            val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-            if (!lock.tryLock()) {
-                alreadySyncing++
-                return@forEach
-            }
-            try {
-                when (refreshAccountData(account.accountId, weekStart, diagnostics)) {
-                    AccountSyncOutcome.Updated -> updated++
-                    AccountSyncOutcome.NeedsLogin -> needsLogin++
-                    AccountSyncOutcome.Unavailable -> unavailable++
-                }
-            } finally {
-                lock.unlock()
-            }
-        }
-        return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics)
-    }
-
-    /**
-     * Runs a timestamp-gated full sync for the active account only.
-     * Returns null when the account is not active or no dashboard/mailbox refresh is due.
-     */
+    /** Timestamp-gated AutoSync entry point; shares the exact coordinator with "Refresh now". */
     fun refreshActiveAccountIfDue(
         accountId: String,
         weekStart: String,
         nowEpochMillis: Long = System.currentTimeMillis()
+    ): LibrusSyncSummary? =
+        coordinateActiveAccountSync(accountId, weekStart, nowEpochMillis, force = false)
+
+    private fun coordinateActiveAccountSync(
+        accountId: String,
+        weekStart: String,
+        nowEpochMillis: Long,
+        force: Boolean
     ): LibrusSyncSummary? {
         if (librusAccountRegistry.snapshot().activeAccountId != accountId) return null
 
@@ -905,61 +856,97 @@ class AppContainer(
         if (!lock.tryLock()) return LibrusSyncSummary(0, 0, 0, 1)
         return try {
             if (librusAccountRegistry.snapshot().activeAccountId != accountId) return null
-
-            val fullSyncDue = isFullSyncDue(accountId, nowEpochMillis)
-            if (fullSyncDue) {
-                val scopedCache = accountScopedModuleCache(id)
-                val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
-                if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
-
-                // Cooldown persistence is best-effort; a cache write failure must not block a valid sync.
-                runCatching {
-                    scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
-                }
-                when (val outcome = refreshAccountData(accountId, weekStart)) {
-                    AccountSyncOutcome.Updated -> {
-                        refreshMailboxListsIfDue(accountId, nowEpochMillis)
-                        LibrusSyncSummary(
-                            accountsUpdated = 1,
-                            accountsNeedingLogin = 0,
-                            accountsUnavailable = 0,
-                            accountsAlreadySyncing = 0
-                        )
-                    }
-                    AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
-                    AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
-                }
-            } else {
-                val attempted = refreshMailboxListsIfDue(accountId, nowEpochMillis)
-                if (attempted) LibrusSyncSummary(0, 0, 0, 0) else null
+            // One operation context spans dashboard, mailbox lists, session preparation and diagnostics.
+            withSyncRequestCache(id) {
+                coordinateActiveAccountSyncLocked(accountId, weekStart, nowEpochMillis, force)
             }
         } finally {
             lock.unlock()
         }
     }
 
+    private fun coordinateActiveAccountSyncLocked(
+        accountId: String,
+        weekStart: String,
+        nowEpochMillis: Long,
+        force: Boolean
+    ): LibrusSyncSummary? {
+        val id = LibrusAccountId.fromValue(accountId)
+        val fullSyncDue = force || isFullSyncDue(accountId, nowEpochMillis)
+        if (!fullSyncDue) {
+            val diagnostics = mutableListOf<SyncDiagnostic>()
+            val mailboxAttempted = refreshMailboxListsIfDue(accountId, nowEpochMillis, force = false, diagnostics = diagnostics)
+            return if (mailboxAttempted) LibrusSyncSummary(0, 0, 0, 0, diagnostics) else null
+        }
+
+        val scopedCache = accountScopedModuleCache(id)
+        val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
+        if (!force && LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
+        // A forced manual attempt bypasses the existing cooldown but starts a new cooldown
+        // for any subsequent automatic retry if the request fails.
+        runCatching {
+            scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
+        }
+
+        val diagnostics = mutableListOf<SyncDiagnostic>()
+        return when (val outcome = refreshAccountData(accountId, weekStart, diagnostics)) {
+            AccountSyncOutcome.Updated -> {
+                // Mailbox list failures are isolated from the six-module dashboard success marker.
+                refreshMailboxListsIfDue(accountId, nowEpochMillis, force = force, diagnostics = diagnostics)
+                LibrusSyncSummary(1, 0, 0, 0, diagnostics)
+            }
+            AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0, diagnostics)
+            AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0, diagnostics)
+        }
+    }
+
     /**
-     * Refreshes only stale Inbox/Sent summaries. Details and attachments stay on-demand.
-     * This has its own timestamp cooldown and never changes the dashboard full-sync marker.
+     * Refreshes stale Inbox/Sent summaries as part of the account coordinator.
+     * A forced manual full refresh also refreshes both folders; details/attachments stay on-demand.
+     * Mailbox failures never advance or invalidate the dashboard full-sync marker.
      */
-    private fun refreshMailboxListsIfDue(accountId: String, nowEpochMillis: Long): Boolean {
-        val inboxDue = !isCachedLibrusMessagesFresh(accountId, sent = false)
-        val sentDue = !isCachedLibrusMessagesFresh(accountId, sent = true)
+    private fun refreshMailboxListsIfDue(
+        accountId: String,
+        nowEpochMillis: Long,
+        force: Boolean,
+        diagnostics: MutableList<SyncDiagnostic>? = null
+    ): Boolean {
+        val inboxDue = force || !isCachedLibrusMessagesFresh(accountId, sent = false)
+        val sentDue = force || !isCachedLibrusMessagesFresh(accountId, sent = true)
         if (!inboxDue && !sentDue) return false
 
         val cache = mailboxCache(accountId)
         val lastAttempt = cache.read("messages_sync_state", "last_auto_attempt")?.toLongOrNull()
-        if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return false
+        if (!force && LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return false
+        // Manual force ignores the old cooldown, then establishes a fresh retry boundary.
         runCatching {
             cache.save("messages_sync_state", "last_auto_attempt", nowEpochMillis.toString())
         }
 
-        if (inboxDue) runCatching { loadLibrusMessagesInbox(accountId) }
-        if (sentDue) runCatching { loadLibrusSentMessages(accountId) }
+        val accountLabel = librusAccountRegistry.snapshot().accounts
+            .firstOrNull { it.accountId == accountId }?.displayName.orEmpty().ifBlank { "Обліковий запис" }
+        if (inboxDue) {
+            val result = runCatching { loadLibrusMessagesInbox(accountId) }
+                .getOrElse { LibrusMessagesInboxResult.Unavailable }
+            if (result !is LibrusMessagesInboxResult.Success) {
+                diagnostics?.add(SyncDiagnosticCatalog.create(
+                    accountLabel, "Inbox", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE, "mailbox_list_refresh_failed"
+                ))
+            }
+        }
+        if (sentDue) {
+            val result = runCatching { loadLibrusSentMessages(accountId) }
+                .getOrElse { LibrusMessagesInboxResult.Unavailable }
+            if (result !is LibrusMessagesInboxResult.Success) {
+                diagnostics?.add(SyncDiagnosticCatalog.create(
+                    accountLabel, "Sent", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE, "mailbox_list_refresh_failed"
+                ))
+            }
+        }
         return true
     }
 
-    /** Refreshes only the requested timetable week using the established account/session path. */
+    /** Loads a different timetable week for navigation under the same per-account operation lock. */
     fun refreshTimetableWeek(accountId: String, weekStart: String): Boolean {
         val id = LibrusAccountId.fromValue(accountId)
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }

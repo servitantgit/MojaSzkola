@@ -122,11 +122,8 @@ internal fun SchoolDashboardContent(
     timetableUpdatedAt: Long?,
     syncDiagnostics: List<SyncDiagnostic>,
     refreshingAll: Boolean,
-    refreshingModule: String?,
     onRefreshAll: () -> Unit,
-    onRefreshModule: (String) -> Unit,
     onWeekChange: (String) -> Unit,
-    onRefreshTimetableWeek: () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     onOpenTasks: (String) -> Unit,
@@ -154,14 +151,14 @@ internal fun SchoolDashboardContent(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected, onOpenTasks)
-            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, onRefreshTimetableWeek, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
+            1 -> TimetableContent(timetable, homework, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange, timetableUpdatedAt, activeAccountId, onLoadAdditionalLessons, onSaveAdditionalLessons)
             2 -> GradesContent(grades, gradesLoading, gradesStatus, classMetadata)
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, refreshingModule, onRefreshAll, onRefreshModule, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
+                dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
             5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
         }
@@ -176,9 +173,7 @@ private fun AccountSettingsContent(
     classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
-    refreshingModule: String?,
     onRefreshAll: () -> Unit,
-    onRefreshModule: (String) -> Unit,
     syncDiagnostics: List<SyncDiagnostic>,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
@@ -277,11 +272,6 @@ private fun AccountSettingsContent(
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(stringResource(R.string.last_librus_update), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.module_refresh_test_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                     Text(
                         if (freshnessExpanded) stringResource(R.string.collapse) else stringResource(R.string.details_expand),
@@ -292,35 +282,23 @@ private fun AccountSettingsContent(
 
                 if (freshnessExpanded) {
                     listOf(
-                        stringResource(R.string.profile) to IndependentSyncModules.PROFILE,
-                        stringResource(R.string.school_class) to IndependentSyncModules.CLASS,
-                        stringResource(R.string.timetable) to IndependentSyncModules.TIMETABLE,
-                        stringResource(R.string.grades) to IndependentSyncModules.GRADES,
-                        stringResource(R.string.tasks) to IndependentSyncModules.HOMEWORK
+                        stringResource(R.string.profile) to "profile",
+                        stringResource(R.string.school_class) to "class",
+                        stringResource(R.string.timetable) to "timetable",
+                        stringResource(R.string.grades) to "grades",
+                        stringResource(R.string.tasks) to "homework"
                     ).forEach { (label, key) ->
-                        val refreshDescription = stringResource(R.string.refresh_section, label)
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 dashboardFreshness[key]?.let { formatFreshness(it) } ?: stringResource(R.string.not_updated),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            IconButton(
-                                onClick = { onRefreshModule(key) },
-                                enabled = !refreshingAll && refreshingModule == null,
-                                modifier = Modifier.semantics { contentDescription = refreshDescription }
-                            ) {
-                                if (refreshingModule == key) {
-                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                }
-                            }
                         }
                     }
                 }
@@ -1123,7 +1101,7 @@ private fun TimetableLessonTimelineItem(
 private fun TimetableContent(
     timetable: LibrusTimetableWeek?, homework: List<LibrusHomework>, loading: Boolean, status: String?,
     weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit,
-    timetableUpdatedAt: Long?, onRefreshTimetableWeek: () -> Unit,
+    timetableUpdatedAt: Long?,
     activeAccountId: String?,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit
@@ -1143,9 +1121,6 @@ private fun TimetableContent(
     var additionalLessonFormError by remember { mutableStateOf<String?>(null) }
     var weekdayMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    val weekActionDescription = stringResource(
-        if (timetable == null) R.string.download_week else R.string.refresh_week
-    )
 
     LaunchedEffect(activeAccountId) {
         additionalLessons = emptyList()
@@ -1253,30 +1228,7 @@ private fun TimetableContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(
-                onClick = onRefreshTimetableWeek,
-                enabled = !loading && activeAccountId != null,
-                modifier = Modifier.semantics {
-                    contentDescription = weekActionDescription
-                }
-            ) {
-                if (timetable == null) {
-                    val iconTint = MaterialTheme.colorScheme.onSurface
-                    Canvas(Modifier.size(24.dp)) {
-                        val stroke = 2.dp.toPx()
-                        val centerX = size.width / 2f
-                        val color = iconTint
-                        drawLine(color, Offset(centerX, size.height * 0.12f), Offset(centerX, size.height * 0.62f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.30f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.70f, size.height * 0.43f), Offset(centerX, size.height * 0.64f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.76f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.18f, size.height * 0.76f), Offset(size.width * 0.18f, size.height * 0.88f), stroke, cap = StrokeCap.Round)
-                        drawLine(color, Offset(size.width * 0.82f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.88f), stroke, cap = StrokeCap.Round)
-                    }
-                } else {
-                    Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-                }
-            }
+
         }
         if (loading) Text(stringResource(R.string.loading_timetable), color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
