@@ -1,6 +1,6 @@
 # Автоматична актуалізація даних (AutoSync)
 
-Статус: дорожня карта. Кодова реалізація ще не виконана. Цей документ фіксує погоджену поведінку та порядок безпечного впровадження.
+Статус: основна реалізація AutoSync внесена в код; правила, вимірювання, відомі обмеження та результати перевірок описані нижче. Реальний пристрійний сценарій залишається обов'язковим критерієм приймання. Розділи з початковою дорожньою картою збережені як історія вимог і плану.
 
 ## 1. Мета
 
@@ -473,3 +473,18 @@
 
 Оптимізацію повторних довідникових запитів підтверджено на реальному пристрої: чотири cache hits на повному циклі. Додаткові оптимізації `Resources` наразі не обґрунтовані цими даними. Не прибирати fallback substitutions без окремого доказу повноти даних.
 
+
+
+### Device observation: mailbox refresh coincided with settings timestamps changing (2026-12-09)
+
+- User-reported observation: dashboard data appeared not to have updated for more than one hour, as indicated by timestamps in Settings/More. The user then manually refreshed the mailbox; afterward, the timestamps shown in Settings also appeared current.
+- This is a real-device user report, but the exact sequence and network calls have not yet been captured in diagnostics. It does **not** prove that the mailbox refresh performed a full dashboard sync, nor that all dashboard datasets were actually re-fetched. A displayed timestamp may have been refreshed by shared UI state, cache metadata, or a full-sync side effect; the cause is currently unknown.
+- Treat this as a high-priority investigation item because it may indicate coupling between mailbox refresh and dashboard synchronization, or incorrect timestamp ownership/update semantics.
+- Next investigation, before changing code:
+  1. Trace the manual Inbox/Sent refresh entry point through the mailbox client, AppContainer, and MainActivity/UI callbacks. Determine whether it calls `refreshAccountData()`, `refreshActiveAccountIfDue()`, any module refresh, or only mailbox APIs.
+  2. Trace every writer and reader of the per-account `last_full_sync` timestamp and every timestamp displayed in Settings. Confirm that mailbox-only success cannot advance dashboard freshness.
+  3. Distinguish the dashboard full-sync timestamp from per-module timestamps and Inbox/Sent timestamps in both storage and UI labels.
+  4. Add temporary privacy-safe correlation diagnostics for the manual mailbox refresh: operation type, account-scoped operation ID, modules invoked, timestamp keys written, and success/failure outcome. Do not log account identifiers, message content, cookies, tokens, or personal data.
+  5. Reproduce on device after a known stale interval. Capture timestamps immediately before and after manual mailbox refresh and compare actual data changes for Profile/Class, Timetable, Grades, Tasks, and Inbox/Sent.
+- Do not change mailbox authentication/recovery or make mailbox refresh trigger a dashboard sync until the call-chain and timestamp writes establish the actual cause.
+- Acceptance condition: a mailbox-only manual refresh updates only Inbox/Sent freshness and visible mailbox cache; it must not make stale dashboard modules appear fresh. A full dashboard sync updates the dashboard full-sync timestamp only after all required dashboard modules succeed. If the intended UX is to run both operations together, that coupling must be explicit, separately measured, and documented.
