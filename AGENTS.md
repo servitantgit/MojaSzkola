@@ -421,8 +421,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - AutoSync is timestamp-driven, not timer-driven. Never add periodic WorkManager work, countdown timers, or background polling for Librus.
 - Read and render the active account's local cache before any automatic network sync.
 - On initial startup, run the due check only after local restore/cache load. Recheck on Activity foreground resume and after switching accounts, once the selected account's cache is loaded.
-- Automatic sync must target only the currently active account. Manual full sync retains its existing all-registered-accounts behavior.
-- Use the existing per-account sync lock for single-flight across automatic, manual, and independent module refreshes. Recheck active account and freshness after acquiring the lock.
+- Automatic sync and the user-facing «Оновити зараз» command target only the currently active account and use the same full-sync coordinator. Manual refresh must not iterate through all registered accounts.
+- «Оновити зараз» is the single user-facing manual refresh action for the whole app. Do not expose separate refresh actions for Mail, Grades, Homework, Timetable, Profile, or Class.
+- Existing per-module refresh controls were test-only diagnostics. Do not develop them as product features; after auditing all call sites, remove their UI and callbacks if they have no remaining internal use. Do not delete repository methods until their other consumers have been checked.
+- Preserve timetable week navigation/loading when it fetches a different week not already in cache. It is data loading for navigation, not a separate user-facing module refresh; coordinate overlapping requests with the account-scoped sync context.
+- Use one account-scoped coordinator/lock for full automatic and manual refresh and any remaining data-loading entry point that can overlap it. Coalesce overlapping requests and recheck active account/freshness after acquiring the lock.
 - The shared freshness threshold is 30 minutes. Store successful full-sync time and retry-attempt time in the encrypted account-scoped cache. Failed/partial sync must not advance the successful timestamp; retry cooldown is timestamp-based and must not schedule work.
 - Keep cached UI visible during refresh. Do not clear cache on offline, auth, or partial failures. Do not change mailbox auth/recovery as part of AutoSync orchestration.
 - Full AutoSync currently covers six dashboard modules only. Do not claim Inbox/Sent are part of it until mailbox list refresh is deliberately integrated and tested.
@@ -477,3 +480,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Before implementation, add characterization tests for all current entry points, lock contention, overlapping requests, response reuse, partial failures, and timestamp ownership. Measure HTTP attempts, useful responses, duplicate requests, and resulting cache completeness.
 - Do not use the mailbox as the canonical trigger by default. The best trigger is whichever entry point requests stale data; the shared coordinator decides the minimum reliable work.
 - Audit status: source files `AppContainer.kt`, `MainActivity.kt`, `SchoolDashboardContent.kt`, and `MailboxContent.kt` were read on main. This is a documentation-only audit; no application code, build, tests, CI, or device behavior changed/was verified.
+
+
+## Unified manual refresh policy (2026-12-09)
+
+- «Оновити зараз» remains as an emergency/manual fallback and invokes the exact same full-sync coordinator as AutoSync, for the active account only.
+- There are not five independent user-facing refresh functions. Mail, Grades, Homework, Timetable, Profile/Class and other required data belong to one coordinated full refresh.
+- Do not use `refreshAllRegisteredAccounts()` for the manual command.
+- Per-module refresh controls were test-only. Remove their UI/callbacks after call-site audit when no longer needed; retain low-level repository methods only where internal consumers require them.
+- Keep loading a different timetable week for navigation when that week is not cached. This is not a module refresh action.
