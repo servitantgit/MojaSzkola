@@ -205,7 +205,7 @@ class LibrusGradesRepositoryTest {
         }.load() as LibrusGradesResult.Success
         assertEquals(2, result.pageCount)
         assertEquals(2, result.grades.size)
-        assertEquals(2, requested.count { it.contains("/gateway/api/2.0/Grades") })
+        assertEquals(2, requested.count { it.substringBefore("?").endsWith("/gateway/api/2.0/Grades") })
     }
 
     @Test fun rejectsUntrustedPaginationAndRepeatedLinks() {
