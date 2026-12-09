@@ -217,6 +217,7 @@
     <string name="skip">Pomiń</string>
     <string name="account_number">Konto %1$d</string>
     <string name="sync_all_accounts_summary">Synchronizacja wszystkich kont: zaktualizowano %1$d, wymagane ponowne logowanie %2$d, tymczasowo niedostępne %3$d, już synchronizowane %4$d.</string>
+    <string name="sync_active_account_summary">Synchronizacja aktywnego konta: zaktualizowano %1$d, wymagane ponowne logowanie %2$d, tymczasowo niedostępne %3$d, już synchronizowane %4$d.</string>
     <string name="reauth_skipped">Pominięto ponowne logowanie. Kont wymagających logowania: %1$d. Dane lokalne zostały zachowane.</string>
     <string name="reauth_remaining">Logowanie zakończone. %1$d kont wymaga jeszcze ponownej autoryzacji.</string>
     <string name="reauth_next_account">Zalogowano konto %1$s. Przechodzimy do następnego konta.</string>
@@ -346,7 +347,6 @@
     <string name="refresh_section">Odśwież: %1$s</string>
     <string name="module_refresh_success">Zaktualizowano: %1$s</string>
     <string name="module_refresh_failed">Nie udało się zaktualizować: %1$s</string>
-    <string name="module_refresh_test_hint">Po każdej aktualizacji sprawdź pocztę przed uruchomieniem następnej sekcji.</string>
     <string name="language_polish_native">Polski</string>
     <string name="language_ukrainian_native">Українська</string>
     <plurals name="collapse_past_count">
