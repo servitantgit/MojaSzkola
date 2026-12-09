@@ -1784,7 +1784,7 @@ private fun GradesContent(
                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         row.average?.let {
                                             Text(
-                                                String.format(Locale.getDefault(), "%.2f", it) + " / 6",
+                                                String.format(Locale.getDefault(), "%.2f", it) + " / 100",
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary

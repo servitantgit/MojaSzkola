@@ -403,3 +403,14 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The More/Settings page can show a locally generated QR code for the public releases repository's `/releases/latest` URL and share that same URL through Android's system Sharesheet.
 - Keep the URL version-independent so existing QR codes continue to lead to the newest published release.
 - QR generation is on-device; do not use hosted QR generation services.
+
+
+## Grade scale and average rules (2026-12-09)
+
+- Ordinary numeric grades are on the 0–100 scale. Current per-subject averages must preserve that scale and be displayed as a value out of 100; do not convert them to 1–6.
+- Semester/year grades use the separate 0–6 scale. They are final/report values, not ordinary grades to mix into the current 0–100 average.
+- Categories such as `przewidywana śródroczna` and `przewidywana roczna` are teacher forecasts, not final grades. Preserve them in the grade list, but exclude them from current averages.
+- A grade contributes to the average only when Librus explicitly marks `CountToTheAverage` / `Licz do średniej` as active. When the flag cannot be established from the grade or category metadata, do not assume that it is active.
+- Use Librus-provided per-subject averages when a usable response is available. Otherwise calculate locally using category weights, separately by subject and Librus semester.
+- Keep point-grade percentages separate from standard grades. Never invent a conversion between the 0–100 and 0–6 scales. Symbolic, text, descriptive, and behaviour grades are not numeric inputs to the ordinary average.
+- These rules are evolving project requirements; incorporate later user clarifications rather than treating this section as immutable.

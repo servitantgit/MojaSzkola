@@ -22,7 +22,9 @@ data class LibrusGrade(
     val countsToAverage: Boolean = true,
     val plusValue: Double = 0.5,
     val minusValue: Double = 0.25,
-    val countZero: Boolean = false
+    val countZero: Boolean = false,
+    val isForecast: Boolean = false,
+    val isFinalGrade: Boolean = false
 )
 
 @Serializable
@@ -498,7 +500,7 @@ class LibrusGradesRepository(
             val item = element as? JsonObject ?: return@mapNotNull null
             val id = item.string("Id") ?: return@mapNotNull null
             val weight = item.number("Weight") ?: 1.0
-            val counts = (item["CountToTheAverage"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: true
+            val counts = (item["CountToTheAverage"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
             id to GradeCategorySettings(weight, counts)
         }.toMap()
     }
@@ -555,10 +557,25 @@ class LibrusGradesRepository(
             is JsonPrimitive -> categoryValue.content
             else -> ""
         }.trim()
-        val categoryRule = categoryId?.let(categorySettings::get) ?: GradeCategorySettings(1.0, true)
-        val isReportGradeOrProposal = listOf(
-            "IsSemesterProposition", "IsFinalProposition", "IsSemester", "IsFinal"
-        ).any { key -> (item[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() == true }
+        val categoryObject = categoryValue as? JsonObject
+        val categoryRule = categoryId?.let(categorySettings::get)
+        val embeddedCount = (item["CountToTheAverage"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            ?: (categoryObject?.get("CountToTheAverage") as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+        val categoryKey = category.lowercase(java.util.Locale.ROOT)
+            .replace('ą', 'a').replace('ć', 'c').replace('ę', 'e')
+            .replace('ł', 'l').replace('ń', 'n').replace('ó', 'o')
+            .replace('ś', 's').replace('ź', 'z').replace('ż', 'z')
+        val isForecast = listOf(
+            "IsSemesterProposition", "IsFinalProposition"
+        ).any { key -> (item[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() == true } ||
+            categoryKey.contains("przewidywan") || categoryKey.contains("proponowan")
+        val isFinalGrade = !isForecast && (
+            listOf("IsSemester", "IsFinal").any { key ->
+                (item[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() == true
+            } || listOf("srodrocz", "roczn", "koncow", "semestraln").any(categoryKey::contains)
+        )
+        val countsToAverage = embeddedCount ?: categoryRule?.countsToAverage ?: false
+        val categoryWeight = categoryRule?.weight ?: categoryObject?.number("Weight") ?: 1.0
         val teacher = resolvePersonName(item, teachers).trim()
         val commentValue = item["Comment"] ?: item["Comments"] ?: item["Description"]
         val comment = when (commentValue) {
@@ -588,11 +605,13 @@ class LibrusGradesRepository(
         return LibrusGrade(
             id, value, subject, category, date, semester, teacher, comment,
             addedDate = addedDate,
-            weight = categoryRule.weight,
-            countsToAverage = categoryRule.countsToAverage && !isReportGradeOrProposal,
+            weight = categoryWeight,
+            countsToAverage = countsToAverage && !isForecast && !isFinalGrade,
             plusValue = gradingSettings.plusValue,
             minusValue = gradingSettings.minusValue,
-            countZero = gradingSettings.countZero
+            countZero = gradingSettings.countZero,
+            isForecast = isForecast,
+            isFinalGrade = isFinalGrade
         )
     }
 

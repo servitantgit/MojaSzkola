@@ -12,8 +12,9 @@ internal data class SubjectGradeAverage(
 )
 
 /**
- * Computes ordinary weighted 1–6 averages and point-grade percentage averages
- * independently. The two grading scales are never combined.
+ * Computes weighted averages for ordinary 0–100 grades and point-grade
+ * percentages independently. Semester/year grades (0–6) and forecasts are
+ * retained in the grade list but are never mixed into the current average.
  */
 internal fun calculateSubjectGradeAverages(grades: List<LibrusGrade>): List<SubjectGradeAverage> =
     grades.groupBy { it.subject.ifBlank { "Inny przedmiot" } }
@@ -22,16 +23,19 @@ internal fun calculateSubjectGradeAverages(grades: List<LibrusGrade>): List<Subj
             var totalWeight = 0.0
             var count = 0
             subjectGrades.forEach { grade ->
-                if (grade.sourceType != "standard" || !grade.countsToAverage) return@forEach
-                val match = Regex("^([0-6])([+-])?$").matchEntire(grade.value.trim()) ?: return@forEach
-                val base = match.groupValues[1].toInt()
-                if (base == 0 && (!grade.countZero || match.groupValues[2].isNotEmpty())) return@forEach
+                if (grade.sourceType != "standard" || !grade.countsToAverage ||
+                    grade.isForecast || grade.isFinalGrade) return@forEach
+                val match = Regex("^([0-9]{1,3}(?:[.,][0-9]+)?)([+-])?$")
+                    .matchEntire(grade.value.trim()) ?: return@forEach
+                val base = match.groupValues[1].replace(',', '.').toDoubleOrNull()
+                    ?.takeIf { it.isFinite() && it in 0.0..100.0 } ?: return@forEach
+                if (base == 0.0 && (!grade.countZero || match.groupValues[2].isNotEmpty())) return@forEach
                 val modifier = when (match.groupValues[2]) {
                     "+" -> grade.plusValue
                     "-" -> -grade.minusValue
                     else -> 0.0
                 }
-                val numeric = base + modifier
+                val numeric = (base + modifier).coerceIn(0.0, 100.0)
                 val weight = grade.weight
                 if (!weight.isFinite() || weight <= 0.0) return@forEach
                 weightedTotal += numeric * weight

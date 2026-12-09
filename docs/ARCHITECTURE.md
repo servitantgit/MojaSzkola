@@ -536,3 +536,8 @@ Grades > Periods calculates ordinary weighted 1–6 averages and point-grade per
 ## Share the latest application release
 
 The More/Settings page includes a Share app action. It generates a QR code locally with ZXing from the stable public release URL `https://github.com/servitantgit/MojaSzkola-releases/releases/latest`, which always resolves to the latest published release rather than a hard-coded version. The dialog also exposes Android's system share sheet for the same URL. QR generation does not contact a third-party service and does not transmit app or user data.
+
+
+## Grade calculations: 0–100 ordinary grades and 0–6 report grades
+
+The user's confirmed Librus semantics are that ordinary grades use a 0–100 scale, while semester and year grades use a separate 0–6 scale. Do not convert ordinary percentages to 1–6 or combine the scales. Forecast categories such as `przewidywana śródroczna` and `przewidywana roczna` are teacher forecasts, not final grades; retain them for display but exclude them from current averages. A grade is eligible for the local weighted average only when Librus explicitly indicates `CountToTheAverage=true` (on the grade or its category); missing metadata is not evidence that the grade counts. Prefer Librus-provided averages when a valid per-subject response becomes available; otherwise calculate locally using category weights, per subject and semester. Keep point-grade percentage averages separate. No 0–100 to 0–6 conversion formula has been established; do not invent one. These rules may be refined by later user clarification.
