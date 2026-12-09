@@ -121,6 +121,7 @@ internal fun SchoolDashboardContent(
     dashboardFreshness: Map<String, Long?>,
     timetableUpdatedAt: Long?,
     syncDiagnostics: List<SyncDiagnostic>,
+    syncNetworkDiagnostics: String?,
     refreshingAll: Boolean,
     refreshingModule: String?,
     onRefreshAll: () -> Unit,
@@ -161,7 +162,7 @@ internal fun SchoolDashboardContent(
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, refreshingModule, onRefreshAll, onRefreshModule, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
+                dashboardFreshness, refreshingAll, refreshingModule, onRefreshAll, onRefreshModule, syncDiagnostics, syncNetworkDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
             5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
         }
@@ -180,6 +181,7 @@ private fun AccountSettingsContent(
     onRefreshAll: () -> Unit,
     onRefreshModule: (String) -> Unit,
     syncDiagnostics: List<SyncDiagnostic>,
+    syncNetworkDiagnostics: String?,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
     childThemeColorId: String,
@@ -208,6 +210,51 @@ private fun AccountSettingsContent(
         }
 
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
+
+        if (!syncNetworkDiagnostics.isNullOrBlank()) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.network_diagnostics_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(R.string.network_diagnostics_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        syncNetworkDiagnostics,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 12
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(
+                                android.content.ClipData.newPlainText(
+                                    "MojaSzkola sync diagnostics",
+                                    syncNetworkDiagnostics
+                                )
+                            )
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.network_log_copied),
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.copy_network_log))
+                    }
+                }
+            }
+        }
 
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
             Column(
