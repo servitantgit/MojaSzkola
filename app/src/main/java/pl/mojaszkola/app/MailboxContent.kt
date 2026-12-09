@@ -27,7 +27,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,7 +94,7 @@ internal fun MailboxContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    suspend fun loadMessages(forceRefresh: Boolean = false) {
+    suspend fun loadMessages() {
         val id = accountId
         if (id.isNullOrBlank()) {
             status = "Nie wybrano konta Librus."
@@ -114,7 +113,7 @@ internal fun MailboxContent(
             if (cached != null) {
                 hasCachedSnapshot = true
                 messages = cached
-                if (!forceRefresh && onCachedMessagesFresh(id, sent)) {
+                if (onCachedMessagesFresh(id, sent)) {
                     status = if (cached.isEmpty()) {
                         if (sent) "Folder wysłanych wiadomości jest pusty." else "Skrzynka odbiorcza jest pusta."
                     } else null
@@ -208,12 +207,6 @@ internal fun MailboxContent(
                 if (!sent) { sent = true; selected = null; detail = null }
             }, label = { Text("Wysłane") })
             Spacer(Modifier.weight(1f))
-            IconButton(
-                onClick = { if (!loading) scope.launch { loadMessages(forceRefresh = true) } },
-                enabled = !loading
-            ) {
-                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.mail_refresh))
-            }
             IconButton(onClick = { openCompose() }) {
                 Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.mail_new_message))
             }
