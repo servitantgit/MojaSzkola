@@ -24,7 +24,7 @@ internal fun calculateSubjectGradeAverages(grades: List<LibrusGrade>): List<Subj
                 if (grade.sourceType != "standard" || !grade.countsToAverage) return@forEach
                 val match = Regex("^([0-6])([+-])?$").matchEntire(grade.value.trim()) ?: return@forEach
                 val base = match.groupValues[1].toInt()
-                if (base == 0 && !grade.countZero) return@forEach
+                if (base == 0 && (!grade.countZero || match.groupValues[2].isNotEmpty())) return@forEach
                 val modifier = when (match.groupValues[2]) {
                     "+" -> grade.plusValue
                     "-" -> -grade.minusValue
