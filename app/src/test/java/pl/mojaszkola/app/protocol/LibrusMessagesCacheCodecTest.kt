@@ -78,3 +78,16 @@ class LibrusAutoSyncFreshnessTest {
         assertEquals(LibrusAutoSyncFreshness.MAX_AGE_MILLIS, LibrusMessagesCacheFreshness.MAX_AGE_MILLIS)
     }
 }
+
+
+class LibrusAutoSyncRetryPolicyTest {
+    @Test
+    fun autoSyncRetryCooldownUsesOnlyElapsedTime() {
+        val now = 5_000_000L
+        assertEquals(false, LibrusAutoSyncRetryPolicy.isInCooldown(null, now))
+        assertEquals(true, LibrusAutoSyncRetryPolicy.isInCooldown(now, now))
+        assertEquals(true, LibrusAutoSyncRetryPolicy.isInCooldown(now, now + LibrusAutoSyncRetryPolicy.RETRY_DELAY_MILLIS - 1))
+        assertEquals(false, LibrusAutoSyncRetryPolicy.isInCooldown(now, now + LibrusAutoSyncRetryPolicy.RETRY_DELAY_MILLIS))
+        assertEquals(true, LibrusAutoSyncRetryPolicy.isInCooldown(now + 1, now))
+    }
+}
