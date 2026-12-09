@@ -1,0 +1,113 @@
+package pl.mojaszkola.app.protocol
+
+import okhttp3.Request
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class LibrusSyncRequestCacheExecutorTest {
+    @Test
+    fun reusesSuccessfulSubjectsResponseWithinSync() {
+        val delegate = FakeExecutor()
+        val executor = LibrusSyncRequestCacheExecutor(delegate)
+        val request = request("https://api.librus.pl/2.0/Subjects")
+
+        val first = executor.execute(request)
+        val second = executor.execute(request)
+
+        assertSame(first, second)
+        assertEquals(1, delegate.calls)
+        assertEquals(1, executor.directoryCacheHitCount)
+    }
+
+    @Test
+    fun reusesSuccessfulUsersResponseWithinSync() {
+        val delegate = FakeExecutor()
+        val executor = LibrusSyncRequestCacheExecutor(delegate)
+        val request = request("https://api.librus.pl/2.0/Users")
+
+        executor.execute(request)
+        executor.execute(request)
+
+        assertEquals(1, delegate.calls)
+        assertEquals(1, executor.directoryCacheHitCount)
+    }
+
+    @Test
+    fun doesNotMergeDifferentDirectoryUrlsOrQueryParameters() {
+        val delegate = FakeExecutor()
+        val executor = LibrusSyncRequestCacheExecutor(delegate)
+
+        executor.execute(request("https://api.librus.pl/2.0/Subjects"))
+        executor.execute(request("https://api.librus.pl/2.0/Subjects?page=2"))
+
+        assertEquals(2, delegate.calls)
+        assertEquals(0, executor.directoryCacheHitCount)
+    }
+
+    @Test
+    fun doesNotCacheFailedOrNonJsonDirectoryResponses() {
+        val unauthorized = FakeExecutor(statusCode = 401)
+        val unauthorizedCache = LibrusSyncRequestCacheExecutor(unauthorized)
+        val subjects = request("https://api.librus.pl/2.0/Subjects")
+        unauthorizedCache.execute(subjects)
+        unauthorizedCache.execute(subjects)
+        assertEquals(2, unauthorized.calls)
+
+        val html = FakeExecutor(contentType = "text/html")
+        val htmlCache = LibrusSyncRequestCacheExecutor(html)
+        val users = request("https://api.librus.pl/2.0/Users")
+        htmlCache.execute(users)
+        htmlCache.execute(users)
+        assertEquals(2, html.calls)
+    }
+
+    @Test
+    fun trackerCountsEachHttpExchangeByEndpointAndStatus() {
+        val tracker = LibrusSyncNetworkRequestTracker()
+        tracker.record(exchange("/2.0/Subjects", 200))
+        tracker.record(exchange("/2.0/Subjects", 304))
+        tracker.record(exchange("/2.0/Users", 200))
+
+        val snapshot = tracker.snapshot()
+        assertEquals(3, snapshot.totalExchanges)
+        assertEquals(2, snapshot.byEndpoint["Subjects"])
+        assertEquals(1, snapshot.byEndpoint["Users"])
+        assertEquals(2, snapshot.byStatus[200])
+        assertEquals(1, snapshot.byStatus[304])
+    }
+
+    private fun request(url: String): Request = Request.Builder()
+        .url(url)
+        .header("Accept", "application/json")
+        .get()
+        .build()
+
+    private fun exchange(path: String, status: Int) = LibrusHttpExchangeDiagnostic(
+        requestHost = "api.librus.pl",
+        requestPath = path,
+        statusCode = status,
+        location = null,
+        requestCookies = emptyList(),
+        responseCookieNames = emptySet(),
+        bodyLengthBytes = 20
+    )
+
+    private class FakeExecutor(
+        private val statusCode: Int = 200,
+        private val contentType: String = "application/json",
+        private val body: String = """{"Items":[]}"""
+    ) : LibrusAuthenticationExecutor {
+        var calls = 0
+        override fun execute(request: Request): LibrusAuthenticationHttpResponse {
+            calls++
+            return LibrusAuthenticationHttpResponse(
+                statusCode = statusCode,
+                body = body,
+                contentType = contentType,
+                location = null,
+                finalUrl = request.url
+            )
+        }
+    }
+}
