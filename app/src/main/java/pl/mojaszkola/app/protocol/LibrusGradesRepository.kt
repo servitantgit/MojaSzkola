@@ -58,8 +58,6 @@ class LibrusGradesRepository(
         val rawGrades = mutableListOf<JsonObject>()
         val subjectNames = mutableMapOf<String, String>()
         val teacherNames = mutableMapOf<String, String>()
-        val categorySettings = loadStandardGradeCategories()
-        val gradingSettings = loadGradingSettings()
         var current = first
         var pages = 0
         val maxPages = endpoint.pagination?.maxPages ?: DEFAULT_MAX_PAGES
@@ -93,6 +91,8 @@ class LibrusGradesRepository(
             if (next == null) {
                 loadSubjectDirectory(subjectNames)
                 loadPeopleDirectory(teacherNames)
+                val categorySettings = if (rawGrades.isNotEmpty()) loadStandardGradeCategories() else emptyMap()
+                val gradingSettings = if (rawGrades.isNotEmpty()) loadGradingSettings() else GradingSettings()
                 val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames, teacherNames, categorySettings, gradingSettings) }
                 val result = loadAdditionalSources(standard, pages, subjectNames, teacherNames)
                 if (result is LibrusGradesResult.Success) {
