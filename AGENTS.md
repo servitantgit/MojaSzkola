@@ -501,3 +501,10 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Keep one visible manual action, «Оновити зараз». Do not reintroduce per-module refresh buttons, mailbox-only refresh buttons, or callbacks. Opening a stale Inbox/Sent folder must route through the same coordinator and then render the resulting cache.
 - Timetable week navigation is a separate data-demand operation, not a module refresh feature; keep it under the same per-account lock so it cannot overlap a full sync.
 - When changing coordinator behavior, add tests for active-account isolation, lock contention/single-flight, forced manual refresh, mailbox success/failure timestamps, and shared request tracking before claiming the full cycle is verified.
+
+
+## Copyable synchronization diagnostics
+
+- Keep the More/Ще diagnostics section collapsed by default and include both structured sync errors and the sanitized `LibrusMailboxRingBuffer` history.
+- The copy action must include the complete current ring buffer, not only the visible subset. Never log cookie values, access/refresh tokens, response bodies, message contents, or personal identifiers.
+- Preserve Polish and Ukrainian resource parity for diagnostic UI labels.
