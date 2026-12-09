@@ -559,7 +559,7 @@
 - Якщо dashboard свіжий, AutoSync може виконати лише застарілі Inbox/Sent списки, не повторюючи шість dashboard-модулів.
 - `last_full_sync` зберігає попередню точну семантику: успіх усіх шести dashboard-модулів. Inbox/Sent мають окремі cache timestamps і retry marker; їхня помилка не стирає кеш та не скасовує dashboard marker.
 - Зовнішній `withSyncRequestCache()` охоплює всю координовану операцію. Вкладений `refreshAccountData()` повторно використовує executor/tracker, а mailbox transport передає HTTP-спроби в той самий operation tracker. Це усуває окремий tracker для кожної частини одного циклу; directory response cache як і раніше кешує тільки дозволені Subjects/Users JSON GET.
-- Поштові list loaders використовують той самий account lock. `ReentrantLock` дозволяє викликати їх з координатора без deadlock.
+- Поштові list loaders використовують той самий account lock. `ReentrantLock` дозволяє викликати їх з координатора без deadlock. Відкриття застарілої папки з `MailboxContent` також запускає перевірку/оновлення через координатор і після цього читає кеш; окрему кнопку ручного оновлення пошти прибрано.
 - `refreshAllRegisteredAccounts()` та публічний `refreshLibrusModule()` прибрані. «Оновити зараз» працює тільки для активного акаунта. Тестові per-module кнопки та callbacks прибрані з UI; timestamps залишені лише для перегляду.
 - `refreshTimetableWeek()` збережено для навігації до іншого тижня, і він продовжує використовувати той самий account lock.
 - Поштову автентифікацію/recovery не змінювали.
