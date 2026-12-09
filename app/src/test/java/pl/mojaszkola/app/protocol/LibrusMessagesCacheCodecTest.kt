@@ -32,7 +32,7 @@ class LibrusMessagesCacheCodecTest {
     fun freshnessWindowAvoidsRequestsUntilCacheExpires() {
         val now = 1_000_000L
         assertEquals(true, LibrusMessagesCacheFreshness.isFresh(now, now))
-        assertEquals(true, LibrusMessagesCacheFreshness.isFresh(now, now + LibrusMessagesCacheFreshness.MAX_AGE_MILLIS))
+        assertEquals(false, LibrusMessagesCacheFreshness.isFresh(now, now + LibrusMessagesCacheFreshness.MAX_AGE_MILLIS))
         assertEquals(false, LibrusMessagesCacheFreshness.isFresh(now, now + LibrusMessagesCacheFreshness.MAX_AGE_MILLIS + 1))
         assertEquals(false, LibrusMessagesCacheFreshness.isFresh(null, now))
         assertEquals(false, LibrusMessagesCacheFreshness.isFresh(now + 1, now))
@@ -57,5 +57,24 @@ class LibrusMessagesCacheCodecTest {
         val other = AccountScopedModuleCache(base, LibrusAccountId.fromLogin("child.two"))
         assertNull(other.read("messages", "inbox"))
         assertNull(other.read("messages", "sent"))
+    }
+}
+
+
+class LibrusAutoSyncFreshnessTest {
+    @Test
+    fun fullSyncIsDueWhenMissingOrThirtyMinutesOld() {
+        val now = 2_000_000L
+        assertEquals(true, LibrusAutoSyncFreshness.isDue(null, now))
+        assertEquals(false, LibrusAutoSyncFreshness.isDue(now, now))
+        assertEquals(false, LibrusAutoSyncFreshness.isDue(now, now + LibrusAutoSyncFreshness.MAX_AGE_MILLIS - 1))
+        assertEquals(true, LibrusAutoSyncFreshness.isDue(now, now + LibrusAutoSyncFreshness.MAX_AGE_MILLIS))
+        assertEquals(true, LibrusAutoSyncFreshness.isDue(now + 1, now))
+    }
+
+    @Test
+    fun mailboxAndFullSyncUseTheSameThirtyMinuteWindow() {
+        assertEquals(30 * 60 * 1000L, LibrusAutoSyncFreshness.MAX_AGE_MILLIS)
+        assertEquals(LibrusAutoSyncFreshness.MAX_AGE_MILLIS, LibrusMessagesCacheFreshness.MAX_AGE_MILLIS)
     }
 }
