@@ -78,6 +78,11 @@ internal fun firstSemesterEndDate(metadata: LibrusClassMetadata?): LocalDate? {
  * preserves the semester label attached to the grade by Librus.
  */
 internal fun gradeSemesterKey(grade: LibrusGrade, metadata: LibrusClassMetadata?): String {
+    val explicitSemester = grade.semester.trim().lowercase(Locale.ROOT)
+    when (explicitSemester) {
+        "1", "i", "i semestr", "first", "firstsemester" -> return "first"
+        "2", "ii", "ii semestr", "second", "secondsemester" -> return "second"
+    }
     val gradeDate = parseGradeDate(grade.date)
     val fields = metadata?.fields
     val firstSemesterEnd = firstSemesterEndDate(metadata)
