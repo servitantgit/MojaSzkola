@@ -1596,18 +1596,49 @@ private fun GradesContent(
                                 ) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(row.subject, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                        Text(
-                                            stringResource(R.string.grade_average_count, row.gradeCount),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        if (row.gradeCount > 0) {
+                                            Text(
+                                                stringResource(R.string.grade_average_count, row.gradeCount),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (row.pointGradeCount > 0) {
+                                            Text(
+                                                stringResource(R.string.grade_point_average_count, row.pointGradeCount),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (row.gradeCount == 0 && row.pointGradeCount == 0) {
+                                            Text(
+                                                stringResource(R.string.grade_average_unavailable),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        row.average?.let { String.format(Locale.getDefault(), "%.2f", it) } ?: "—",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        row.average?.let {
+                                            Text(
+                                                String.format(Locale.getDefault(), "%.2f", it) + " / 6",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        row.pointAverage?.let {
+                                            Text(
+                                                formatGradeValue(String.format(Locale.getDefault(), "%.1f", it)) + "%",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        if (row.average == null && row.pointAverage == null) {
+                                            Text("—", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                 }
                                 if (index != rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                             }

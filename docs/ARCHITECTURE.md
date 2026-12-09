@@ -517,3 +517,8 @@ Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`. CI and device
 - Implementation commits: `abebe52c0f70a7b12eefabe9db81022f5c44a354`, `fc4ea860015d9795f44374a997fc1eacf57ebbe3`, `1ac5f4163bfeef738549dc6df7acb952149e446f`, `414c780e7da3ec4ec481d2dad85e9e78b4b561aa`, `ac6970efd4db653ea0896abd9215337abf138a05`, `379af997cff9151f92c1f8b39411e39883b1872c`.
 - Test commits: `b9336dcb4745ed11523d2ed99ecd730223d046f9`, `3e47e6140fce9b04dd99466838b5d9d1059f261b`, `97fd704c4bb49b116e74a3265e43d1ce2d1ffc65`.
 - CI for the final source state and documentation is pending. No release or real-device verification has been performed.
+
+
+## Grade averages by scale
+
+Grades > Periods calculates ordinary weighted 1–6 averages and point-grade percentage averages separately for each subject and semester. Point-grade percentages use only the normalized percentage metadata derived by the repository from Librus point values and category maximums; a displayed point value is never treated as a percentage by itself. Ordinary values are labeled / 6, point values %, and counts are shown separately. The two scales are never combined into one average. Both calculations are local fallbacks because a usable per-subject Librus average response has not been verified.

@@ -363,5 +363,6 @@
     <string name="grade_period_first">I semestr</string>
     <string name="grade_period_second">II semestr</string>
     <string name="grade_average_count">%1$d ocen w średniej</string>
+    <string name="grade_point_average_count">%1$d ocen punktowych</string>
     <string name="grade_average_unavailable">Brak ocen liczonych do średniej.</string>
 </resources>

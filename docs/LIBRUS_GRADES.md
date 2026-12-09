@@ -45,3 +45,8 @@ Point, descriptive, free-text and behaviour grades are not mixed into the ordina
 Semester assignment prefers the `Semester` value attached to the grade by Librus. The class-specific `EndFirstSemester` date is only a fallback when a grade has no recognized semester label. The weekly "added this week" filter does not change semester averages.
 
 **Verification limit:** Librus's `Grades/Averages` endpoint is known to return `Status: Disabled` on at least one tested school, and its enabled response shape has not been confirmed in the public reverse-engineered notes. This implementation therefore calculates per-subject averages locally from Librus-provided weights and grading rules; it does not yet consume a precomputed per-subject average response. This avoids guessing an undocumented response schema.
+
+
+## Period averages for point grades
+
+The Grades > Periods view keeps ordinary weighted 1–6 averages and point-grade percentages separate for each subject and semester. Ordinary averages use the category weight and school grading rules described above. Point averages are the arithmetic mean of the valid Librus-provided percentage metadata (percentage) for point-grade records; values without that metadata are excluded rather than inferred from the displayed grade text. The UI labels ordinary values with / 6 and point values with %, and shows their eligible counts separately. These are local calculations, not a claim that Librus's disabled/undocumented per-subject averages endpoint was consumed.

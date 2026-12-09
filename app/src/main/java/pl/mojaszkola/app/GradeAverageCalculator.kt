@@ -6,13 +6,14 @@ import pl.mojaszkola.app.protocol.LibrusGrade
 internal data class SubjectGradeAverage(
     val subject: String,
     val average: Double?,
-    val gradeCount: Int
+    val gradeCount: Int,
+    val pointAverage: Double?,
+    val pointGradeCount: Int
 )
 
 /**
- * Computes a weighted average only from ordinary numeric grades that Librus
- * marks as counting towards the average. Symbols and other grade sources are
- * deliberately excluded.
+ * Computes ordinary weighted 1–6 averages and point-grade percentage averages
+ * independently. The two grading scales are never combined.
  */
 internal fun calculateSubjectGradeAverages(grades: List<LibrusGrade>): List<SubjectGradeAverage> =
     grades.groupBy { it.subject.ifBlank { "Inny przedmiot" } }
@@ -37,10 +38,16 @@ internal fun calculateSubjectGradeAverages(grades: List<LibrusGrade>): List<Subj
                 totalWeight += weight
                 count++
             }
+            val pointPercentages = subjectGrades.asSequence()
+                .filter { it.sourceType == "point" }
+                .mapNotNull { it.percentage?.takeIf { value -> value.isFinite() && value in 0.0..100.0 } }
+                .toList()
             SubjectGradeAverage(
                 subject = subject,
                 average = if (totalWeight > 0.0) weightedTotal / totalWeight else null,
-                gradeCount = count
+                gradeCount = count,
+                pointAverage = pointPercentages.takeIf { it.isNotEmpty() }?.average(),
+                pointGradeCount = pointPercentages.size
             )
         }
         .sortedBy { it.subject.lowercase(Locale.ROOT) }
