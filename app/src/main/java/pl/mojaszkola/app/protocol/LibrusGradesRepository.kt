@@ -509,8 +509,8 @@ class LibrusGradesRepository(
         val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } as? JsonObject ?: return GradingSettings()
         val settings = (root["GradingSystem"] as? JsonObject) ?: root
         return GradingSettings(
-            plusValue = settings.number("plusValue")?.let(kotlin.math::abs) ?: 0.5,
-            minusValue = settings.number("minusValue")?.let(kotlin.math::abs) ?: 0.25,
+            plusValue = settings.number("plusValue")?.let { kotlin.math.abs(it) } ?: 0.5,
+            minusValue = settings.number("minusValue")?.let { kotlin.math.abs(it) } ?: 0.25,
             countZero = (settings["countZero"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
         )
     }
