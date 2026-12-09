@@ -430,3 +430,9 @@ Do not split, reorder, or replace these steps without updating the contract test
 - AutoSync refreshes Inbox and Sent summary lists independently when their account-scoped cache timestamps are at least 30 minutes old. Keep message bodies/details and attachments on-demand.
 - Use a separate account-scoped mailbox attempt timestamp and retry cooldown; mailbox failures must not invalidate a successful dashboard full-sync timestamp or erase cached messages.
 - When a successful full dashboard sync is still fresh, do not repeat the five mailbox module-bootstrap GETs. The actual Inbox/Sent API response remains the proof of mailbox access.
+
+### AutoSync mailbox UI refresh
+
+- After an automatic mailbox Inbox/Sent refresh, the currently open mailbox screen must reload the selected folder from the account-scoped local cache. Do not issue a second network request just to update the visible list.
+- MainActivity increments a mailbox cache revision after the active account's AutoSync attempt; SchoolDashboardContent passes it to MailboxContent, which reloads the selected folder cache when the revision changes.
+- This UI propagation change passed GitHub Actions run 48356217840 (build + unit tests, commit 7f898487e8a8181a2704baabcf3f86fe19ac38e4). No real-device verification has been performed yet.
