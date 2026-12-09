@@ -320,9 +320,7 @@ private fun MojaSzkolaApp(
                 if (summary != null && activeAccountId == accountId) {
                     mailboxCacheRevision++
                     syncDiagnostics = summary.diagnostics
-                    if (summary.accountsUpdated > 0) {
-                        syncNetworkDiagnostics = summary.networkDiagnostics
-                    }
+                    syncNetworkDiagnostics = summary.networkDiagnostics
                     val snapshot = onAccountSnapshot()
                     accounts = snapshot.accounts
                     if (summary.accountsUpdated > 0) {
@@ -459,6 +457,7 @@ private fun MojaSzkolaApp(
     val refreshAll: () -> Unit = {
         if (!refreshingAll && refreshingModule == null) scope.launch {
             refreshingAll = true
+            syncNetworkDiagnostics = null
             try {
                 val summary = onRefreshAllAccounts(weekStart)
                 syncDiagnostics = summary.diagnostics
