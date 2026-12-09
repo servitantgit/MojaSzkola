@@ -133,6 +133,7 @@ internal fun SchoolDashboardContent(
     childName: String,
     selectedHomeworkKind: String,
     activeAccountId: String?,
+    mailboxCacheRevision: Int,
     onLoadAdditionalLessons: suspend (String) -> List<AdditionalLesson>,
     onSaveAdditionalLessons: suspend (String, List<AdditionalLesson>) -> Unit,
     onLoadMessagesInbox: suspend (String) -> pl.mojaszkola.app.protocol.LibrusMessagesInboxResult,
@@ -162,7 +163,7 @@ internal fun SchoolDashboardContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, refreshingModule, onRefreshAll, onRefreshModule, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
-            5 -> MailboxContent(activeAccountId, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
+            5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
         }
     }
 }
