@@ -273,11 +273,6 @@ private fun AccountSettingsContent(
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(stringResource(R.string.last_librus_update), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.last_librus_update),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                     Text(
                         if (freshnessExpanded) stringResource(R.string.collapse) else stringResource(R.string.details_expand),
