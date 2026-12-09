@@ -864,7 +864,7 @@ class AppContainer(
 
     /**
      * Runs a timestamp-gated full sync for the active account only.
-     * Returns null when the account is not active, still fresh, or inside retry cooldown.
+     * Returns null when the account is not active or no dashboard/mailbox refresh is due.
      */
     fun refreshActiveAccountIfDue(
         accountId: String,
