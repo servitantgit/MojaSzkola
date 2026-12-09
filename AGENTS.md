@@ -444,3 +444,9 @@ Do not split, reorder, or replace these steps without updating the contract test
 - The account transport records request attempts, including manually followed redirect hops, plus received HTTP status codes. Metrics are emitted as `sync-network` entries under Android Logcat tag `LibrusSyncNetwork` and the existing diagnostics ring buffer. Endpoint labels are allowlisted to avoid logging arbitrary path identifiers.
 - The metric covers account-transport requests made during dashboard refresh, including session transport calls on the same sync thread. The mailbox client's separate transport is not included.
 - On a successful full sync, current repository call paths imply up to four duplicate directory requests avoided: two repeated `Subjects` requests and two repeated `Users` requests. This is a code-path expectation, not a measured on-device result; validate using `directoryCacheHits` and `dataHttpRequests`.
+
+### Temporary in-app sync network diagnostics
+
+- After a successful full dashboard sync, expose the generated sync-network summary on the More page in a temporary diagnostics card with a copy-to-clipboard action.
+- The displayed/copyable summary contains request counts, allowlisted endpoint names, directory cache hits, and response status counts only. Do not include account IDs, names, credentials, cookies, full URLs, query parameters, or response bodies.
+- The card is diagnostic-only and must be removed after the request-count log has been collected; do not keep it as a permanent user-facing feature.
