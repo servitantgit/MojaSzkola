@@ -877,13 +877,12 @@ class AppContainer(
         }
 
         val scopedCache = accountScopedModuleCache(id)
-        if (!force) {
-            val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
-            if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
-            // Best-effort cooldown persistence; it must never block a valid refresh.
-            runCatching {
-                scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
-            }
+        val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
+        if (!force && LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
+        // A forced manual attempt bypasses the existing cooldown but starts a new cooldown
+        // for any subsequent automatic retry if the request fails.
+        runCatching {
+            scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
         }
 
         val diagnostics = mutableListOf<SyncDiagnostic>()
@@ -916,10 +915,9 @@ class AppContainer(
         val cache = mailboxCache(accountId)
         val lastAttempt = cache.read("messages_sync_state", "last_auto_attempt")?.toLongOrNull()
         if (!force && LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return false
-        if (!force) {
-            runCatching {
-                cache.save("messages_sync_state", "last_auto_attempt", nowEpochMillis.toString())
-            }
+        // Manual force ignores the old cooldown, then establishes a fresh retry boundary.
+        runCatching {
+            cache.save("messages_sync_state", "last_auto_attempt", nowEpochMillis.toString())
         }
 
         val accountLabel = librusAccountRegistry.snapshot().accounts
