@@ -53,6 +53,7 @@ import pl.mojaszkola.app.protocol.LibrusMessageDetail
 import pl.mojaszkola.app.protocol.LibrusMessagesCacheCodec
 import pl.mojaszkola.app.protocol.LibrusMessagesCacheFreshness
 import pl.mojaszkola.app.protocol.LibrusAutoSyncRetryPolicy
+import pl.mojaszkola.app.protocol.LibrusAutoSyncFreshness
 import pl.mojaszkola.app.protocol.LibrusMessageSendRequest
 import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
@@ -396,10 +397,19 @@ class AppContainer(
                 diagnostics = LibrusMailboxDebugLogger,
                 refreshSession = { force -> accountCoordinator(id).refreshSession(force) },
                 mailboxAccessBootstrap = {
-                    val pair = accountCatalogFactory()
-                    pair != null && runCatching {
-                        LibrusMailboxAccessBootstrapper(pair.second, accountTransport(id)).run()
-                    }.getOrDefault(false)
+                    // A successful full sync has just exercised all five module endpoints.
+                    // Reuse that proof instead of issuing the same five requests again.
+                    val fullSyncAt = lastSuccessfulFullSyncAt(accountId)
+                    if (fullSyncAt != null &&
+                        LibrusAutoSyncFreshness.isFresh(fullSyncAt, System.currentTimeMillis())
+                    ) {
+                        true
+                    } else {
+                        val pair = accountCatalogFactory()
+                        pair != null && runCatching {
+                            LibrusMailboxAccessBootstrapper(pair.second, accountTransport(id)).run()
+                        }.getOrDefault(false)
+                    }
                 }
             )
         }
@@ -862,33 +872,59 @@ class AppContainer(
         nowEpochMillis: Long = System.currentTimeMillis()
     ): LibrusSyncSummary? {
         if (librusAccountRegistry.snapshot().activeAccountId != accountId) return null
-        if (!isFullSyncDue(accountId, nowEpochMillis)) return null
-
-        val scopedCache = accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
-        val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
-        if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
 
         val id = LibrusAccountId.fromValue(accountId)
         val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
         if (!lock.tryLock()) return LibrusSyncSummary(0, 0, 0, 1)
         return try {
-            // Re-check after acquiring the account lock; a manual sync may have completed meanwhile.
-            if (librusAccountRegistry.snapshot().activeAccountId != accountId ||
-                !isFullSyncDue(accountId, nowEpochMillis)
-            ) return null
-            val latestAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
-            if (LibrusAutoSyncRetryPolicy.isInCooldown(latestAttempt, nowEpochMillis)) return null
-            // Cooldown persistence is best-effort; a cache write failure must not block a valid sync.
-            runCatching { scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString()) }
+            if (librusAccountRegistry.snapshot().activeAccountId != accountId) return null
 
-            when (refreshAccountData(accountId, weekStart)) {
-                AccountSyncOutcome.Updated -> LibrusSyncSummary(1, 0, 0, 0)
-                AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
-                AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
+            val fullSyncDue = isFullSyncDue(accountId, nowEpochMillis)
+            if (fullSyncDue) {
+                val scopedCache = accountScopedModuleCache(id)
+                val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
+                if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
+
+                // Cooldown persistence is best-effort; a cache write failure must not block a valid sync.
+                runCatching {
+                    scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
+                }
+                when (val outcome = refreshAccountData(accountId, weekStart)) {
+                    AccountSyncOutcome.Updated -> {
+                        refreshMailboxListsIfDue(accountId, nowEpochMillis)
+                        LibrusSyncSummary(1, 0, 0, 0)
+                    }
+                    AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
+                    AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
+                }
+            } else {
+                val attempted = refreshMailboxListsIfDue(accountId, nowEpochMillis)
+                if (attempted) LibrusSyncSummary(0, 0, 0, 0) else null
             }
         } finally {
             lock.unlock()
         }
+    }
+
+    /**
+     * Refreshes only stale Inbox/Sent summaries. Details and attachments stay on-demand.
+     * This has its own timestamp cooldown and never changes the dashboard full-sync marker.
+     */
+    private fun refreshMailboxListsIfDue(accountId: String, nowEpochMillis: Long): Boolean {
+        val inboxDue = !isCachedLibrusMessagesFresh(accountId, sent = false)
+        val sentDue = !isCachedLibrusMessagesFresh(accountId, sent = true)
+        if (!inboxDue && !sentDue) return false
+
+        val cache = mailboxCache(accountId)
+        val lastAttempt = cache.read("messages_sync_state", "last_auto_attempt")?.toLongOrNull()
+        if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return false
+        runCatching {
+            cache.save("messages_sync_state", "last_auto_attempt", nowEpochMillis.toString())
+        }
+
+        if (inboxDue) runCatching { loadLibrusMessagesInbox(accountId) }
+        if (sentDue) runCatching { loadLibrusSentMessages(accountId) }
+        return true
     }
 
     /** Refreshes only the requested timetable week using the established account/session path. */
