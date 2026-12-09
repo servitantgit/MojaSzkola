@@ -157,16 +157,16 @@ class GradeSortingTest {
         val metadataWithoutBoundary = LibrusClassMetadata(buildJsonObject {
             put("BeginSchoolYear", JsonPrimitive("2026-09-01"))
         })
-        assertEquals("2", gradeSemesterKey(grade("fallback", "2027-02-01").copy(semester = "2"), metadataWithoutBoundary))
-        assertEquals("1", gradeSemesterKey(grade("undated", "").copy(semester = "1"), metadataWithoutBoundary))
+        assertEquals("second", gradeSemesterKey(grade("fallback", "2027-02-01").copy(semester = "2"), metadataWithoutBoundary))
+        assertEquals("first", gradeSemesterKey(grade("undated", "").copy(semester = "1"), metadataWithoutBoundary))
 
         val metadata = LibrusClassMetadata(buildJsonObject {
             put("BeginSchoolYear", JsonPrimitive("2026-09-01"))
             put("EndFirstSemester", JsonPrimitive("2027-01-29"))
             put("EndSchoolYear", JsonPrimitive("2027-06-25"))
         })
-        assertEquals("2", gradeSemesterKey(grade("outside-year", "2027-08-01").copy(semester = "2"), metadata))
-        assertEquals("1", gradeSemesterKey(grade("undated-with-boundary", "").copy(semester = "1"), metadata))
+        assertEquals("second", gradeSemesterKey(grade("outside-year", "2027-08-01").copy(semester = "2"), metadata))
+        assertEquals("first", gradeSemesterKey(grade("undated-with-boundary", "").copy(semester = "1"), metadata))
     }
 
     private fun grade(id: String, date: String, addedDate: String = "") = LibrusGrade(
