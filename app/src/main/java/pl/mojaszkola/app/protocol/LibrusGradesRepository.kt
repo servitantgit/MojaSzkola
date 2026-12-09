@@ -556,6 +556,9 @@ class LibrusGradesRepository(
             else -> ""
         }.trim()
         val categoryRule = categoryId?.let(categorySettings::get) ?: GradeCategorySettings(1.0, true)
+        val isReportGradeOrProposal = listOf(
+            "IsSemesterProposition", "IsFinalProposition", "IsSemester", "IsFinal"
+        ).any { key -> (item[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() == true }
         val teacher = resolvePersonName(item, teachers).trim()
         val commentValue = item["Comment"] ?: item["Comments"] ?: item["Description"]
         val comment = when (commentValue) {
@@ -586,7 +589,7 @@ class LibrusGradesRepository(
             id, value, subject, category, date, semester, teacher, comment,
             addedDate = addedDate,
             weight = categoryRule.weight,
-            countsToAverage = categoryRule.countsToAverage,
+            countsToAverage = categoryRule.countsToAverage && !isReportGradeOrProposal,
             plusValue = gradingSettings.plusValue,
             minusValue = gradingSettings.minusValue,
             countZero = gradingSettings.countZero
