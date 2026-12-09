@@ -536,6 +536,10 @@ class AppContainer(
         activeSyncRequestExecutor.get() ?: accountTransport(accountId)
 
     private fun <T> withSyncRequestCache(accountId: LibrusAccountId, block: () -> T): T {
+        // Nested refresh calls reuse the outer account operation's request cache and tracker.
+        if (activeSyncRequestExecutor.get() != null && activeSyncRequestTracker.get() != null) {
+            return block()
+        }
         val previousExecutor = activeSyncRequestExecutor.get()
         val previousTracker = activeSyncRequestTracker.get()
         val tracker = LibrusSyncNetworkRequestTracker()
@@ -849,34 +853,46 @@ class AppContainer(
         if (!lock.tryLock()) return LibrusSyncSummary(0, 0, 0, 1)
         return try {
             if (librusAccountRegistry.snapshot().activeAccountId != accountId) return null
-
-            val fullSyncDue = force || isFullSyncDue(accountId, nowEpochMillis)
-            if (!fullSyncDue) {
-                val mailboxAttempted = refreshMailboxListsIfDue(accountId, nowEpochMillis, force = false)
-                return if (mailboxAttempted) LibrusSyncSummary(0, 0, 0, 0) else null
-            }
-
-            val scopedCache = accountScopedModuleCache(id)
-            if (!force) {
-                val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
-                if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
-                // Best-effort cooldown persistence; it must never block a valid refresh.
-                runCatching {
-                    scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
-                }
-            }
-
-            when (val outcome = refreshAccountData(accountId, weekStart)) {
-                AccountSyncOutcome.Updated -> {
-                    // Mailbox list failures are isolated from the six-module dashboard success marker.
-                    refreshMailboxListsIfDue(accountId, nowEpochMillis, force = force)
-                    LibrusSyncSummary(1, 0, 0, 0)
-                }
-                AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
-                AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
+            // One operation context spans dashboard, mailbox lists, session preparation and diagnostics.
+            withSyncRequestCache(id) {
+                coordinateActiveAccountSyncLocked(accountId, weekStart, nowEpochMillis, force)
             }
         } finally {
             lock.unlock()
+        }
+    }
+
+    private fun coordinateActiveAccountSyncLocked(
+        accountId: String,
+        weekStart: String,
+        nowEpochMillis: Long,
+        force: Boolean
+    ): LibrusSyncSummary? {
+        val id = LibrusAccountId.fromValue(accountId)
+        val fullSyncDue = force || isFullSyncDue(accountId, nowEpochMillis)
+        if (!fullSyncDue) {
+            val mailboxAttempted = refreshMailboxListsIfDue(accountId, nowEpochMillis, force = false)
+            return if (mailboxAttempted) LibrusSyncSummary(0, 0, 0, 0) else null
+        }
+
+        val scopedCache = accountScopedModuleCache(id)
+        if (!force) {
+            val lastAttempt = scopedCache.read("sync_state", "last_auto_attempt")?.toLongOrNull()
+            if (LibrusAutoSyncRetryPolicy.isInCooldown(lastAttempt, nowEpochMillis)) return null
+            // Best-effort cooldown persistence; it must never block a valid refresh.
+            runCatching {
+                scopedCache.save("sync_state", "last_auto_attempt", nowEpochMillis.toString())
+            }
+        }
+
+        return when (val outcome = refreshAccountData(accountId, weekStart)) {
+            AccountSyncOutcome.Updated -> {
+                // Mailbox list failures are isolated from the six-module dashboard success marker.
+                refreshMailboxListsIfDue(accountId, nowEpochMillis, force = force)
+                LibrusSyncSummary(1, 0, 0, 0)
+            }
+            AccountSyncOutcome.NeedsLogin -> LibrusSyncSummary(0, 1, 0, 0)
+            AccountSyncOutcome.Unavailable -> LibrusSyncSummary(0, 0, 1, 0)
         }
     }
 
