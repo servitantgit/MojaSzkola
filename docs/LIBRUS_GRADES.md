@@ -35,3 +35,13 @@ Each grade preserves its displayed date separately from its addition date. The �
 ## Display ordering
 
 The dashboard preview and each subject's grade list sort by the grade date in descending order, so the newest dated records appear first. If the grade date is missing or invalid, the addition date is used as a fallback; records without either usable date appear last. The order returned by Librus is not treated as chronological.
+
+## Subject averages by semester
+
+The Periods view displays a weighted average per subject and semester. It uses only ordinary numeric grades from `Grades` that are marked as counting towards the average. Category metadata comes from `Grades/Categories` (`Weight`, `CountToTheAverage`); school-specific handling of `+`, `-`, and zero comes from `GradingSystem` (`plusValue`, `minusValue`, `countZero`). If either lookup is unavailable, the parser uses Librus-compatible defaults: weight 1, all grades count, +0.5, -0.25, and zero excluded. A category's explicit weight of zero remains zero and is not silently replaced by 1.
+
+Point, descriptive, free-text and behaviour grades are not mixed into the ordinary 1–6 average. Point grades retain their separate percentage calculation. Grades without a numeric 1–6 value, symbolic marks, and grades marked not to count are excluded. The displayed count is the number of eligible grades with positive weight.
+
+Semester assignment prefers the `Semester` value attached to the grade by Librus. The class-specific `EndFirstSemester` date is only a fallback when a grade has no recognized semester label. The weekly "added this week" filter does not change semester averages.
+
+**Verification limit:** Librus's `Grades/Averages` endpoint is known to return `Status: Disabled` on at least one tested school, and its enabled response shape has not been confirmed in the public reverse-engineered notes. This implementation therefore calculates per-subject averages locally from Librus-provided weights and grading rules; it does not yet consume a precomputed per-subject average response. This avoids guessing an undocumented response schema.
