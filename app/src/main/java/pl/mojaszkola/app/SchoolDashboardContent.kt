@@ -1528,7 +1528,9 @@ private fun GradesContent(
                                                 )
                                             }
                                             Text(
-                                                grade.category.ifBlank { grade.date },
+                                                formatGradeShortDate(grade.date)
+                                                    ?: formatGradeShortDate(grade.addedDate)
+                                                    ?: "—",
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1
