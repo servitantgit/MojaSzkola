@@ -370,8 +370,4 @@
     <string name="grade_average_count">%1$d ocen w średniej</string>
     <string name="grade_point_average_count">%1$d ocen punktowych</string>
     <string name="grade_average_unavailable">Brak ocen liczonych do średniej.</string>
-    <string name="network_diagnostics_title">Diagnostyka sieci synchronizacji</string>
-    <string name="network_diagnostics_description">Dziennik ostatniej udanej synchronizacji. Skopiuj go i prześlij do analizy.</string>
-    <string name="copy_network_log">Kopiuj dziennik</string>
-    <string name="network_log_copied">Skopiowano dziennik diagnostyczny.</string>
 </resources>
