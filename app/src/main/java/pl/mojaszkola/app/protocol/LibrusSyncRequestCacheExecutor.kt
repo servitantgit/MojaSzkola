@@ -85,11 +85,15 @@ internal class LibrusSyncNetworkRequestTracker {
         LibrusMailboxRingBuffer.add("sync-network directory-cache-hit endpoint=$endpoint")
     }
 
-    fun logSummary(directoryCacheHits: Int): String {
+    fun summaryLine(directoryCacheHits: Int): String {
         val value = snapshot()
         val endpoints = value.byEndpoint.entries.joinToString(",") { "${it.key}:${it.value}" }.ifBlank { "none" }
         val statuses = value.byStatus.entries.joinToString(",") { "${it.key}:${it.value}" }.ifBlank { "none" }
-        val line = "sync-network dataHttpRequests=${value.totalRequests} directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses"
+        return "sync-network dataHttpRequests=${value.totalRequests} directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses"
+    }
+
+    fun logSummary(directoryCacheHits: Int): String {
+        val line = summaryLine(directoryCacheHits)
         Log.d(TAG, line)
         LibrusMailboxRingBuffer.add(line)
         return line
