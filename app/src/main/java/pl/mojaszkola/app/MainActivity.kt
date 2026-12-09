@@ -293,6 +293,8 @@ private fun MojaSzkolaApp(
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
     var autoSyncInProgress by remember { mutableStateOf(false) }
+    var autoSyncAccountId by remember { mutableStateOf<String?>(null) }
+    var pendingAutoSyncAccountId by remember { mutableStateOf<String?>(null) }
     var refreshingModule by remember { mutableStateOf<String?>(null) }
     var syncDiagnostics by remember { mutableStateOf<List<SyncDiagnostic>>(emptyList()) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
@@ -306,11 +308,14 @@ private fun MojaSzkolaApp(
     val lifecycleOwner = context as? LifecycleOwner
 
     val runAutoSync: suspend (String) -> Unit = { accountId ->
-        if (!autoSyncInProgress && !restoreChecking && !loading && authenticated) {
+        if (autoSyncInProgress) {
+            if (accountId != autoSyncAccountId) pendingAutoSyncAccountId = accountId
+        } else if (!restoreChecking && !loading && authenticated) {
             autoSyncInProgress = true
+            autoSyncAccountId = accountId
             try {
                 val summary = onAutoSyncActiveAccount(accountId, weekStart)
-                if (summary != null) {
+                if (summary != null && activeAccountId == accountId) {
                     syncDiagnostics = summary.diagnostics
                     val snapshot = onAccountSnapshot()
                     accounts = snapshot.accounts
@@ -335,11 +340,22 @@ private fun MojaSzkolaApp(
             } catch (_: Exception) {
                 // Keep the already-rendered cache; a later lifecycle resume can retry after cooldown.
             } finally {
+                autoSyncAccountId = null
                 autoSyncInProgress = false
             }
         }
     }
     val latestAutoSync by rememberUpdatedState(runAutoSync)
+
+    LaunchedEffect(autoSyncInProgress, pendingAutoSyncAccountId, activeAccountId, loading, authenticated) {
+        val pending = pendingAutoSyncAccountId
+        if (!autoSyncInProgress && pending != null) {
+            pendingAutoSyncAccountId = null
+            if (pending == activeAccountId && !loading && authenticated) {
+                latestAutoSync(pending)
+            }
+        }
+    }
 
     LaunchedEffect(restoreChecking, activeAccountId, loading, authenticated) {
         val accountId = activeAccountId
