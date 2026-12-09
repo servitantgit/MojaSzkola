@@ -3,6 +3,7 @@ package pl.mojaszkola.app.protocol
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibrusSyncRequestCacheExecutorTest {
@@ -63,7 +64,7 @@ class LibrusSyncRequestCacheExecutorTest {
     }
 
     @Test
-    fun trackerCountsEachHttpExchangeByEndpointAndStatus() {
+    fun trackerCountsEachHttpRequestByEndpointAndStatus() {
         val tracker = LibrusSyncNetworkRequestTracker()
         tracker.recordRequest("api.librus.pl", "/2.0/Subjects")
         tracker.recordResponse(exchange("/2.0/Subjects", 200))
@@ -78,6 +79,14 @@ class LibrusSyncRequestCacheExecutorTest {
         assertEquals(1, snapshot.byEndpoint["Users"])
         assertEquals(2, snapshot.byStatus[200])
         assertEquals(1, snapshot.byStatus[304])
+
+        val log = tracker.summaryLine(directoryCacheHits = 4)
+        assertTrue(log.contains("dataHttpRequests=3"))
+        assertTrue(log.contains("directoryCacheHits=4"))
+        assertTrue(log.contains("Subjects:2"))
+        assertTrue(log.contains("Users:1"))
+        assertTrue(log.contains("200:2"))
+        assertTrue(log.contains("304:1"))
     }
 
     private fun request(url: String): Request = Request.Builder()
