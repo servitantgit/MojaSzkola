@@ -28,7 +28,7 @@ class GradeAverageCalculatorTest {
             grade("2", "4+", weight = 1.0, plus = 0.75),
             grade("3", "3-", weight = 3.0, minus = 0.5)
         )).single()
-        assertEquals(3.75, result.average!!, 0.0001)
+        assertEquals(22.25 / 6.0, result.average!!, 0.0001)
         assertEquals(3, result.gradeCount)
     }
 
