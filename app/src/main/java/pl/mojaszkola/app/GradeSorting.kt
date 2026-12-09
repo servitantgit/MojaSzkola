@@ -22,6 +22,9 @@ internal fun sortGradesNewestFirst(grades: List<LibrusGrade>): List<LibrusGrade>
             .thenBy { it.id }
     )
 
+internal fun formatGradeShortDate(raw: String): String? =
+    parseGradeDate(raw)?.format(DateTimeFormatter.ofPattern("dd.MM.yy", Locale.ROOT))
+
 internal fun parseGradeDate(raw: String): LocalDate? {
     val value = raw.trim()
     if (value.isBlank()) return null
