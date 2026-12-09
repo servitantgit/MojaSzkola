@@ -189,3 +189,6 @@
 
 - Reorganize Settings into separate synchronization, appearance, interface-language, and About sections; keep diagnostics distinct and group theme mode with the per-child color palette.
 - Bump Android `versionName` to `0.1.42` and `versionCode` to `44`.
+
+
+<!-- Release publication trigger for 0.1.98 -->
