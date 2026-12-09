@@ -178,7 +178,7 @@
 | Завантаження пошти | `loadLibrusMessagesInbox` і `loadLibrusSentMessages` виконують запити до поштового клієнта та записують успішні результати в кеш. У повному `refreshAccountData` викликів Inbox/Sent немає. |
 | Поштовий bootstrap | `LibrusMailboxAccessBootstrapper` під'єднаний до `LibrusMessagesClient` через `AppContainer` і робить п'ять read-only запитів: `me`, `class`, `timetables`, `grades-standard`, `homework-assignments`. Його п'ять запитів можуть дублювати основні модулі; мінімально необхідний набір не доведений контрольованими тестами. |
 | Фонові завдання | `MojaSzkolaApplication.onCreate()` викликає `LibrusAutoRefreshScheduler.cancel()`; періодична робота `librus_periodic_refresh` скасовується. Не додавати фоновий таймер. |
-| Ручне оновлення | UI має повну ручну синхронізацію та незалежне оновлення окремих модулів. Ці можливості треба зберегти. |
+| Ручне оновлення (історичний стан на дату базової лінії) | Тоді UI мав повну синхронізацію та test-only незалежне оновлення модулів. Це опис минулого стану, не цільова вимога; див. уточнення цільової моделі ручного оновлення наприкінці документа. |
 | Account isolation | Cookie/session runtime, cache namespace та lock організовані окремо для кожного акаунта. Є `accountSyncLocks` для захисту від одночасних операцій. |
 
 ### 11.3. Відомі розбіжності документації
