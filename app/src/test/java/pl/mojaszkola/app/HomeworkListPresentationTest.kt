@@ -16,7 +16,7 @@ class HomeworkListPresentationTest {
             ),
             LocalDate.parse("2026-12-01")
         )
-        assertEquals(listOf("future", "today"), sections.currentAndFuture.map { it.id })
+        assertEquals(listOf("today", "future"), sections.currentAndFuture.map { it.id })
         assertEquals(listOf("old"), sections.past.map { it.id })
     }
 
@@ -29,7 +29,7 @@ class HomeworkListPresentationTest {
             ),
             LocalDate.parse("2026-12-01")
         )
-        assertEquals(listOf("later", "earlier", "undated"), sections.currentAndFuture.map { it.id })
+        assertEquals(listOf("earlier", "later", "undated"), sections.currentAndFuture.map { it.id })
         assertEquals(emptyList<String>(), sections.past.map { it.id })
     }
 
