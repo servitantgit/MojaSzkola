@@ -489,3 +489,50 @@
 - Do not assume mailbox refresh must remain isolated from dashboard refresh. If the observed mailbox path already obtains data needed by other modules, or a shared minimal request sequence can refresh multiple modules, that may be the preferred design. Prove it with endpoint-level traces, cache/data validation, and regression tests before changing orchestration.
 - Timestamp semantics must remain truthful: update each module's timestamp only when that module's data was actually refreshed successfully. Advance the global `last_full_sync` only when every required dashboard module has been refreshed successfully, regardless of which entry point initiated that work. A mailbox action may legitimately lead to a full-sync timestamp update if it also completes all required dashboard modules; mailbox success alone is insufficient.
 - Acceptance condition: after a stale interval, the chosen path (automatic or manual) refreshes all required data with the minimum measured number of requests, avoids duplicate work, preserves cached data on failures, and records accurate per-module/global timestamps. Inbox/Sent may be part of the same coordinated operation or a separate one; choose based on measured request efficiency and reliability, not an architectural prohibition.
+
+
+## 2026-12-09 — Аудит спільної оркестрації всіх точок оновлення
+
+Перевірено актуальні `AppContainer.kt`, `MainActivity.kt`, `SchoolDashboardContent.kt` і `MailboxContent.kt` на `main`.
+
+### Фактичні точки входу
+
+- Startup/foreground: `MainActivity` викликає `refreshActiveAccountIfDue()` після локального restore/cache load та на `ON_RESUME`.
+- AutoSync: `refreshActiveAccountIfDue()` використовує account lock, перевіряє 30-хвилинний `last_full_sync`, запускає `refreshAccountData()`, а після його успіху окремо перевіряє Inbox/Sent.
+- Manual full refresh: `refreshAllRegisteredAccounts()` послідовно оновлює всі зареєстровані акаунти; це відрізняється від active-account AutoSync.
+- Manual module refresh: `refreshLibrusModule()` бере account lock і запускає `refreshAccountData(moduleOnly=...)`, тобто окрему операцію тільки для вибраного модуля.
+- Manual timetable week refresh: `refreshTimetableWeek()` бере account lock і запускає `refreshAccountData(timetableOnly=true)`.
+- Mailbox open/refresh: `MailboxContent.loadMessages()` читає кеш, а при застарілому кеші або примусовому оновленні напряму викликає Inbox/Sent callbacks. У свою чергу `AppContainer.loadLibrusMessagesInbox()` / `loadLibrusSentMessages()` викликають `LibrusMessagesClient` без спільного account sync lock та без dashboard request-cache scope.
+
+### Підтверджені межі повторного використання
+
+- `withSyncRequestCache()` створює тимчасовий executor і network tracker лише на один виклик `refreshAccountData()`. В межах повного dashboard cycle repositories спільно повторно використовують успішні JSON GET-відповіді `Subjects` та `Users`.
+- Результати цього executor не переживають операцію і не об'єднують послідовні незалежні оновлення модулів.
+- Mailbox transport окремий і не входить до `sync-network` request accounting. Поштові запити не використовують dashboard request cache.
+- `LibrusMessagesClient` має власний внутрішній lock, який серіалізує операції одного mailbox client, але він не координується з account lock повної синхронізації.
+- Поштова bootstrap-перевірка пропускає п'ять module GET лише коли `last_full_sync` ще свіжа. Це reuse попереднього доказу доступу, а не спільне виконання запитів у поточній операції.
+
+### Часові мітки та їхня семантика
+
+- `last_full_sync` записується всередині `refreshAccountDataInternal()` після успіху шести dashboard-модулів: Profile, Class, Timetable, Grades, Homework, School Notices.
+- Inbox/Sent оновлюються після запису цієї мітки в AutoSync. Їхня невдача не скасовує dashboard success.
+- Module freshness для dashboard береться з `updatedAt` кешу відповідного модуля; поштові списки мають власні cache timestamps.
+- Незалежне оновлення модуля та `timetableOnly` не змінюють `last_full_sync`.
+- Отже, поточна назва `last_full_sync` означає повну dashboard-синхронізацію, а не гарантовану одночасну свіжість кожного розділу застосунку. Це потрібно зберегти явно або перейменувати в окремому контрольованому кроці, а не трактувати неоднозначно.
+
+### Архітектурний висновок і наступна реалізація
+
+Поточний код має спільний низькорівневий шлях для dashboard repositories, але ще не має одного coordinator для всіх точок входу. Наступний крок — не робити пошту центром синхронізації, а ввести account-scoped coordinator, до якого звертаються всі refresh entry points.
+
+- Кожен entry point передає намір/потрібні модулі (наприклад full, mailbox folder, timetable week, one dashboard module); coordinator вирішує, які роботи вже виконуються або можуть бути включені в поточну операцію.
+- Один account lock/single-flight має охоплювати всю координовану операцію, включно з mailbox list requests, без вкладеного повторного захоплення lock.
+- Спільний operation context має містити session preparation, request tracker, response cache та множину успішно оновлених модулів. Перевикористовувати лише відповіді, для яких підтверджено однакові URL, account/session scope і семантику.
+- Ручне оновлення залишається примусовим щодо потрібного користувачеві розділу, але не повинно запускати дубльовані запити, якщо потрібна робота вже виконується або її результат доступний у поточній операції.
+- Якщо один запит/ланцюжок фактично оновлює кілька модулів, усі відповідні кеші та timestamps мають бути оновлені з перевіреної відповіді; не робити додатковий fetch тільки через назву точки входу.
+- Відокремити поняття dashboard-complete та app-data-complete (якщо потрібне): глобальна мітка має однозначно відповідати конкретному набору обов'язкових модулів. Inbox/Sent не включати або виключати мовчки.
+- Для часткових запитів оновлювати тільки timestamps фактично успішних модулів. Помилки не стирають кеш і не маскуються під успіх.
+- Зберегти 30-хвилинну timestamp-based freshness, cooldown, cache-first UI, active-account AutoSync та відсутність фонового polling.
+- Перед рефакторингом додати characterization/unit tests на кожну поточну точку входу, account-lock contention, duplicate coalescing, response reuse, partial success і timestamp ownership. Потім змінювати код невеликими кроками.
+- Порівнювати варіанти за виміряними HTTP attempts, успішними корисними відповідями, дублікатами та повнотою кешованих даних. Не оптимізувати за припущеннями.
+
+Статус: аудит коду виконано; спільний coordinator для всіх entry points ще НЕ реалізований. Код застосунку цим записом не змінювався. Build/tests/CI/device verification для цього аудиту не запускалися.
