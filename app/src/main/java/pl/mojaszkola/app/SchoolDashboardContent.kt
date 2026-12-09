@@ -172,15 +172,61 @@ private fun AccountSettingsContent(
     var freshnessExpanded by remember { mutableStateOf(false) }
     val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.more),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                stringResource(R.string.more_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MojaSzkolaSectionHeading(stringResource(R.string.synchronization_label))
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            stringResource(R.string.synchronization_label),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            latestUpdate?.let { formatFreshness(it) } ?: stringResource(R.string.never_updated),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 Text(
                     restoredStatus ?: stringResource(if (restoredLocally) R.string.restored_local_data else R.string.saved_data_display),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 profileStatus?.takeIf { it.isNotBlank() }?.let {
@@ -189,32 +235,42 @@ private fun AccountSettingsContent(
                 classStatus?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+
+                Button(
+                    onClick = onRefreshAll,
+                    enabled = !refreshingAll,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (refreshingAll) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (refreshingAll) stringResource(R.string.updating) else stringResource(R.string.sync_from_librus))
+                }
+
                 HorizontalDivider()
+
                 Row(
                     Modifier.fillMaxWidth().clickable { freshnessExpanded = !freshnessExpanded },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(stringResource(R.string.last_librus_update), fontWeight = FontWeight.SemiBold)
                         Text(
-                            latestUpdate?.let { formatFreshness(it) } ?: stringResource(R.string.never_updated),
+                            stringResource(R.string.module_refresh_test_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
                         if (freshnessExpanded) stringResource(R.string.collapse) else stringResource(R.string.details_expand),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+
                 if (freshnessExpanded) {
-                    Text(
-                        stringResource(R.string.module_refresh_test_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     listOf(
                         stringResource(R.string.profile) to IndependentSyncModules.PROFILE,
                         stringResource(R.string.school_class) to IndependentSyncModules.CLASS,
@@ -228,7 +284,7 @@ private fun AccountSettingsContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             Text(
                                 dashboardFreshness[key]?.let { formatFreshness(it) } ?: stringResource(R.string.not_updated),
                                 style = MaterialTheme.typography.bodySmall,
@@ -237,9 +293,7 @@ private fun AccountSettingsContent(
                             IconButton(
                                 onClick = { onRefreshModule(key) },
                                 enabled = !refreshingAll && refreshingModule == null,
-                                modifier = Modifier.semantics {
-                                    contentDescription = refreshDescription
-                                }
+                                modifier = Modifier.semantics { contentDescription = refreshDescription }
                             ) {
                                 if (refreshingModule == key) {
                                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -250,22 +304,34 @@ private fun AccountSettingsContent(
                         }
                     }
                 }
-                Button(onClick = onRefreshAll, enabled = !refreshingAll, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (refreshingAll) stringResource(R.string.updating) else stringResource(R.string.sync_from_librus))
-                }
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 MojaSzkolaSectionHeading(stringResource(R.string.appearance))
-                Text(
-                    if (darkTheme) stringResource(R.string.dark_theme_enabled) else stringResource(R.string.light_theme_enabled),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(onClick = { onDarkThemeChange(!darkTheme) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (darkTheme) stringResource(R.string.enable_light_theme) else stringResource(R.string.enable_dark_theme))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            if (darkTheme) stringResource(R.string.dark_theme_enabled) else stringResource(R.string.light_theme_enabled),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            stringResource(R.string.appearance),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(onClick = { onDarkThemeChange(!darkTheme) }) {
+                        Text(if (darkTheme) stringResource(R.string.enable_light_theme) else stringResource(R.string.enable_dark_theme))
+                    }
                 }
                 HorizontalDivider()
                 Text(stringResource(R.string.child_theme_color), fontWeight = FontWeight.SemiBold)
@@ -284,12 +350,18 @@ private fun AccountSettingsContent(
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 MojaSzkolaSectionHeading(stringResource(R.string.settings_language))
-                Text(stringResource(R.string.language_settings_description), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.language_settings_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilterChip(
                         selected = selectedLanguage == AppLocale.POLISH,
                         onClick = { AppLocale.setLanguage(context, AppLocale.POLISH) },
@@ -304,14 +376,32 @@ private fun AccountSettingsContent(
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MojaSzkolaSectionHeading(stringResource(R.string.about_app))
-                Text("MojaSzkola", fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.author_prefix) + APP_AUTHOR, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
-                    Text(stringResource(R.string.project_page))
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    Modifier.size(52.dp).background(
+                        MaterialTheme.colorScheme.secondaryContainer,
+                        RoundedCornerShape(16.dp)
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("📚", style = MaterialTheme.typography.headlineSmall)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(stringResource(R.string.about_app), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("MojaSzkola", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(R.string.author_prefix) + APP_AUTHOR,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = { uriHandler.openUri(APP_PROJECT_URL) }) {
+                        Text(stringResource(R.string.project_page))
+                    }
                 }
             }
         }
