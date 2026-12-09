@@ -72,7 +72,7 @@ class GradeSortingTest {
     }
 
     @Test fun formatsGradeTableDateAsShortDayMonthYear() {
-        assertEquals("31.06.26", formatGradeShortDate("2026-06-31"))
+        assertEquals("30.06.26", formatGradeShortDate("2026-06-30"))
         assertEquals("09.12.26", formatGradeShortDate("2026-12-09"))
         assertEquals("02.12.26", formatGradeShortDate("02.12.2026"))
         assertEquals(null, formatGradeShortDate("Test sprawdzianu"))
