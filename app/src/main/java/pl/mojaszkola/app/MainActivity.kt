@@ -135,10 +135,24 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) { container.refreshTimetableWeek(accountId, weekStart) }
                 },
                 onLoadMessagesInbox = { accountId ->
-                    withContext(Dispatchers.IO) { container.loadLibrusMessagesInbox(accountId) }
+                    withContext(Dispatchers.IO) {
+                        val currentWeek = LocalDate.now().with(DayOfWeek.MONDAY).toString()
+                        container.refreshActiveAccountIfDue(accountId, currentWeek)
+                        if (container.isCachedLibrusMessagesFresh(accountId, sent = false)) {
+                            container.loadCachedLibrusMessagesResult(accountId, sent = false)
+                                ?: LibrusMessagesInboxResult.Unavailable
+                        } else LibrusMessagesInboxResult.Unavailable
+                    }
                 },
                 onLoadMessagesSent = { accountId ->
-                    withContext(Dispatchers.IO) { container.loadLibrusSentMessages(accountId) }
+                    withContext(Dispatchers.IO) {
+                        val currentWeek = LocalDate.now().with(DayOfWeek.MONDAY).toString()
+                        container.refreshActiveAccountIfDue(accountId, currentWeek)
+                        if (container.isCachedLibrusMessagesFresh(accountId, sent = true)) {
+                            container.loadCachedLibrusMessagesResult(accountId, sent = true)
+                                ?: LibrusMessagesInboxResult.Unavailable
+                        } else LibrusMessagesInboxResult.Unavailable
+                    }
                 },
                 onLoadMessageDetail = { accountId, messageId, sent ->
                     withContext(Dispatchers.IO) { container.loadLibrusMessageDetail(accountId, messageId, sent) }
