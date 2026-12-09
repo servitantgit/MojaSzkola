@@ -362,4 +362,6 @@
     <string name="grade_period_unknown">Без визначеного періоду</string>
     <string name="grade_period_first">I семестр</string>
     <string name="grade_period_second">II семестр</string>
+    <string name="grade_average_count">%1$d оцінок у середній</string>
+    <string name="grade_average_unavailable">Немає оцінок, що враховуються в середній.</string>
 </resources>
