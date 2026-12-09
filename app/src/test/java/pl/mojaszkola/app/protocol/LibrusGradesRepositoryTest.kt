@@ -17,6 +17,8 @@ class LibrusGradesRepositoryTest {
           "baseUrls":{"gateway":"https://synergia.librus.pl/gateway/api/2.0"},
           "security":{"httpsOnly":true},
           "endpoints":[
+            {"id":"grades-categories","method":"GET","baseUrlId":"gateway","path":"/Grades/Categories"},
+            {"id":"grading-system","method":"GET","baseUrlId":"gateway","path":"/GradingSystem"},
             {"id":"grades-standard","method":"GET","baseUrlId":"gateway","path":"/Grades",
              "pagination":{"nextLink":"Pages.Next","maxPages":10,"sameOrigin":true,"samePath":true,"httpsOnly":true,"detectLoops":true}},
             {"id":"units","method":"GET","baseUrlId":"gateway","path":"/Units"},
@@ -71,6 +73,39 @@ class LibrusGradesRepositoryTest {
                 response
             }
         }, cache)
+    }
+
+    @Test fun appliesCategoryWeightAndSchoolGradeRulesToStandardGrades() {
+        val result = repository { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[
+                    {"Id":1,"Grade":"5","SubjectName":"Math","Category":{"Id":10,"Name":"Test"},"Semester":"I"},
+                    {"Id":2,"Grade":"4+","SubjectName":"Math","Category":{"Id":11,"Name":"Quiz"},"Semester":"I"},
+                    {"Id":3,"Grade":"6","SubjectName":"Math","Category":{"Id":12,"Name":"Optional"},"Semester":"I"}
+                ]}"""
+                "/Grades/Categories" -> """{"Categories":[
+                    {"Id":10,"Name":"Test","Weight":2,"CountToTheAverage":true},
+                    {"Id":11,"Name":"Quiz","Weight":"1,5","CountToTheAverage":true},
+                    {"Id":12,"Name":"Optional","Weight":1,"CountToTheAverage":false}
+                ]}"""
+                "/GradingSystem" -> """{"GradingSystem":{"plusValue":0.75,"minusValue":"0.5","countZero":true}}"""
+                "/Subjects" -> """{"Subjects":[]}"""
+                "/Users" -> """{"Users":[]}"""
+                "/Units" -> """{"Units":[]}"""
+                "/BaseTextGrades", "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        val byId = result.grades.associateBy { it.id }
+        assertEquals(2.0, byId.getValue("librus-standard-1").weight, 0.001)
+        assertEquals(1.5, byId.getValue("librus-standard-2").weight, 0.001)
+        assertEquals(false, byId.getValue("librus-standard-3").countsToAverage)
+        assertEquals(0.75, byId.getValue("librus-standard-2").plusValue, 0.001)
+        assertEquals(0.5, byId.getValue("librus-standard-2").minusValue, 0.001)
+        assertEquals(true, byId.getValue("librus-standard-2").countZero)
     }
 
     @Test fun parsesStandardGradesAndResolvesSubjectResources() {
