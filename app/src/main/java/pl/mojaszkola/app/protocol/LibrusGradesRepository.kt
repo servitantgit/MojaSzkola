@@ -19,7 +19,10 @@ data class LibrusGrade(
     val addedDate: String = "",
     val percentage: Double? = null,
     val weight: Double = 1.0,
-    val countsToAverage: Boolean = true
+    val countsToAverage: Boolean = true,
+    val plusValue: Double = 0.5,
+    val minusValue: Double = 0.25,
+    val countZero: Boolean = false
 )
 
 @Serializable
@@ -55,6 +58,8 @@ class LibrusGradesRepository(
         val rawGrades = mutableListOf<JsonObject>()
         val subjectNames = mutableMapOf<String, String>()
         val teacherNames = mutableMapOf<String, String>()
+        val categorySettings = loadStandardGradeCategories()
+        val gradingSettings = loadGradingSettings()
         var current = first
         var pages = 0
         val maxPages = endpoint.pagination?.maxPages ?: DEFAULT_MAX_PAGES
@@ -88,7 +93,7 @@ class LibrusGradesRepository(
             if (next == null) {
                 loadSubjectDirectory(subjectNames)
                 loadPeopleDirectory(teacherNames)
-                val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames, teacherNames) }
+                val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames, teacherNames, categorySettings, gradingSettings) }
                 val result = loadAdditionalSources(standard, pages, subjectNames, teacherNames)
                 if (result is LibrusGradesResult.Success) {
                     runCatching { cache?.write(LibrusGradesCacheSnapshot(result.grades, result.pageCount)) }
@@ -481,7 +486,42 @@ class LibrusGradesRepository(
         }
     }
 
-    private fun parseGrade(item: JsonObject, subjects: Map<String, String>, teachers: Map<String, String>): LibrusGrade? {
+    private data class GradeCategorySettings(val weight: Double, val countsToAverage: Boolean)
+    private data class GradingSettings(val plusValue: Double = 0.5, val minusValue: Double = 0.25, val countZero: Boolean = false)
+
+    private fun loadStandardGradeCategories(): Map<String, GradeCategorySettings> {
+        val response = executeEndpoint("grades-categories") ?: return emptyMap()
+        if (response.statusCode !in 200..299 || response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) return emptyMap()
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } ?: return emptyMap()
+        val values = extractNamedCollection(root, listOf("Categories")) ?: return emptyMap()
+        return values.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val id = item.string("Id") ?: return@mapNotNull null
+            val weight = item.number("Weight") ?: 1.0
+            val counts = (item["CountToTheAverage"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: true
+            id to GradeCategorySettings(weight, counts)
+        }.toMap()
+    }
+
+    private fun loadGradingSettings(): GradingSettings {
+        val response = executeEndpoint("grading-system") ?: return GradingSettings()
+        if (response.statusCode !in 200..299 || response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) return GradingSettings()
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } as? JsonObject ?: return GradingSettings()
+        val settings = (root["GradingSystem"] as? JsonObject) ?: root
+        return GradingSettings(
+            plusValue = settings.number("plusValue")?.let(kotlin.math::abs) ?: 0.5,
+            minusValue = settings.number("minusValue")?.let(kotlin.math::abs) ?: 0.25,
+            countZero = (settings["countZero"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
+        )
+    }
+
+    private fun parseGrade(
+        item: JsonObject,
+        subjects: Map<String, String>,
+        teachers: Map<String, String>,
+        categorySettings: Map<String, GradeCategorySettings>,
+        gradingSettings: GradingSettings
+    ): LibrusGrade? {
         val raw = item["Grade"] ?: item["grade"] ?: item["Value"] ?: item["value"] ?:
             item["GradeValue"] ?: item["Number"] ?: item["Symbol"] ?: item["Text"] ?: item["Name"] ?: return null
         val value = when (raw) {
@@ -509,11 +549,13 @@ class LibrusGradesRepository(
             }.orEmpty()
         }.trim()
         val categoryValue = item["Category"] ?: item["GradeCategory"] ?: item["Type"]
+        val categoryId = (categoryValue as? JsonObject)?.string("Id")
         val category = when (categoryValue) {
             is JsonObject -> categoryValue.string("Name") ?: categoryValue.string("name") ?: categoryValue.string("Description").orEmpty()
             is JsonPrimitive -> categoryValue.content
             else -> ""
         }.trim()
+        val categoryRule = categoryId?.let(categorySettings::get) ?: GradeCategorySettings(1.0, true)
         val teacher = resolvePersonName(item, teachers).trim()
         val commentValue = item["Comment"] ?: item["Comments"] ?: item["Description"]
         val comment = when (commentValue) {
@@ -540,7 +582,15 @@ class LibrusGradesRepository(
             val stable = listOf(subject, date, value, category).joinToString("|")
             "librus-standard-" + java.net.URLEncoder.encode(stable, Charsets.UTF_8.name())
         }
-        return LibrusGrade(id, value, subject, category, date, semester, teacher, comment, addedDate = addedDate)
+        return LibrusGrade(
+            id, value, subject, category, date, semester, teacher, comment,
+            addedDate = addedDate,
+            weight = categoryRule.weight,
+            countsToAverage = categoryRule.countsToAverage,
+            plusValue = gradingSettings.plusValue,
+            minusValue = gradingSettings.minusValue,
+            countZero = gradingSettings.countZero
+        )
     }
 
     private fun normalizeDate(raw: String): String {
