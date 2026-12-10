@@ -119,7 +119,7 @@
     <string name="grades_by_subject">Oceny według przedmiotów</string>
     <string name="current_week_grades_none">W tym tygodniu szkolnym nie dodano ocen.</string>
     <string name="grades_not_found">Nie znaleziono ocen.</string>
-    <string name="grades_oldest_first">Oceny · od najstarszych do najnowszych</string>
+    <string name="grades_oldest_first">Od najstarszych</string>
     <string name="homework_title">Prace domowe</string>
     <string name="homework_tab_title">Domowe</string>
     <string name="exams_title">Sprawdziany</string>
