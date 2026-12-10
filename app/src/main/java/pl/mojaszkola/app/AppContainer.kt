@@ -378,9 +378,25 @@ class AppContainer(
     private val accountSessionRefreshers = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusSessionRefresher>()
     private val activeSyncRequestExecutor = ThreadLocal<LibrusAuthenticationExecutor?>()
     private val activeSyncRequestTracker = ThreadLocal<LibrusSyncNetworkRequestTracker?>()
+    private val activeSyncTrafficSource =
+        ThreadLocal<LibrusSyncNetworkRequestTracker.TrafficSource?>()
 
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
+
+    private fun <T> withSyncTrafficSource(
+        source: LibrusSyncNetworkRequestTracker.TrafficSource,
+        block: () -> T
+    ): T {
+        val previous = activeSyncTrafficSource.get()
+        activeSyncTrafficSource.set(source)
+        return try {
+            block()
+        } finally {
+            if (previous == null) activeSyncTrafficSource.remove()
+            else activeSyncTrafficSource.set(previous)
+        }
+    }
 
     /** One account-scoped mailbox client owns the complete WolnaSzkola session lifecycle. */
     private fun messagesClient(accountId: String): LibrusMessagesClient? {
@@ -471,48 +487,57 @@ class AppContainer(
         return "detail_" + folder + "_" + safeId
     }
 
-    fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        lock.lock()
-        return try {
-            val result = messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
-            if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, false, result.messages)
-            result
-        } finally {
-            lock.unlock()
+    fun loadLibrusMessagesInbox(accountId: String): LibrusMessagesInboxResult =
+        withSyncTrafficSource(LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX) {
+            val id = LibrusAccountId.fromValue(accountId)
+            val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+            lock.lock()
+            try {
+                val result = messagesClient(accountId)?.loadInbox() ?: LibrusMessagesInboxResult.Unavailable
+                if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, false, result.messages)
+                result
+            } finally {
+                lock.unlock()
+            }
         }
-    }
 
-    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult {
-        val id = LibrusAccountId.fromValue(accountId)
-        val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
-        lock.lock()
-        return try {
-            val result = messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
-            if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, true, result.messages)
-            result
-        } finally {
-            lock.unlock()
+    fun loadLibrusSentMessages(accountId: String): LibrusMessagesInboxResult =
+        withSyncTrafficSource(LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX) {
+            val id = LibrusAccountId.fromValue(accountId)
+            val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
+            lock.lock()
+            try {
+                val result = messagesClient(accountId)?.loadSent() ?: LibrusMessagesInboxResult.Unavailable
+                if (result is LibrusMessagesInboxResult.Success) cacheLibrusMessages(accountId, true, result.messages)
+                result
+            } finally {
+                lock.unlock()
+            }
         }
-    }
 
-    fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult {
-        val result = messagesClient(accountId)?.loadMessageDetail(
-            messageId, if (sent) LibrusMessageFolder.SENT else LibrusMessageFolder.INBOX
-        ) ?: LibrusMessagesDetailResult.Unavailable
-        if (result is LibrusMessagesDetailResult.Success) cacheLibrusMessageDetail(accountId, messageId, sent, result.detail)
-        return result
-    }
+    fun loadLibrusMessageDetail(accountId: String, messageId: String, sent: Boolean = false): LibrusMessagesDetailResult =
+        withSyncTrafficSource(LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX) {
+            val result = messagesClient(accountId)?.loadMessageDetail(
+                messageId, if (sent) LibrusMessageFolder.SENT else LibrusMessageFolder.INBOX
+            ) ?: LibrusMessagesDetailResult.Unavailable
+            if (result is LibrusMessagesDetailResult.Success) cacheLibrusMessageDetail(accountId, messageId, sent, result.detail)
+            result
+        }
 
     fun loadLibrusMessageReceiverGroups(accountId: String): List<LibrusMessageReceiverGroup> =
-        messagesClient(accountId)?.loadReceiverGroups() ?: emptyList()
+        withSyncTrafficSource(LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX) {
+            messagesClient(accountId)?.loadReceiverGroups() ?: emptyList()
+        }
 
     fun loadLibrusMessageReceivers(accountId: String, typeId: String): List<LibrusMessageReceiver> =
-        messagesClient(accountId)?.loadReceivers(typeId) ?: emptyList()
+        withSyncTrafficSource(LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX) {
+            messagesClient(accountId)?.loadReceivers(typeId) ?: emptyList()
+        }
 
     fun sendLibrusMessage(accountId: String, request: LibrusMessageSendRequest): LibrusMessagesSendResult =
-        messagesClient(accountId)?.sendMessage(request) ?: LibrusMessagesSendResult.Unavailable
+        withSyncTrafficSource(LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX) {
+            messagesClient(accountId)?.sendMessage(request) ?: LibrusMessagesSendResult.Unavailable
+        }
 
     /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
     private fun accountTransport(
@@ -526,10 +551,14 @@ class AppContainer(
         } else null
         val exchangeCallback: (pl.mojaszkola.app.protocol.LibrusHttpExchangeDiagnostic) -> Unit = { diagnostic ->
             if (mailboxDiagnostics) LibrusMailboxDebugLogger.logExchange(diagnostic)
-            activeSyncRequestTracker.get()?.recordResponse(diagnostic)
+            val source = activeSyncTrafficSource.get()
+                ?: LibrusSyncNetworkRequestTracker.TrafficSource.DASHBOARD
+            activeSyncRequestTracker.get()?.recordResponse(diagnostic, source)
         }
         val requestCallback: (String, String) -> Unit = { host, path ->
-            activeSyncRequestTracker.get()?.recordRequest(host, path)
+            val source = activeSyncTrafficSource.get()
+                ?: LibrusSyncNetworkRequestTracker.TrafficSource.DASHBOARD
+            activeSyncRequestTracker.get()?.recordRequest(host, path, source)
         }
         return LibrusAuthenticationTransport(cookieJar, exchangeCallback, mailboxUserAgent, activityCallback, requestCallback)
     }
