@@ -59,7 +59,8 @@ interface LibrusTimetableCache {
 class LibrusTimetableRepository(
     private val requestFactory: ProtocolRequestFactory,
     private val executor: LibrusAuthenticationExecutor,
-    private val cache: LibrusTimetableCache? = null
+    private val cache: LibrusTimetableCache? = null,
+    private val onSubstitutionAttempt: (variant: String, statusCode: Int?, recordCount: Int) -> Unit = { _, _, _ -> }
 ) {
     fun load(weekStart: String): LibrusTimetableResult {
         if (!DATE_PATTERN.matches(weekStart) || runCatching { LocalDate.parse(weekStart) }.isFailure) {
@@ -131,22 +132,49 @@ class LibrusTimetableRepository(
     /** Load optional substitution records using the catalog's primary and fallback endpoints. */
     private fun loadSubstitutions(weekStart: String): SubstitutionLoadResult {
         val attempts = listOf(
-            ENDPOINT_SUBSTITUTIONS to emptyMap(),
-            ENDPOINT_SUBSTITUTIONS to mapOf(WEEK_START_PARAMETER to weekStart),
-            ENDPOINT_SUBSTITUTIONS_CALENDAR to emptyMap()
+            Triple("substitutions_unfiltered", ENDPOINT_SUBSTITUTIONS, emptyMap()),
+            Triple("substitutions_week", ENDPOINT_SUBSTITUTIONS, mapOf(WEEK_START_PARAMETER to weekStart)),
+            Triple("calendar_fallback", ENDPOINT_SUBSTITUTIONS_CALENDAR, emptyMap())
         )
-        for ((endpointId, queryParameters) in attempts) {
+        fun report(variant: String, statusCode: Int?, recordCount: Int) {
+            runCatching { onSubstitutionAttempt(variant, statusCode, recordCount) }
+        }
+        for ((variant, endpointId, queryParameters) in attempts) {
             val request = try {
                 requestFactory.create(endpointId = endpointId, queryParameters = queryParameters)
-            } catch (_: CatalogValidationException) { continue }
-            val response = try { executor.execute(request) }
-            catch (_: IOException) { continue }
-            catch (_: CatalogValidationException) { continue }
-            if (response.statusCode == 401) return SubstitutionLoadResult.Unauthorized
-            if (response.statusCode !in 200..299 || !isJson(response.contentType)) continue
-            val payload = response.body?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: continue
+            } catch (_: CatalogValidationException) {
+                report(variant, null, 0)
+                continue
+            }
+            val response = try {
+                executor.execute(request)
+            } catch (_: IOException) {
+                report(variant, null, 0)
+                continue
+            } catch (_: CatalogValidationException) {
+                report(variant, null, 0)
+                continue
+            }
+            if (response.statusCode == 401) {
+                report(variant, response.statusCode, 0)
+                return SubstitutionLoadResult.Unauthorized
+            }
+            if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
+                report(variant, response.statusCode, 0)
+                continue
+            }
+            val payload = response.body?.let {
+                runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull()
+            }
+            if (payload == null) {
+                report(variant, response.statusCode, 0)
+                continue
+            }
             val extracted = extractSubstitutionRecords(payload)
-            if (extracted.first.isNotEmpty()) return SubstitutionLoadResult.Records(extracted.first, extracted.second)
+            report(variant, response.statusCode, extracted.first.size)
+            if (extracted.first.isNotEmpty()) {
+                return SubstitutionLoadResult.Records(extracted.first, extracted.second)
+            }
         }
         return SubstitutionLoadResult.Records(emptyList(), null)
     }
