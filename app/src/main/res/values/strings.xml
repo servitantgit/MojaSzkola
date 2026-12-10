@@ -156,6 +156,7 @@
     <string name="account_label">Konto</string>
     <string name="authorization_label">Autoryzacja</string>
     <string name="synchronization_label">Synchronizacja</string>
+    <string name="last_full_sync_at">Ostatnia pełna synchronizacja: %1$s</string>
     <string name="empty_librus_response">Pusta odpowiedź Librus</string>
     <string name="librus_expected_data_missing">Librus nie przekazał oczekiwanych danych.</string>
     <string name="reauthorization_required">Wymagane ponowne logowanie</string>
