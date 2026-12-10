@@ -34,6 +34,21 @@ class LibrusSyncRequestCacheExecutorTest {
         assertEquals(1, executor.directoryCacheHitCount)
     }
 
+
+    @Test
+    fun reusesSuccessfulCategoriesResponseWithinSync() {
+        val delegate = FakeExecutor()
+        val executor = LibrusSyncRequestCacheExecutor(delegate)
+        val request = request("https://api.librus.pl/2.0/Categories")
+
+        val first = executor.execute(request)
+        val second = executor.execute(request)
+
+        assertSame(first, second)
+        assertEquals(1, delegate.calls)
+        assertEquals(1, executor.directoryCacheHitCount)
+    }
+
     @Test
     fun doesNotMergeDifferentDirectoryUrlsOrQueryParameters() {
         val delegate = FakeExecutor()
