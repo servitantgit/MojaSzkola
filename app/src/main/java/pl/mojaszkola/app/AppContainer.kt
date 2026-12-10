@@ -156,7 +156,7 @@ class AppContainer(
         val cache = accountId?.let { accountScopedModuleCache(LibrusAccountId.fromValue(it)) }
         return modules.associate { (module, key) ->
             module to if (cache == null) moduleCache.updatedAt(module, key) else cache.updatedAt(module, key)
-        }
+        } + ("sync" to accountId?.let { lastSuccessfulFullSyncAt(it) })
     }
 
     val moduleCache: EncryptedModuleCache by lazy {
