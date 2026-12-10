@@ -59,11 +59,13 @@ internal class LibrusSyncNetworkRequestTracker {
     data class Snapshot(
         val totalRequests: Int,
         val byEndpoint: Map<String, Int>,
-        val byStatus: Map<Int, Int>
+        val byStatus: Map<Int, Int>,
+        val byEndpointStatus: Map<String, Map<Int, Int>>
     )
 
     private val endpointCounts = sortedMapOf<String, Int>()
     private val statusCounts = sortedMapOf<Int, Int>()
+    private val endpointStatusCounts = sortedMapOf<String, MutableMap<Int, Int>>()
     private var total = 0
 
     @Synchronized
@@ -75,11 +77,19 @@ internal class LibrusSyncNetworkRequestTracker {
 
     @Synchronized
     fun recordResponse(exchange: LibrusHttpExchangeDiagnostic) {
+        val endpoint = endpointLabel(exchange.requestPath)
         statusCounts[exchange.statusCode] = (statusCounts[exchange.statusCode] ?: 0) + 1
+        val statuses = endpointStatusCounts.getOrPut(endpoint) { sortedMapOf() }
+        statuses[exchange.statusCode] = (statuses[exchange.statusCode] ?: 0) + 1
     }
 
     @Synchronized
-    fun snapshot(): Snapshot = Snapshot(total, endpointCounts.toMap(), statusCounts.toMap())
+    fun snapshot(): Snapshot = Snapshot(
+        total,
+        endpointCounts.toMap(),
+        statusCounts.toMap(),
+        endpointStatusCounts.mapValues { it.value.toMap() }
+    )
 
     fun recordDirectoryCacheHit(endpoint: String) {
         LibrusMailboxRingBuffer.add("sync-network directory-cache-hit endpoint=$endpoint")
@@ -89,7 +99,10 @@ internal class LibrusSyncNetworkRequestTracker {
         val value = snapshot()
         val endpoints = value.byEndpoint.entries.joinToString(",") { "${it.key}:${it.value}" }.ifBlank { "none" }
         val statuses = value.byStatus.entries.joinToString(",") { "${it.key}:${it.value}" }.ifBlank { "none" }
-        return "sync-network dataHttpRequests=${value.totalRequests} directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses"
+        val endpointStatuses = value.byEndpointStatus.entries.joinToString(",") { (endpoint, counts) ->
+            "${endpoint}:" + counts.entries.joinToString("+") { "${it.key}=${it.value}" }
+        }.ifBlank { "none" }
+        return "sync-network dataHttpRequests=${value.totalRequests} directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses endpointStatuses=$endpointStatuses"
     }
 
     fun logSummary(directoryCacheHits: Int) {
@@ -101,11 +114,32 @@ internal class LibrusSyncNetworkRequestTracker {
     private fun endpointLabel(path: String): String {
         val segments = path.split('/').filter(String::isNotBlank)
         if (segments.isEmpty()) return "other"
-        val last = segments.last().lowercase()
+        val normalized = segments.map(String::lowercase)
+        if ("oauth" in normalized) return "OAuth"
+        if ("auth" in normalized) {
+            val authIndex = normalized.indexOf("auth")
+            return when (normalized.getOrNull(authIndex + 1)) {
+                "tokeninfo" -> "AuthTokenInfo"
+                "userinfo" -> "AuthUserInfo"
+                "autologintoken" -> "AuthAutoLoginToken"
+                else -> "Auth"
+            }
+        }
+        if ("loguj" in normalized) return "MailboxHandoff"
+        if ("wiadomosci2" in normalized || "wiadomosci3" in normalized) return "MailboxBootstrap"
+        if ("refreshToken".lowercase() in normalized) return "SessionRefresh"
+        if ("nowy" in normalized && "inbox" in normalized) return "MailboxPortal"
+        if ("inbox" in normalized && "messages" in normalized) return "MailboxInbox"
+        if ("outbox" in normalized && "messages" in normalized) return "MailboxOutbox"
+        if ("sent" in normalized && "messages" in normalized) return "MailboxSent"
+        if ("messages" in normalized && segments.last().matches(Regex("\\d+"))) return "MailboxMessageDetail"
+        if ("calendars" in normalized && "substitutions" in normalized) return "SubstitutionsCalendar"
+
+        val last = normalized.last()
         val known = SAFE_ENDPOINTS[last]
         if (known != null) return known
         if (segments.last().matches(Regex("\\d+"))) {
-            val parent = segments.dropLast(1).lastOrNull()?.lowercase()
+            val parent = normalized.dropLast(1).lastOrNull()
             return parent?.let(SAFE_ENDPOINTS::get)?.plus("/{id}") ?: "other"
         }
         return "other"
@@ -130,7 +164,16 @@ internal class LibrusSyncNetworkRequestTracker {
             "homeworkassignments" to "HomeWorkAssignments",
             "homeworks" to "HomeWorks",
             "categories" to "Categories",
-            "schoolnotices" to "SchoolNotices"
+            "schoolnotices" to "SchoolNotices",
+            "pointgrades" to "PointGrades",
+            "descriptivegrades" to "DescriptiveGrades",
+            "basetextgrades" to "BaseTextGrades",
+            "behaviourgrades" to "BehaviourGrades",
+            "units" to "Units",
+            "tokeninfo" to "AuthTokenInfo",
+            "userinfo" to "AuthUserInfo",
+            "autologintoken" to "AuthAutoLoginToken",
+            "refreshtoken" to "SessionRefresh"
         )
     }
 }
