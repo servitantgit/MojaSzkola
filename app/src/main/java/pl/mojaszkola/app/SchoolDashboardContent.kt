@@ -90,7 +90,7 @@ import pl.mojaszkola.app.design.MojaSzkolaSectionHeading
 
 internal const val APP_AUTHOR = "Servitant"
 internal const val APP_PROJECT_URL = "https://github.com/servitantgit/MojaSkola-releases"
-internal const val APP_RELEASES_LATEST_URL = "https://github.com/servitantgit/MojaSzkola-releases/releases/latest"
+internal const val APP_RELEASES_LATEST_URL = "https://github.com/servitantgit/MojaSkola-releases/releases/latest"
 
 private fun createShareQrBitmap(content: String, size: Int = 720): Bitmap? = runCatching {
     val matrix = MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
