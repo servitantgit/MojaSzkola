@@ -156,6 +156,7 @@
     <string name="account_label">Обліковий запис</string>
     <string name="authorization_label">Авторизація</string>
     <string name="synchronization_label">Синхронізація</string>
+    <string name="last_full_sync_at">Остання повна синхронізація: %1$s</string>
     <string name="empty_librus_response">Порожня відповідь Librus</string>
     <string name="librus_expected_data_missing">Librus не передав очікуваних даних.</string>
     <string name="reauthorization_required">Потрібна повторна авторизація</string>
