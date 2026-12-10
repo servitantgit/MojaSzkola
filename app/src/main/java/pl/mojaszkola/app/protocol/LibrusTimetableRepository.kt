@@ -139,7 +139,13 @@ class LibrusTimetableRepository(
         fun report(variant: String, statusCode: Int?, recordCount: Int) {
             runCatching { onSubstitutionAttempt(variant, statusCode, recordCount) }
         }
-        for ((variant, endpointId, queryParameters) in attempts) {
+        var unfilteredForbidden = false
+        for ((index, attempt) in attempts.withIndex()) {
+            val (variant, endpointId, queryParameters) = attempt
+            // The device log confirmed that Librus returns 403 for the unfiltered
+            // endpoint. Retrying the same endpoint with weekStart adds no value in
+            // that case; go directly to the distinct calendar fallback instead.
+            if (index == 1 && unfilteredForbidden) continue
             val request = try {
                 requestFactory.create(endpointId = endpointId, queryParameters = queryParameters)
             } catch (_: CatalogValidationException) {
@@ -158,6 +164,9 @@ class LibrusTimetableRepository(
             if (response.statusCode == 401) {
                 report(variant, response.statusCode, 0)
                 return SubstitutionLoadResult.Unauthorized
+            }
+            if (index == 0 && response.statusCode == 403) {
+                unfilteredForbidden = true
             }
             if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
                 report(variant, response.statusCode, 0)
