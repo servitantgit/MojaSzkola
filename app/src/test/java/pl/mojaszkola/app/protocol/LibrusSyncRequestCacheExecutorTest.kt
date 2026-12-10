@@ -89,18 +89,34 @@ class LibrusSyncRequestCacheExecutorTest {
         tracker.recordResponse(exchange("/2.0/Users", 200))
         tracker.recordRequest("synergia.librus.pl", "/gateway/api/2.0/Auth/UserInfo/student-1")
         tracker.recordResponse(exchange("/gateway/api/2.0/Auth/UserInfo/student-1", 403))
+        tracker.recordRequest(
+            "wiadomosci.librus.pl",
+            "/api/inbox/messages",
+            LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX
+        )
+        tracker.recordResponse(
+            exchange("/api/inbox/messages", 200),
+            LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX
+        )
 
         val snapshot = tracker.snapshot()
-        assertEquals(4, snapshot.totalRequests)
+        assertEquals(5, snapshot.totalRequests)
+        assertEquals(4, snapshot.requestsBySource[LibrusSyncNetworkRequestTracker.TrafficSource.DASHBOARD])
+        assertEquals(1, snapshot.requestsBySource[LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX])
+        assertEquals(1, snapshot.statusesBySource[LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX]?.get(200))
         assertEquals(2, snapshot.byEndpoint["Subjects"])
         assertEquals(1, snapshot.byEndpoint["Users"])
         assertEquals(1, snapshot.byEndpoint["AuthUserInfo"])
         assertEquals(1, snapshot.byEndpointStatus["AuthUserInfo"]?.get(403))
-        assertEquals(2, snapshot.byStatus[200])
+        assertEquals(3, snapshot.byStatus[200])
         assertEquals(1, snapshot.byStatus[304])
 
         val log = tracker.summaryLine(directoryCacheHits = 4)
-        assertTrue(log.contains("dataHttpRequests=4"))
+        assertTrue(log.contains("dataHttpRequests=5"))
+        assertTrue(log.contains("dashboardHttpRequests=4"))
+        assertTrue(log.contains("mailboxHttpRequests=1"))
+        assertTrue(log.contains("dashboardResponseStatuses=200:2,304:1,403:1"))
+        assertTrue(log.contains("mailboxResponseStatuses=200:1"))
         assertTrue(log.contains("directoryCacheHits=4"))
         assertTrue(log.contains("Subjects:2"))
         assertTrue(log.contains("Users:1"))
