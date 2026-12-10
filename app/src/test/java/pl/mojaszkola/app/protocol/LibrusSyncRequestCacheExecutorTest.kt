@@ -91,7 +91,7 @@ class LibrusSyncRequestCacheExecutorTest {
         tracker.recordResponse(exchange("/gateway/api/2.0/Auth/UserInfo/student-1", 403))
 
         val snapshot = tracker.snapshot()
-        assertEquals(3, snapshot.totalRequests)
+        assertEquals(4, snapshot.totalRequests)
         assertEquals(2, snapshot.byEndpoint["Subjects"])
         assertEquals(1, snapshot.byEndpoint["Users"])
         assertEquals(1, snapshot.byEndpoint["AuthUserInfo"])
@@ -100,7 +100,7 @@ class LibrusSyncRequestCacheExecutorTest {
         assertEquals(1, snapshot.byStatus[304])
 
         val log = tracker.summaryLine(directoryCacheHits = 4)
-        assertTrue(log.contains("dataHttpRequests=3"))
+        assertTrue(log.contains("dataHttpRequests=4"))
         assertTrue(log.contains("directoryCacheHits=4"))
         assertTrue(log.contains("Subjects:2"))
         assertTrue(log.contains("Users:1"))
