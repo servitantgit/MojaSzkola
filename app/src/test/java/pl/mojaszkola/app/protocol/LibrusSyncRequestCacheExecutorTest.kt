@@ -123,7 +123,7 @@ class LibrusSyncRequestCacheExecutorTest {
         assertTrue(log.contains("AuthUserInfo:1"))
         assertTrue(log.contains("endpointStatuses="))
         assertTrue(log.contains("AuthUserInfo:403=1"))
-        assertTrue(log.contains("200:2"))
+        assertTrue(log.contains("200:3"))
         assertTrue(log.contains("304:1"))
     }
 
