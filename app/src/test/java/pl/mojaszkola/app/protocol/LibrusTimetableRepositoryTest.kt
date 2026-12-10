@@ -335,22 +335,33 @@ class LibrusTimetableRepositoryTest {
 
     @Test fun retriesTheCalendarFallbackWhenPrimarySubstitutionsAreEmpty() {
         val requests = mutableListOf<String>()
+        val attempts = mutableListOf<String>()
         val timetable = """{"Timetable":{"2026-11-30":[]}}"""
-        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
-            requests += request.url.encodedPath
-            when (request.url.encodedPath) {
-                "/gateway/api/2.0/Timetables" ->
-                    LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
-                "/gateway/api/2.0/Substitutions" ->
-                    LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""", "application/json", null, request.url)
-                "/gateway/api/2.0/Calendars/Substitutions" ->
-                    LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""", "application/json", null, request.url)
-                else -> error("Unexpected request")
+        val repository = LibrusTimetableRepository(
+            factory,
+            LibrusAuthenticationExecutor { request ->
+                requests += request.url.encodedPath
+                when (request.url.encodedPath) {
+                    "/gateway/api/2.0/Timetables" ->
+                        LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+                    "/gateway/api/2.0/Substitutions" ->
+                        LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""", "application/json", null, request.url)
+                    "/gateway/api/2.0/Calendars/Substitutions" ->
+                        LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""", "application/json", null, request.url)
+                    else -> error("Unexpected request")
+                }
+            },
+            onSubstitutionAttempt = { variant, status, count ->
+                attempts += "$variant:${status ?: "io"}:$count"
             }
-        })
+        )
 
         assertTrue(repository.load("2026-11-30") is LibrusTimetableResult.Success)
         assertTrue(requests.contains("/gateway/api/2.0/Calendars/Substitutions"))
+        assertEquals(
+            listOf("substitutions_unfiltered:200:0", "substitutions_week:200:0", "calendar_fallback:200:0"),
+            attempts
+        )
     }
 
 
