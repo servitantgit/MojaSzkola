@@ -127,6 +127,32 @@ class LibrusSyncRequestCacheExecutorTest {
         assertTrue(log.contains("304:1"))
     }
 
+    @Test
+    fun trackerKeepsDistinctNestedLibrusEndpointPaths() {
+        val tracker = LibrusSyncNetworkRequestTracker()
+        val paths = listOf(
+            "/gateway/api/2.0/HomeWorks/Categories" to "HomeworkCategories",
+            "/gateway/api/2.0/Grades/Categories" to "GradesCategories",
+            "/gateway/api/2.0/PointGrades/Categories" to "PointGradesCategories",
+            "/gateway/api/2.0/TextGrades/Categories" to "TextGradesCategories",
+            "/gateway/api/2.0/PointGrades/Comments" to "PointGradesComments",
+            "/gateway/api/2.0/DescriptiveGrades/Skills" to "DescriptiveGradesSkills",
+            "/gateway/api/2.0/DescriptiveGrades/Comments" to "DescriptiveGradesComments",
+            "/gateway/api/2.0/BehaviourGrades/Points" to "BehaviourGradesPoints",
+            "/gateway/api/2.0/BehaviourGrades/Types" to "BehaviourGradesTypes",
+            "/gateway/api/2.0/BehaviourGrades/Points/Comments" to "BehaviourGradesPointComments",
+            "/gateway/api/2.0/GradingSystem" to "GradingSystem"
+        )
+
+        paths.forEach { (path, expectedEndpoint) ->
+            tracker.recordRequest("synergia.librus.pl", path)
+            tracker.recordResponse(exchange(path, 200))
+            assertEquals(1, tracker.snapshot().byEndpoint[expectedEndpoint])
+        }
+        assertEquals(paths.size, tracker.snapshot().totalRequests)
+        assertTrue(tracker.summaryLine(0).contains("GradingSystem:1"))
+    }
+
     private fun request(url: String): Request = Request.Builder()
         .url(url)
         .header("Accept", "application/json")
