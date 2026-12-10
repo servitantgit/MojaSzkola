@@ -164,7 +164,9 @@ internal class LibrusSyncNetworkRequestTracker {
         // nested resources whose final segment alone (for example "Categories")
         // would hide which module generated the request.
         val fullPath = normalized.joinToString("/")
-        val nested = SAFE_PATHS[fullPath]
+        val nested = SAFE_PATHS.entries.firstOrNull { (suffix, _) ->
+            fullPath == suffix || fullPath.endsWith("/$suffix")
+        }?.value
         if (nested != null) return nested
 
         val last = normalized.last()
