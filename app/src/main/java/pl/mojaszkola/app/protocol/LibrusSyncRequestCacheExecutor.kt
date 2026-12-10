@@ -160,6 +160,13 @@ internal class LibrusSyncNetworkRequestTracker {
         if ("messages" in normalized && segments.last().matches(Regex("\\d+"))) return "MailboxMessageDetail"
         if ("calendars" in normalized && "substitutions" in normalized) return "SubstitutionsCalendar"
 
+        // Preserve the full collection path: Librus exposes several distinct
+        // nested resources whose final segment alone (for example "Categories")
+        // would hide which module generated the request.
+        val fullPath = normalized.joinToString("/")
+        val nested = SAFE_PATHS[fullPath]
+        if (nested != null) return nested
+
         val last = normalized.last()
         val known = SAFE_ENDPOINTS[last]
         if (known != null) return known
@@ -172,8 +179,21 @@ internal class LibrusSyncNetworkRequestTracker {
 
     private companion object {
         const val TAG = "LibrusSyncNetwork"
+        val SAFE_PATHS = mapOf(
+            "homeworks/categories" to "HomeworkCategories",
+            "grades/categories" to "GradesCategories",
+            "pointgrades/categories" to "PointGradesCategories",
+            "textgrades/categories" to "TextGradesCategories",
+            "pointgrades/comments" to "PointGradesComments",
+            "descriptivegrades/skills" to "DescriptiveGradesSkills",
+            "descriptivegrades/comments" to "DescriptiveGradesComments",
+            "behaviourgrades/points" to "BehaviourGradesPoints",
+            "behaviourgrades/types" to "BehaviourGradesTypes",
+            "behaviourgrades/points/comments" to "BehaviourGradesPointComments"
+        )
         val SAFE_ENDPOINTS = mapOf(
             "me" to "Me",
+            "gradingsystem" to "GradingSystem",
             "classes" to "Classes",
             "timetables" to "Timetables",
             "substitutions" to "Substitutions",
