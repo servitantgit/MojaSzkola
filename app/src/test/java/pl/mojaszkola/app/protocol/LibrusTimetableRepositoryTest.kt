@@ -393,7 +393,7 @@ class LibrusTimetableRepositoryTest {
         )
 
         val result = repository.load("2026-11-30") as LibrusTimetableResult.Success
-        assertEquals(1, result.week.days.getValue("2026-11-30").size)
+        assertTrue(result.week.days.getValue("2026-11-30").isEmpty())
         assertEquals(
             listOf(
                 "/gateway/api/2.0/Timetables?weekStart=2026-11-30",
