@@ -114,7 +114,7 @@ internal class LibrusSyncNetworkRequestTracker {
     private fun endpointLabel(path: String): String {
         val segments = path.split('/').filter(String::isNotBlank)
         if (segments.isEmpty()) return "other"
-        val normalized = segments.map(String::lowercase)
+        val normalized = segments.map { it.lowercase() }
         if ("oauth" in normalized) return "OAuth"
         if ("auth" in normalized) {
             val authIndex = normalized.indexOf("auth")
