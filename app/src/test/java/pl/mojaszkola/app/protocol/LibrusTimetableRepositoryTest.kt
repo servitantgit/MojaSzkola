@@ -365,6 +365,49 @@ class LibrusTimetableRepositoryTest {
     }
 
 
+    @Test fun skipsWeeklySubstitutionsRetryAfterUnfilteredForbiddenAndUsesCalendarFallback() {
+        val requests = mutableListOf<String>()
+        val attempts = mutableListOf<String>()
+        val timetable = """{"Timetable":{"2026-11-30":[]}}"""
+        val repository = LibrusTimetableRepository(
+            factory,
+            LibrusAuthenticationExecutor { request ->
+                requests += request.url.encodedPath + (request.url.query?.let { "?$it" } ?: "")
+                when (request.url.encodedPath) {
+                    "/gateway/api/2.0/Timetables" ->
+                        LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+                    "/gateway/api/2.0/Substitutions" ->
+                        LibrusAuthenticationHttpResponse(403, null, "application/json", null, request.url)
+                    "/gateway/api/2.0/Calendars/Substitutions" ->
+                        LibrusAuthenticationHttpResponse(
+                            200,
+                            """{"Substitutions":[{"Date":"2026-11-30","LessonNo":1}]}""",
+                            "application/json", null, request.url
+                        )
+                    else -> error("Unexpected request: ${request.url}")
+                }
+            },
+            onSubstitutionAttempt = { variant, status, count ->
+                attempts += "$variant:${status ?: "io"}:$count"
+            }
+        )
+
+        val result = repository.load("2026-11-30") as LibrusTimetableResult.Success
+        assertEquals(1, result.week.days.getValue("2026-11-30").size)
+        assertEquals(
+            listOf(
+                "/gateway/api/2.0/Timetables?weekStart=2026-11-30",
+                "/gateway/api/2.0/Substitutions",
+                "/gateway/api/2.0/Calendars/Substitutions"
+            ),
+            requests
+        )
+        assertEquals(
+            listOf("substitutions_unfiltered:403:0", "calendar_fallback:200:1"),
+            attempts
+        )
+    }
+
     @Test fun supportsNestedDateFieldsInSubstitutionRecords() {
         val timetable = """{"Timetable":{"2026-11-30":[[{
           "LessonNo":3,"Subject":{"Name":"Physics"},"Teacher":{"Name":"Jan"}
