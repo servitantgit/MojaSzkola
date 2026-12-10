@@ -4,7 +4,7 @@ import android.util.Log
 import okhttp3.Request
 
 /**
- * Reuses only successful JSON responses for global Subjects/Users directories,
+ * Reuses only successful JSON responses for global Subjects/Users/Categories directories,
  * and only within one synchronization operation.
  *
  * The exact URL is the cache key, so different query parameters are never merged.
@@ -49,6 +49,7 @@ internal class LibrusSyncRequestCacheExecutor(
         return when (request.url.encodedPath.trimEnd('/').substringAfterLast('/').lowercase()) {
             "subjects" -> "Subjects"
             "users" -> "Users"
+            "categories" -> "Categories"
             else -> null
         }
     }
