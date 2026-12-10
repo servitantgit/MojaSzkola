@@ -356,8 +356,10 @@ private fun MojaSzkolaApp(
                         announcements = cached.announcements.orEmpty()
                         announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                         homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
-                        dashboardFreshness = onDashboardFreshness(weekStart)
                     }
+                    // Refresh timestamps after every completed sync attempt, even when no module
+                    // reported an update. The full-sync timestamp is stored separately.
+                    dashboardFreshness = onDashboardFreshness(weekStart)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
