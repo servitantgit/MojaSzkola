@@ -190,7 +190,9 @@ private fun AccountSettingsContent(
     val selectedLanguage = AppLocale.language(context)
     var freshnessExpanded by remember { mutableStateOf(false) }
     var shareDialogVisible by remember { mutableStateOf(false) }
-    val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
+    val latestUpdateLabel = dashboardFreshness["sync"]?.let {
+        stringResource(R.string.last_full_sync_at, formatFreshness(it))
+    } ?: stringResource(R.string.never_updated)
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -240,7 +242,7 @@ private fun AccountSettingsContent(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            latestUpdate?.let { formatFreshness(it) } ?: stringResource(R.string.never_updated),
+                            latestUpdateLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
