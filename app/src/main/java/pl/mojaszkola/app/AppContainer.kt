@@ -62,6 +62,7 @@ import pl.mojaszkola.app.protocol.LibrusMessagesSendResult
 import pl.mojaszkola.app.protocol.LibrusMessageReceiver
 import pl.mojaszkola.app.protocol.LibrusMessageReceiverGroup
 import pl.mojaszkola.app.protocol.LibrusMailboxDebugLogger
+import pl.mojaszkola.app.protocol.LibrusMailboxRingBuffer
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -853,7 +854,16 @@ class AppContainer(
             }
             override fun write(week: LibrusTimetableWeek) { cache.save("timetable", week.weekStart, Json.encodeToString(week)) }
         }
-        return LibrusTimetableRepository(pair.second, accountExecutor(id), timetableCache).load(weekStart)
+        return LibrusTimetableRepository(
+            pair.second,
+            accountExecutor(id),
+            timetableCache,
+            onSubstitutionAttempt = { variant, statusCode, recordCount ->
+                LibrusMailboxRingBuffer.add(
+                    "sync-substitutions attempt=$variant status=${statusCode ?: "io"} records=$recordCount"
+                )
+            }
+        ).load(weekStart)
     }
 
     /**
