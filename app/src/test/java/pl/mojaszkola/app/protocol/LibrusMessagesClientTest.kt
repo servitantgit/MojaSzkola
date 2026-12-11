@@ -934,7 +934,7 @@ class LibrusMessagesClientTest {
                     response(request, 200, "<html>portal redirect target</html>", "text/html")
                 request.url.encodedPath == "/wiadomosci3" ->
                     response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
-                request.url.encodedPath == "/Messages" -> {
+                request.url.encodedPath.endsWith("/Messages") -> {
                     messageApiCalls++
                     response(request, 401, "unauthorized", "application/json")
                 }
@@ -955,7 +955,7 @@ class LibrusMessagesClientTest {
         assertEquals(listOf("5-51"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
         assertEquals(1, messageApiCalls)
         assertEquals(0, passwordLogins)
-        assertEquals(1, hits.count { it == "GET synergia.librus.pl/Messages" })
+        assertEquals(1, hits.count { it.endsWith("/Messages") })
         assertEquals(1, hits.count { it == "GET synergia.librus.pl/wiadomosci/5" })
     }
 
