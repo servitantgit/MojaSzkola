@@ -162,6 +162,29 @@ class LibrusSyncRequestCacheExecutorTest {
 
 
     @Test
+    fun trackerLabelsMessagesCollectionApiSeparatelyFromOtherSynergiaCalls() {
+        val tracker = LibrusSyncNetworkRequestTracker()
+        tracker.recordRequest("synergia.librus.pl", "/gateway/api/2.0/Messages")
+        tracker.recordResponse(exchange(
+            "/gateway/api/2.0/Messages",
+            401,
+            host = "synergia.librus.pl"
+        ))
+        tracker.recordRequest("synergia.librus.pl", "/gateway/api/2.0/Messages/123")
+        tracker.recordResponse(exchange(
+            "/gateway/api/2.0/Messages/123",
+            200,
+            host = "synergia.librus.pl"
+        ))
+
+        val snapshot = tracker.snapshot()
+        assertEquals(1, snapshot.byEndpoint["MailboxMessagesApi"])
+        assertEquals(1, snapshot.byEndpoint["MailboxMessageDetail"])
+        assertEquals(1, snapshot.byEndpointStatus["MailboxMessagesApi"]?.get(401))
+        assertTrue(tracker.summaryLine(0).contains("MailboxMessagesApi:401=1"))
+    }
+
+    @Test
     fun trackerUsesSafeSpecificLabelsForOauthAuthorizationAndKnownHostRoots() {
         val tracker = LibrusSyncNetworkRequestTracker()
         tracker.recordRequest("api.librus.pl", "/OAuth/Authorization")
