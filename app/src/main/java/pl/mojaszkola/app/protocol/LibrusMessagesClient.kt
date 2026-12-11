@@ -164,11 +164,13 @@ class LibrusMessagesClient internal constructor(
             htmlMessagesByPath["/wiadomosci/5"].orEmpty(),
             htmlMessagesByPath["/wiadomosci"].orEmpty()
         )
-        diagnostics.logEvent(
-            "loadinbox-html-overlap",
-            "firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
-                "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount}"
-        )
+        if (MAILBOX_DIAGNOSTICS_ENABLED) {
+            diagnostics.logEvent(
+                "loadinbox-html-overlap",
+                "firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
+                    "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount}"
+            )
+        }
         val uniqueHtmlMessages = htmlMessages
             .filter { it.id.isNotBlank() }
             .distinctBy { it.id }
