@@ -571,3 +571,8 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Its Gateway client uses cookie mode and sends `Origin: app://librus` plus the Librus mobile User-Agent. MojaSzkola now adds these headers only to `/Messages` and `/Messages/{id}`; do not add Bearer Authorization to this cookie-authenticated Gateway flow.
 - Preserve the existing Inbox-list 401 policy: do not start saved-credential reauthentication for this fallback; continue to the HTML fallback.
 - Require green CI and device logs proving whether /Messages returns valid JSON on both accounts before considering the channel operational. A unit test that checks headers is not live-server verification.
+
+
+## External Librus protocol research
+
+Before changing login, cookie handling, mailbox bootstrap, messages-domain transport, or recovery, read `docs/LIBRUS_PROTOCOL_RESEARCH.md` in addition to `docs/MAILBOX_HISTORY_AND_FAILURES.md`. The research document compares current independent implementations with the actual Kotlin code and defines the next privacy-safe device diagnostics. Do not copy code from the AGPL-3.0 `librus_pyapi` project into this repository. Preserve the working HTML Inbox fallback and do not alter protocol behavior until the documented evidence is collected.
