@@ -555,3 +555,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Preserve the separate /Messages Inbox API 401 behavior: it must not trigger automatic saved-credential reauthentication; it proceeds to HTML fallback.
 - Do not change Sent, message details, SPA mailbox flow, bootstrap, cookie handoff, redirects, or successful-primary HTML optimization as part of this fix.
 - Required regression coverage: recovery succeeds; recovery retry remains denied and second HTML page is used; no unbounded retry. Require green Android build/unit-test CI before release.
+
+
+### Release 0.1.109 preparation (2026-12-11)
+
+- Target version: `0.1.109`, `versionCode 111`, tag `v0.1.109`; source branch `main`; target release repository `servitantgit/MojaSkola-releases`.
+- Includes bounded recovery for denied Inbox HTML: one existing Synergia recovery attempt followed by one retry of `/wiadomosci/5`, then the existing `/wiadomosci` fallback if still denied or empty.
+- Regression tests cover successful recovery and retry exhaustion with fallback. Android CI run `48885214725` completed successfully for source commit `2a70a5068497b422934bd6d4da37c80dd40411c` before the version-only release preparation commit.
+- Release workflow must run a fresh debug build and unit tests, create the signed release APK with the configured permanent signing key, verify the signature, calculate SHA-256, and publish the official release. Publication is not confirmed until the workflow succeeds and the public release assets are verified.
+- Real-device verification remains pending; do not infer live Inbox recovery from unit tests.
