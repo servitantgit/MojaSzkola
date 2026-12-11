@@ -1,12 +1,20 @@
+# Changelog
+
+## [Unreleased]
+
+## [0.1.103] - 2026-12-11
+
+- Reduce redundant Librus substitution traffic: after an unfiltered Substitutions request returns HTTP 403, skip the redundant weekly retry while preserving the distinct calendar fallback.
+- Reuse successful Categories responses within a single account-scoped sync operation when the exact query-free endpoint matches.
+- Improve privacy-safe network diagnostics by separating dashboard and mailbox request counts/statuses and identifying nested Librus endpoint paths.
+- Add regression coverage for the substitution fallback optimization, request-cache behavior, and endpoint classification.
+- Bump Android `versionName` to `0.1.103` and `versionCode` to `105`.
+
 ## [0.1.98] - 2026-12-09
 
 - Restore copyable synchronization diagnostics in More: show the latest sanitized network/HTTP ring-buffer entries alongside structured sync errors.
 - Keep diagnostics collapsed by default; expose a single copy action that includes both error details and network traces.
 - Bump Android `versionName` to `0.1.98` and `versionCode` to `100`.
-
-# Changelog
-
-## [Unreleased]
 
 ## [0.1.89] - 2026-12-08
 
@@ -65,7 +73,6 @@
 
 ## [Unreleased]
 - Fix the sent-message detail handoff regression test so it recognizes `AutoLoginToken` regardless of which Synergia API root was selected.
-
 
 - Strengthen mailbox authentication regression coverage: verify that a successful OAuth refresh forces a fresh messages-domain bootstrap, and that unauthorized Sent message-detail requests use the full AutoLoginToken/cookie-handoff/retry chain. Document the required mailbox auth contract for future changes. User device check confirms Inbox, Sent, and message details work with the current session; expired-session recovery remains unverified.
 
@@ -172,7 +179,7 @@
 
 - Add safe inbox diagnostics for the separate Librus Wiadomości bootstrap and inbox response: HTTP status, content type, final endpoint, and cookie availability, without logging response bodies or credentials.
 - Preserve cached inbox data while exposing sanitized technical diagnostics directly in the Messages tab, including bootstrap and inbox failures.
-- Bump Android versionName to 0.1.47 and versionCode to 49.
+- Bump Android `versionName` to `0.1.47` and `versionCode` to `49`.
 
 ## [0.1.44] - 2026-12-04
 
