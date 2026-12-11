@@ -698,3 +698,13 @@
 5. Порівнювати наступні device runs за dashboardHttpRequests, не за загальним dataHttpRequests, оскільки поштовий потік має окрему політику й інший обсяг роботи.
 
 Device verification: substitution 403 optimization — confirmed; mailbox HTML fallback — observed 45 parsed messages; dashboard request baseline for this sample — 35; further OAuth/session optimization — pending investigation. No release action recorded by this diagnostic update.
+
+
+### 2026-12-11 — endpoint-статуси за джерелом трафіку
+
+- Network tracker тепер зберігає HTTP-статуси не лише агреговано за endpoint, а й окремо для DASHBOARD та MAILBOX. У наступному логу поля dashboardEndpointStatuses і mailboxEndpointStatuses покажуть, у якому потоці виникають SessionRefresh:401, Me:401 та інші відповіді.
+- OAuth endpoint авторизації отримав окрему безпечну мітку OAuthAuthorization; кореневі URL відомих Librus-хостів класифікуються як PortalRoot, SynergiaRoot, MailboxRoot або ApiRoot.
+- Нерозпізнані шляхи більше не зливаються в один other: вони агрегуються за відомим хостом як OtherApi, OtherSynergia, OtherMailbox, OtherPortal або OtherLibrusHost. Повний шлях, query-параметри, ID, cookies і токени не записуються.
+- Додано unit-тести для розділення endpoint-статусів за джерелом і безпечної класифікації OAuth/root URL.
+- Це діагностична зміна: кількість і порядок HTTP-запитів, refresh cooldown та поведінка пошти не змінюються.
+- Наступний крок після CI: отримати повний device log і визначити, чи обидва SessionRefresh:401 належать одному потоку; також оцінити Other* за хостом. Причину двох refresh-помилок поки не встановлено.
