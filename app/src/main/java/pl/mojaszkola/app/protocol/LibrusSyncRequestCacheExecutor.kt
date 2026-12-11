@@ -65,7 +65,8 @@ internal class LibrusSyncNetworkRequestTracker {
         val byEndpoint: Map<String, Int>,
         val byStatus: Map<Int, Int>,
         val statusesBySource: Map<TrafficSource, Map<Int, Int>>,
-        val byEndpointStatus: Map<String, Map<Int, Int>>
+        val byEndpointStatus: Map<String, Map<Int, Int>>,
+        val endpointStatusesBySource: Map<TrafficSource, Map<String, Map<Int, Int>>>
     )
 
     private val sourceRequestCounts = mutableMapOf<TrafficSource, Int>()
@@ -73,6 +74,8 @@ internal class LibrusSyncNetworkRequestTracker {
     private val statusCounts = sortedMapOf<Int, Int>()
     private val sourceStatusCounts = mutableMapOf<TrafficSource, MutableMap<Int, Int>>()
     private val endpointStatusCounts = sortedMapOf<String, MutableMap<Int, Int>>()
+    private val sourceEndpointStatusCounts =
+        mutableMapOf<TrafficSource, MutableMap<String, MutableMap<Int, Int>>>()
     private var total = 0
 
     @Synchronized
@@ -83,7 +86,7 @@ internal class LibrusSyncNetworkRequestTracker {
     ) {
         total++
         sourceRequestCounts[source] = (sourceRequestCounts[source] ?: 0) + 1
-        val endpoint = endpointLabel(path)
+        val endpoint = endpointLabel(host, path)
         endpointCounts[endpoint] = (endpointCounts[endpoint] ?: 0) + 1
     }
 
@@ -92,12 +95,15 @@ internal class LibrusSyncNetworkRequestTracker {
         exchange: LibrusHttpExchangeDiagnostic,
         source: TrafficSource = TrafficSource.DASHBOARD
     ) {
-        val endpoint = endpointLabel(exchange.requestPath)
+        val endpoint = endpointLabel(exchange.requestHost, exchange.requestPath)
         statusCounts[exchange.statusCode] = (statusCounts[exchange.statusCode] ?: 0) + 1
         val sourceStatuses = sourceStatusCounts.getOrPut(source) { sortedMapOf() }
         sourceStatuses[exchange.statusCode] = (sourceStatuses[exchange.statusCode] ?: 0) + 1
         val statuses = endpointStatusCounts.getOrPut(endpoint) { sortedMapOf() }
         statuses[exchange.statusCode] = (statuses[exchange.statusCode] ?: 0) + 1
+        val sourceEndpoints = sourceEndpointStatusCounts.getOrPut(source) { sortedMapOf() }
+        val sourceEndpoint = sourceEndpoints.getOrPut(endpoint) { sortedMapOf() }
+        sourceEndpoint[exchange.statusCode] = (sourceEndpoint[exchange.statusCode] ?: 0) + 1
     }
 
     @Synchronized
@@ -107,7 +113,10 @@ internal class LibrusSyncNetworkRequestTracker {
         endpointCounts.toMap(),
         statusCounts.toMap(),
         sourceStatusCounts.mapValues { it.value.toMap() },
-        endpointStatusCounts.mapValues { it.value.toMap() }
+        endpointStatusCounts.mapValues { it.value.toMap() },
+        sourceEndpointStatusCounts.mapValues { (_, endpoints) ->
+            endpoints.mapValues { (_, statuses) -> statuses.toMap() }
+        }
     )
 
     fun recordDirectoryCacheHit(endpoint: String) {
@@ -127,7 +136,13 @@ internal class LibrusSyncNetworkRequestTracker {
         val mailboxRequests = value.requestsBySource[TrafficSource.MAILBOX] ?: 0
         val dashboardStatuses = statusLine(value.statusesBySource[TrafficSource.DASHBOARD].orEmpty())
         val mailboxStatuses = statusLine(value.statusesBySource[TrafficSource.MAILBOX].orEmpty())
-        return "sync-network dataHttpRequests=${value.totalRequests} dashboardHttpRequests=$dashboardRequests mailboxHttpRequests=$mailboxRequests directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses dashboardResponseStatuses=$dashboardStatuses mailboxResponseStatuses=$mailboxStatuses endpointStatuses=$endpointStatuses"
+        fun endpointStatusLine(source: TrafficSource): String =
+            value.endpointStatusesBySource[source].orEmpty().entries.joinToString(",") { (endpoint, counts) ->
+                "${endpoint}:" + statusLine(counts)
+            }.ifBlank { "none" }
+        val dashboardEndpointStatuses = endpointStatusLine(TrafficSource.DASHBOARD)
+        val mailboxEndpointStatuses = endpointStatusLine(TrafficSource.MAILBOX)
+        return "sync-network dataHttpRequests=${value.totalRequests} dashboardHttpRequests=$dashboardRequests mailboxHttpRequests=$mailboxRequests directoryCacheHits=$directoryCacheHits endpoints=$endpoints responseStatuses=$statuses dashboardResponseStatuses=$dashboardStatuses mailboxResponseStatuses=$mailboxStatuses endpointStatuses=$endpointStatuses dashboardEndpointStatuses=$dashboardEndpointStatuses mailboxEndpointStatuses=$mailboxEndpointStatuses"
     }
 
     fun logSummary(directoryCacheHits: Int) {
@@ -136,11 +151,19 @@ internal class LibrusSyncNetworkRequestTracker {
         LibrusMailboxRingBuffer.add(line)
     }
 
-    private fun endpointLabel(path: String): String {
+    private fun endpointLabel(host: String, path: String): String {
         val segments = path.split('/').filter(String::isNotBlank)
-        if (segments.isEmpty()) return "other"
+        if (segments.isEmpty()) return when (host.lowercase()) {
+            "portal.librus.pl" -> "PortalRoot"
+            "synergia.librus.pl" -> "SynergiaRoot"
+            "wiadomosci.librus.pl" -> "MailboxRoot"
+            "api.librus.pl" -> "ApiRoot"
+            else -> "other"
+        }
         val normalized = segments.map { it.lowercase() }
-        if ("oauth" in normalized) return "OAuth"
+        if ("oauth" in normalized) {
+            return if ("authorization" in normalized) "OAuthAuthorization" else "OAuth"
+        }
         if ("auth" in normalized) {
             val authIndex = normalized.indexOf("auth")
             return when (normalized.getOrNull(authIndex + 1)) {
