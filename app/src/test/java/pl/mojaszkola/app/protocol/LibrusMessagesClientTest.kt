@@ -889,6 +889,40 @@ class LibrusMessagesClientTest {
         assertTrue(inboxIndex < retriedDetailIndex)
     }
 
+    @Test
+    fun inboxHtmlOverlapSummaryCountsDuplicatesWithoutExposingMessageIds() {
+        val first = listOf(
+            summary("1", "First"),
+            summary("2", "Second"),
+            summary("2", "Duplicate in first source")
+        )
+        val second = listOf(
+            summary("2", "Second"),
+            summary("3", "Third")
+        )
+
+        assertEquals(
+            LibrusInboxHtmlOverlapSummary(
+                firstCount = 2,
+                secondCount = 2,
+                overlapCount = 1,
+                uniqueCount = 3
+            ),
+            summarizeInboxHtmlOverlap(first, second)
+        )
+    }
+
+    private fun summary(id: String, subject: String) = LibrusMessageSummary(
+        id = id,
+        subject = subject,
+        sender = "Sekretariat",
+        senderId = null,
+        sentAt = "",
+        isRead = true,
+        hasAttachments = false,
+        folder = LibrusMessageFolder.INBOX
+    )
+
     private fun response(request: Request, status: Int, body: String, type: String) =
         LibrusAuthenticationHttpResponse(status, body, type, null, request.url)
 
