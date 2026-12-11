@@ -537,3 +537,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Source branch: `main`; release tag: `v0.1.104`; target repository: `servitantgit/MojaSkola-releases`.
 - Diagnostic source commit: `7b171a9f591b743889397ded818336c86bb838da`; CI workflow #1472 / run `48787701381` succeeded.
 - Release workflow is responsible for a fresh `assembleDebug testDebugUnitTest`, signed `assembleRelease`, signature verification, SHA-256 generation, and publication to the public releases repository. Publication is not confirmed until that workflow succeeds and the public release assets are verified.
+
+
+### Release 0.1.108 preparation (2026-12-11)
+
+- Target version: `0.1.108`, `versionCode 110`, tag `v0.1.108`; source branch `main`; target release repository `servitantgit/MojaSzkola-releases`.
+- Inbox-list fallback now skips automatic saved-credential reauthentication after `/Messages` returns HTTP 401 and continues to the existing HTML fallback. The behavior is limited to this Inbox-list call; other API calls retain their prior recovery behavior.
+- Source implementation commit: `44906e883c73d8830256ef05fe066eb83ab6ced2`. Regression test commit: `59e5d988c8a29da00487470d80b5b9fa22b0aeb1`; test path-matching correction: `8ba786c4f13f71ae85d5d387efc4c572a4596f87`.
+- GitHub Actions run `48881769082` completed successfully: debug build and unit tests passed. The test verifies `NO_MODULE -> /Messages 401 -> HTML Inbox success`, with no password reauthentication.
+- No real-device verification of this optimization has been performed. Publication is pending until the signed release workflow succeeds and the public release page, APK, and SHA-256 asset are verified.
