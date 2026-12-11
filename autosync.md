@@ -673,3 +673,28 @@
 - Це діагностична зміна: кількість HTTP-запитів і поведінка синхронізації не змінюються.
 - Наступний пристрійний лог має показати, яка частина попередніх `other:17` належить до додаткових запитів оцінок/категорій. Після цього можна вирішувати, які з них справді дублюються, а які потрібні для побудови повного набору оцінок.
 - `Me:4` поки не скорочуємо: перед цим потрібно відокремити виклик профілю від session-validation викликів, щоб не послабити перевірку сесії.
+
+
+### 2026-12-11 — перевірка оптимізації на пристрої після 0.1.102
+
+Наданий користувачем повний мережевий лог підтверджує:
+
+- Substitutions без параметрів повернув HTTP 403; повторний запит Substitutions із weekStart відсутній.
+- Calendars/Substitutions повернув HTTP 200 і 67 записів. Скорочення fallback на один HTTP-запит підтверджене без втрати отриманих записів у цьому тесті.
+- Підсумок мережі: 77 HTTP-запитів, із них Dashboard 35 і Mailbox 42; 4 directory cache hits. Статуси: 50x200, 2x301, 19x302, 5x401, 1x403.
+- Dashboard statuses: 27x200, 5x302, 2x401, 1x403. Mailbox statuses: 23x200, 2x301, 14x302, 3x401.
+- Directory cache підтверджено для Subjects і Users (по два cache-hit events кожного типу). В агрегаті є по одному фактичному HTTP endpoint запиту Subjects і Users.
+- Categories відображені окремими типізованими endpoint-ами (GradesCategories, PointGradesCategories, HomeworkCategories); у цьому логу повторного Categories HTTP-запиту не видно.
+- Mailbox API Messages повернув 401 двічі; SPA завершився IOException із sessionLost=false. HTML fallback /wiadomosci повернув HTTP 200 і розібрав 45 повідомлень. Це підтверджує роботу цього HTML-шляху в конкретному тесті, але не повноту Inbox/Sent.
+- wiadomosci2 redirects до загального порталу, а wiadomosci3 повертає HTTP 200 із module-unavailable; не трактувати їх як успішний доступ до пошти.
+- Endpoint totals: OAuth:15, SessionRefresh:2 (обидва 401), Me:7 (6x200, 1x401), other:12 (6x200, 2x301, 2x302, 2x401).
+
+#### Наступні кроки оптимізації
+
+1. Не змінювати зараз mailbox fallback: він повертає дані, а його скорочення без повного Inbox/Sent порівняння ризиковане.
+2. Простежити джерело двох SessionRefresh 401 і одного Me 401. У LibrusSessionRefresher є 30-хвилинний cooldown після невдалого refresh; перевірити, чому в одному підсумку видно дві невдалі спроби, чи це різні account/session lifecycle або різні операції. Не послаблювати session validation.
+3. Розкрити OAuth:15 та other:12 без логування URL query, cookie, токенів або персональних даних. Потрібні лише безпечні endpoint labels і прив'язка до джерела трафіку.
+4. Після класифікації визначити, які запити дублюються в межах одного dashboard sync. Не скорочувати OAuth redirect hops або перевірки сесії без доказу, що вони не потрібні.
+5. Порівнювати наступні device runs за dashboardHttpRequests, не за загальним dataHttpRequests, оскільки поштовий потік має окрему політику й інший обсяг роботи.
+
+Device verification: substitution 403 optimization — confirmed; mailbox HTML fallback — observed 45 parsed messages; dashboard request baseline for this sample — 35; further OAuth/session optimization — pending investigation. No release action recorded by this diagnostic update.
