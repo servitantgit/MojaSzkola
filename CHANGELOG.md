@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.104] - 2026-12-11
+
+- Add endpoint-level HTTP status breakdown by Dashboard and Mailbox traffic source to identify which flow triggers Librus authorization failures.
+- Classify OAuth authorization and known Librus host roots separately; group remaining unrecognized paths by host without logging full URLs or sensitive values.
+- Add regression tests for source-specific endpoint status metrics and privacy-safe endpoint labels.
+- Bump Android `versionName` to `0.1.104` and `versionCode` to `106`.
+
 ## [0.1.103] - 2026-12-11
 
 - Reduce redundant Librus substitution traffic: after an unfiltered Substitutions request returns HTTP 403, skip the redundant weekly retry while preserving the distinct calendar fallback.
