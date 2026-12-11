@@ -157,9 +157,34 @@ class LibrusMessagesClient internal constructor(
         var fallbackReason = "primary_unavailable"
         for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
             try {
-                val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
-                val html = response.body.orEmpty()
-                val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
+                var response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
+                var html = response.body.orEmpty()
+                val initiallyRejected = response.statusCode == 401 || response.statusCode == 403 ||
+                    LibrusMessageParser.isLoginHtml(html) || LibrusMessageParser.isAccessDeniedHtml(html)
+
+                // Match the bounded Synergia recovery already used for message details.
+                // Retry only the primary Inbox page once; otherwise keep the existing fallback.
+                if (path == "/wiadomosci/5" && initiallyRejected) {
+                    val recovered = runCatching { recoverSynergiaAccess() }.isSuccess
+                    if (MAILBOX_DIAGNOSTICS_ENABLED) {
+                        diagnostics.logEvent(
+                            "loadinbox-html-recovery",
+                            "loadId=$inboxLoadId path=$path outcome=${if (recovered) "recovered" else "failed"} initialStatus=${response.statusCode}"
+                        )
+                    }
+                    if (recovered) {
+                        response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
+                        html = response.body.orEmpty()
+                        if (MAILBOX_DIAGNOSTICS_ENABLED) {
+                            diagnostics.logEvent(
+                                "loadinbox-html-retry",
+                                "loadId=$inboxLoadId path=$path status=${response.statusCode} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)}"
+                            )
+                        }
+                    }
+                }
+
+                val linkCount = Regex("""wiadomosci/1/\\d+/\\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
                 if (MAILBOX_DIAGNOSTICS_ENABLED) {
                     diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
@@ -173,7 +198,7 @@ class LibrusMessagesClient internal constructor(
                     return@synchronized LibrusMessagesInboxResult.Success(validMessages)
                 }
                 fallbackReason = if (LibrusMessageParser.isLoginHtml(html)) "primary_login_html"
-                    else if (LibrusMessageParser.isAccessDeniedHtml(html)) "primary_access_denied"
+                    else if (LibrusMessageParser.isAccessDeniedHtml(html) || response.statusCode == 401 || response.statusCode == 403) "primary_access_denied"
                     else "primary_empty_or_unparseable"
             } catch (error: Exception) {
                 htmlError = error
