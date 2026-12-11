@@ -546,3 +546,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Source implementation commit: `44906e883c73d8830256ef05fe066eb83ab6ced2`. Regression test commit: `59e5d988c8a29da00487470d80b5b9fa22b0aeb1`; test path-matching correction: `8ba786c4f13f71ae85d5d387efc4c572a4596f87`.
 - GitHub Actions run `48881769082` completed successfully: debug build and unit tests passed. The test verifies `NO_MODULE -> /Messages 401 -> HTML Inbox success`, with no password reauthentication.
 - No real-device verification of this optimization has been performed. Publication is pending until the signed release workflow succeeds and the public release page, APK, and SHA-256 asset are verified.
+
+
+### Inbox HTML access-denied recovery (2026-12-11)
+
+- If the primary Inbox HTML page /wiadomosci/5 returns HTTP 401/403, login HTML, or access-denied HTML, use the existing bounded recoverSynergiaAccess() flow once and retry that page once.
+- If recovery fails or the retry is still denied/empty, continue to the existing /wiadomosci fallback. Never loop recovery.
+- Preserve the separate /Messages Inbox API 401 behavior: it must not trigger automatic saved-credential reauthentication; it proceeds to HTML fallback.
+- Do not change Sent, message details, SPA mailbox flow, bootstrap, cookie handoff, redirects, or successful-primary HTML optimization as part of this fix.
+- Required regression coverage: recovery succeeds; recovery retry remains denied and second HTML page is used; no unbounded retry. Require green Android build/unit-test CI before release.
