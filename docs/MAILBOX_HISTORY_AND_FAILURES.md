@@ -174,3 +174,10 @@ New findings:
 Current MojaSzkola's ordinary OAuth flow is substantially aligned with the newer references. The next investigation is to capture privacy-safe `/wiadomosci3` response cookie names/attributes and the cookie names actually sent to `wiadomosci.librus.pl/api`, then compare a direct bootstrap against the extra AutoLoginToken/cookie-copy/`nowy/inbox` recovery sequence. The current `module-unavailable` classification must be explained from the actual response marker before concluding that the account lacks the mailbox module.
 
 No protocol code was changed and no release was created for this research update. Follow the ordered plan and acceptance criteria in `docs/LIBRUS_PROTOCOL_RESEARCH.md`.
+
+
+## Historical experiment to avoid repeating: three auth buttons
+
+A previous mailbox investigation implemented/tested **three distinct authentication approaches exposed as three separate manual-selection buttons**. Users could choose an approach to try. The experiment did not solve the mailbox problem. The exact three method names are not recoverable from the currently available record and must not be invented.
+
+Treat this as a completed negative experiment. Do not reintroduce the three-button selector, add a fourth speculative authentication option, or repeat a manual-choice experiment as the next debugging step. It does not need to be restored in code; it must remain documented as a failed direction so future work does not cycle back to it. Investigate the observed mailbox session/bootstrap behavior instead, with the working Inbox/Sent baseline and HTML fallback protected.
