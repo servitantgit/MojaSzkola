@@ -256,3 +256,10 @@ Record whether `Auth/AutoLoginToken` returns 404, a valid JSON token shape, or a
 - Rust fork/port: https://github.com/FlakM/librus-rs
 - npm client and 2026 login-change report: https://github.com/Mati365/librus-api/issues/90
 - GitLab older client: https://gitlab.com/dani3l0/librusik
+
+
+## Historical dead end: three manually selectable authentication methods
+
+The project previously tried exposing **three different mailbox authentication methods as three separate user-selectable buttons**. This was an explicit diagnostic/implementation experiment: the user could choose which authentication approach to try. It did not solve mailbox access. The exact labels and implementation details of those three buttons are not established in this research record, so do not guess or reconstruct them from memory.
+
+**Do not repeat this experiment** by adding another set of authentication buttons, asking the user to choose between speculative auth methods, or treating a fourth auth variant as the next likely fix. The result indicates that merely exposing multiple login/authentication variants did not resolve the underlying mailbox problem. Future investigation must target an evidence-backed protocol/session boundary (especially messages-host bootstrap and cookie handling), while preserving the working HTML fallback. This is a historical negative result, not a request to restore the buttons or their code.
