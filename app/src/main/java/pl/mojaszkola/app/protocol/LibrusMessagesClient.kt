@@ -184,7 +184,7 @@ class LibrusMessagesClient internal constructor(
                     }
                 }
 
-                val linkCount = Regex("""wiadomosci/1/\\d+/\\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
+                val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
                 if (MAILBOX_DIAGNOSTICS_ENABLED) {
                     diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
@@ -331,7 +331,7 @@ class LibrusMessagesClient internal constructor(
         val body = input.body.trim()
         if (topic.isBlank() || body.isBlank()) return@synchronized LibrusMessagesSendResult.Rejected("Wpisz temat i treść wiadomości.")
         if (input.replyToId.isNullOrBlank() &&
-            (!input.receiverId.matches(Regex("\\d{3,12}")) || input.receiverId.all { it == '0' })
+            (!input.receiverId.matches(Regex("\d{3,12}")) || input.receiverId.all { it == '0' })
         ) {
             return@synchronized LibrusMessagesSendResult.Rejected("Wybierz adresata z listy.")
         }
