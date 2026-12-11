@@ -906,7 +906,30 @@ class LibrusMessagesClientTest {
                 firstCount = 2,
                 secondCount = 2,
                 overlapCount = 1,
-                uniqueCount = 3
+                uniqueCount = 3,
+                onlyFirstCount = 1,
+                onlySecondCount = 1,
+                identicalIds = false
+            ),
+            summarizeInboxHtmlOverlap(first, second)
+        )
+    }
+
+
+    @Test
+    fun inboxHtmlOverlapSummaryIdentifiesIdenticalIdSets() {
+        val first = listOf(summary("10", "First"), summary("20", "Second"))
+        val second = listOf(summary("20", "Second"), summary("10", "First"))
+
+        assertEquals(
+            LibrusInboxHtmlOverlapSummary(
+                firstCount = 2,
+                secondCount = 2,
+                overlapCount = 2,
+                uniqueCount = 2,
+                onlyFirstCount = 0,
+                onlySecondCount = 0,
+                identicalIds = true
             ),
             summarizeInboxHtmlOverlap(first, second)
         )
