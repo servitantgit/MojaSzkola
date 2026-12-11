@@ -889,6 +889,56 @@ class LibrusMessagesClientTest {
         assertTrue(inboxIndex < retriedDetailIndex)
     }
 
+
+    @Test
+    fun inboxUsesPrimaryHtmlPageWithoutRequestingDuplicateFallback() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/42">Wizyta studyjna</a></td><td>2026-12-05 10:30</td></tr></table>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.method + " " + request.url.encodedPath
+            when {
+                request.url.encodedPath.endsWith("/Me") -> response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") -> response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") -> response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/wiadomosci2" || request.url.encodedPath == "/wiadomosci3" -> response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" -> response(request, 401, "unauthorized", "text/plain")
+                request.url.encodedPath == "/wiadomosci/5" -> response(request, 200, html, "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("5-42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(1, hits.count { it == "GET /wiadomosci/5" })
+        assertEquals(0, hits.count { it == "GET /wiadomosci" })
+    }
+
+    @Test
+    fun inboxUsesSecondHtmlPageWhenPrimaryPageHasNoMessages() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/43">Plan wycieczki</a></td><td>2026-12-06</td></tr></table>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.method + " " + request.url.encodedPath
+            when {
+                request.url.encodedPath.endsWith("/Me") -> response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") -> response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") -> response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/wiadomosci2" || request.url.encodedPath == "/wiadomosci3" -> response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" -> response(request, 401, "unauthorized", "text/plain")
+                request.url.encodedPath == "/wiadomosci/5" -> response(request, 200, "<html><body>empty</body></html>", "text/html")
+                request.url.encodedPath == "/wiadomosci" -> response(request, 200, html, "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("5-43"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(1, hits.count { it == "GET /wiadomosci/5" })
+        assertEquals(1, hits.count { it == "GET /wiadomosci" })
+    }
+
     @Test
     fun inboxHtmlOverlapSummaryCountsDuplicatesWithoutExposingMessageIds() {
         val first = listOf(
