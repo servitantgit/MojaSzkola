@@ -67,7 +67,10 @@ internal data class LibrusInboxHtmlOverlapSummary(
     val firstCount: Int,
     val secondCount: Int,
     val overlapCount: Int,
-    val uniqueCount: Int
+    val uniqueCount: Int,
+    val onlyFirstCount: Int,
+    val onlySecondCount: Int,
+    val identicalIds: Boolean
 )
 
 internal fun summarizeInboxHtmlOverlap(
@@ -80,7 +83,10 @@ internal fun summarizeInboxHtmlOverlap(
         firstCount = firstIds.size,
         secondCount = secondIds.size,
         overlapCount = firstIds.intersect(secondIds).size,
-        uniqueCount = firstIds.union(secondIds).size
+        uniqueCount = firstIds.union(secondIds).size,
+        onlyFirstCount = firstIds.subtract(secondIds).size,
+        onlySecondCount = secondIds.subtract(firstIds).size,
+        identicalIds = firstIds == secondIds
     )
 }
 
@@ -170,9 +176,9 @@ class LibrusMessagesClient internal constructor(
                 "loadinbox-html-overlap",
                 "loadId=$inboxLoadId firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
                     "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount} " +
-                    "onlyFirstCount=${overlap.firstCount - overlap.overlapCount} " +
-                    "onlySecondCount=${overlap.secondCount - overlap.overlapCount} " +
-                    "identicalIds=${overlap.firstCount == overlap.secondCount && overlap.overlapCount == overlap.uniqueCount}"
+                    "onlyFirstCount=${overlap.onlyFirstCount} " +
+                    "onlySecondCount=${overlap.onlySecondCount} " +
+                    "identicalIds=${overlap.identicalIds}"
             )
         }
         val uniqueHtmlMessages = htmlMessages
