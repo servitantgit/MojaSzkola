@@ -181,3 +181,14 @@ No protocol code was changed and no release was created for this research update
 A previous mailbox investigation implemented/tested **three distinct authentication approaches exposed as three separate manual-selection buttons**. Users could choose an approach to try. The experiment did not solve the mailbox problem. The exact three method names are not recoverable from the currently available record and must not be invented.
 
 Treat this as a completed negative experiment. Do not reintroduce the three-button selector, add a fourth speculative authentication option, or repeat a manual-choice experiment as the next debugging step. It does not need to be restored in code; it must remain documented as a failed direction so future work does not cycle back to it. Investigate the observed mailbox session/bootstrap behavior instead, with the working Inbox/Sent baseline and HTML fallback protected.
+
+
+## Correction: identify the three technical methods, not just the buttons
+
+The three historical buttons each represented a different mailbox access/authentication route:
+
+1. **Gateway API 2.0 with Synergia cookie/session auth**: `/gateway/api/2.0/Messages`, using the main Synergia cookies. A later captured request returned `401` even though cookies were attached and `/Me` returned `200`.
+2. **Librus API 3.0 with Bearer auth**: `/3.0/Messages` on `api.librus.pl`, using a Bearer token for the selected child/account. External SDK evidence showed this as a distinct route, but the retrieved conversation does not prove a successful live MojaSzkola result for this method.
+3. **Dedicated Messages API**: `/api/...` on `wiadomosci.librus.pl`, requiring its own Messages-domain session. Historical MojaSzkola attempts encountered authentication/session failures or redirects; the current research therefore focuses on the `/wiadomosci3` bootstrap and cookie handoff.
+
+The point to retain is that **all three technical routes had already been tried through the diagnostic buttons and none provided a dependable mailbox in that experiment**. This is not merely a failed UI design. Do not retry these same three approaches as if they were new ideas. Also do not confuse them with the separate HTML route `/wiadomosci/5` (Inbox) and `/wiadomosci/6` (Sent), which is a different transport and later became the working baseline. Exact button labels and full per-button results are not present in the recovered history; do not fabricate them. This section supersedes the earlier vague note that mentioned only three buttons.
