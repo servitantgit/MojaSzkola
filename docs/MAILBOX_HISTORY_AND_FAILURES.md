@@ -12,7 +12,7 @@ The mailbox took two substantial implementation cycles.
 2. The replacement native Kotlin implementation was built around the observed WolnaSzkola request flow. The user's real-device confirmation is that Inbox and Sent work. The currently verified working path is not proof that every fallback endpoint works.
 3. The separate messages-domain API (https://wiadomosci.librus.pl/api/...) and the Synergia Gateway API 2.0 endpoint (/gateway/api/2.0/Messages) are different channels. Do not conflate them.
 4. The Gateway API 2.0 /Messages and /Messages/{id} routes repeatedly returned 401 in MojaSzkola. They have now been removed from the active mailbox request chain to avoid an unproductive request on every Inbox/detail fallback. Keep their history here; do not reintroduce without a concrete, discriminating test.
-5. The mailbox must not be destabilized to pursue the reserve endpoint. Preserve the verified messages-domain and HTML behavior unless a focused regression is demonstrated.
+5. The mailbox must not be destabilized to pursue the retired endpoint. Preserve the verified messages-domain and HTML behavior unless a focused regression is demonstrated.
 
 The user's estimate of roughly five days and around 250 failed attempts refers to the first prolonged mailbox effort. Git history confirms a large sequence of work and a full removal, but commit counts for the whole repository must never be reported as mailbox-only counts.
 

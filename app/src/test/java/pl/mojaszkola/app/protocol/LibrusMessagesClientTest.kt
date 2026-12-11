@@ -513,6 +513,27 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun messageDetailReturnsUnavailableWhenLegacyHtmlRequestHasNetworkFailure() {
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath == "/api/inbox/messages/100" ->
+                    response(request, 404, "not found", "application/json")
+                request.url.encodedPath == "/wiadomosci/1/5/100" ->
+                    throw IOException("network timeout")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(sessionJar(), executor, roots)
+            .loadMessageDetail("100", LibrusMessageFolder.INBOX)
+
+        assertEquals(LibrusMessagesDetailResult.Unavailable, result)
+    }
+
+    @Test
     fun rejectsUntrustedApiRoot() {
         val error = runCatching {
             LibrusMessagesClient(sessionJar(), LibrusAuthenticationExecutor { throw IOException() }, listOf("https://example.com/api"))

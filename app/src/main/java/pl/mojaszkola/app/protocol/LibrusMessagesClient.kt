@@ -4,7 +4,6 @@ import java.io.IOException
 import kotlinx.serialization.Serializable
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -258,11 +257,11 @@ class LibrusMessagesClient internal constructor(
                 return@synchronized LibrusMessagesDetailResult.Success(it)
             }
         } catch (error: Exception) {
+            if (isConnectivity(error)) return@synchronized LibrusMessagesDetailResult.Unavailable
             if (isUnauthorized(error)) return@synchronized LibrusMessagesDetailResult.Unauthorized
         }
         // Gateway API 2.0 /Messages/{id} is intentionally not called. Message
         // details use the messages-domain API followed by legacy Synergia HTML.
-
         LibrusMessagesDetailResult.InvalidResponse
     }
 
