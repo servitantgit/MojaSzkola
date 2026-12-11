@@ -960,6 +960,114 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun inboxRecoversSynergiaSessionOnceWhenPrimaryHtmlPageIsAccessDenied() {
+        val jar = sessionJar()
+        var primaryCalls = 0
+        var forcedRefreshCalls = 0
+        var passwordLogins = 0
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/61">Po odzyskaniu sesji</a></td><td>2026-12-11</td></tr></table>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/wiadomosci2" ->
+                    response(request, 200, "<html>portal</html>", "text/html")
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
+                request.url.encodedPath.endsWith("/Messages") ->
+                    response(request, 401, "unauthorized", "application/json")
+                request.url.encodedPath == "/wiadomosci/5" -> {
+                    primaryCalls++
+                    if (primaryCalls == 1) {
+                        response(request, 200, "<html><body>Brak dostępu do wiadomości</body></html>", "text/html")
+                    } else {
+                        response(request, 200, html, "text/html")
+                    }
+                }
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val client = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            reauthenticate = { passwordLogins++; false },
+            refreshSession = { force ->
+                if (force) {
+                    forcedRefreshCalls++
+                    LibrusSessionRefreshResult.Refreshed
+                } else LibrusSessionRefreshResult.NotRefreshed
+            }
+        )
+
+        val result = client.loadInbox()
+
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("5-61"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(2, primaryCalls)
+        assertEquals(1, forcedRefreshCalls)
+        assertEquals(0, passwordLogins)
+    }
+
+    @Test
+    fun inboxAccessDeniedAfterOneRecoveryUsesSecondHtmlPageWithoutFurtherRetries() {
+        val jar = sessionJar()
+        var primaryCalls = 0
+        var fallbackCalls = 0
+        var forcedRefreshCalls = 0
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/62">Zapasowa lista</a></td><td>2026-12-11</td></tr></table>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/wiadomosci2" ->
+                    response(request, 200, "<html>portal</html>", "text/html")
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
+                request.url.encodedPath.endsWith("/Messages") ->
+                    response(request, 401, "unauthorized", "application/json")
+                request.url.encodedPath == "/wiadomosci/5" -> {
+                    primaryCalls++
+                    response(request, 200, "<html><body>Brak dostępu do wiadomości</body></html>", "text/html")
+                }
+                request.url.encodedPath == "/wiadomosci" -> {
+                    fallbackCalls++
+                    response(request, 200, html, "text/html")
+                }
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+        val client = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            reauthenticate = { false },
+            refreshSession = { force ->
+                if (force) {
+                    forcedRefreshCalls++
+                    LibrusSessionRefreshResult.Refreshed
+                } else LibrusSessionRefreshResult.NotRefreshed
+            }
+        )
+
+        val result = client.loadInbox()
+
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("5-62"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(2, primaryCalls)
+        assertEquals(1, fallbackCalls)
+        assertEquals(1, forcedRefreshCalls)
+    }
+
+    @Test
     fun inboxUsesSecondHtmlPageWhenPrimaryPageHasNoMessages() {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
