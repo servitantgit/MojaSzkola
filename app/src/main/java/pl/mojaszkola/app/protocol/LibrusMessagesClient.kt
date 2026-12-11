@@ -63,6 +63,27 @@ sealed interface LibrusMessagesSendResult {
     data object Unavailable : LibrusMessagesSendResult
 }
 
+internal data class LibrusInboxHtmlOverlapSummary(
+    val firstCount: Int,
+    val secondCount: Int,
+    val overlapCount: Int,
+    val uniqueCount: Int
+)
+
+internal fun summarizeInboxHtmlOverlap(
+    first: List<LibrusMessageSummary>,
+    second: List<LibrusMessageSummary>
+): LibrusInboxHtmlOverlapSummary {
+    val firstIds = first.asSequence().map { it.id }.filter(String::isNotBlank).toSet()
+    val secondIds = second.asSequence().map { it.id }.filter(String::isNotBlank).toSet()
+    return LibrusInboxHtmlOverlapSummary(
+        firstCount = firstIds.size,
+        secondCount = secondIds.size,
+        overlapCount = firstIds.intersect(secondIds).size,
+        uniqueCount = firstIds.union(secondIds).size
+    )
+}
+
 class LibrusMessagesClient internal constructor(
     private val cookieJar: LibrusCookieJar,
     private val transport: LibrusAuthenticationExecutor,
@@ -122,6 +143,7 @@ class LibrusMessagesClient internal constructor(
         }
 
         val htmlMessages = mutableListOf<LibrusMessageSummary>()
+        val htmlMessagesByPath = linkedMapOf<String, List<LibrusMessageSummary>>()
         var htmlError: Exception? = null
         for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
             try {
@@ -132,11 +154,21 @@ class LibrusMessagesClient internal constructor(
                 if (MAILBOX_DIAGNOSTICS_ENABLED) {
                     diagnostics.logEvent("loadinbox-html", "path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
                 }
+                htmlMessagesByPath[path] = parsed
                 htmlMessages += parsed
             } catch (error: Exception) {
                 htmlError = error
             }
         }
+        val overlap = summarizeInboxHtmlOverlap(
+            htmlMessagesByPath["/wiadomosci/5"].orEmpty(),
+            htmlMessagesByPath["/wiadomosci"].orEmpty()
+        )
+        diagnostics.logEvent(
+            "loadinbox-html-overlap",
+            "firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
+                "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount}"
+        )
         val uniqueHtmlMessages = htmlMessages
             .filter { it.id.isNotBlank() }
             .distinctBy { it.id }
