@@ -508,3 +508,14 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Keep the More/Ще diagnostics section collapsed by default and include both structured sync errors and the sanitized `LibrusMailboxRingBuffer` history.
 - The copy action must include the complete current ring buffer, not only the visible subset. Never log cookie values, access/refresh tokens, response bodies, message contents, or personal identifiers.
 - Preserve Polish and Ukrainian resource parity for diagnostic UI labels.
+
+
+## Release 0.1.103 preparation (2026-12-11)
+
+- Target production release: `versionName 0.1.103`, `versionCode 105`, tag `v0.1.103`, title `MojaSzkola 0.1.103`.
+- Previous public release verified in `servitantgit/MojaSzkola-releases`: `v0.1.102`. The current source version was still `0.1.102` / code `104`; this release increments both.
+- Source branch: `main`; feature/source SHA: `796071d2a7ed139274351f329f78ec3e528bd04a`.
+- Source CI: Android workflow #1464, run ID `48586335146`, completed successfully for that exact source SHA. It ran the debug build and unit tests.
+- Included work since 0.1.102: account-operation Categories response reuse, dashboard/mailbox network metric separation, nested endpoint classification, privacy-safe substitution attempt diagnostics, and skipping the redundant weekly substitutions request after an unfiltered HTTP 403 while retaining calendar fallback.
+- Relevant implementation/test commits include `79a5ea5c759fd78d655173870e975cec785b7b24`, `3d483340df21f917d1fe8f9eecfec205b3bbfe10`, and `796071d2a7ed139274351f329f78ec3e528bd04a`.
+- Changelog and Gradle version metadata have been updated. Publication status: pending. Do not mark this release published until the release workflow, signature verification, public release record, APK, and SHA-256 asset are all verified.
