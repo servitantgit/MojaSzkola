@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.108] - 2026-12-11
+
+- Avoid an unnecessary saved-credential reauthentication when the Synergia Inbox-list fallback endpoint returns HTTP 401; continue to the existing HTML Inbox fallback instead.
+- Keep the change scoped to the Inbox list request. Other API requests, Sent, message details, mailbox bootstrap, and session recovery retain their existing behavior.
+- Add a regression test for the NO_MODULE -> Inbox API 401 -> successful HTML Inbox fallback path, confirming that no password login is attempted.
+- Bump Android `versionName` to `0.1.108` and `versionCode` to `110`.
+
 ## [Unreleased]
 
 ## [0.1.104] - 2026-12-11
