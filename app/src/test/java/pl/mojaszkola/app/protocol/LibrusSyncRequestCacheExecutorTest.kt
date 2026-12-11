@@ -108,6 +108,10 @@ class LibrusSyncRequestCacheExecutorTest {
         assertEquals(1, snapshot.byEndpoint["Users"])
         assertEquals(1, snapshot.byEndpoint["AuthUserInfo"])
         assertEquals(1, snapshot.byEndpointStatus["AuthUserInfo"]?.get(403))
+        assertEquals(1, snapshot.endpointStatusesBySource[LibrusSyncNetworkRequestTracker.TrafficSource.DASHBOARD]
+            ?.get("AuthUserInfo")?.get(403))
+        assertEquals(1, snapshot.endpointStatusesBySource[LibrusSyncNetworkRequestTracker.TrafficSource.MAILBOX]
+            ?.get("MailboxInbox")?.get(200))
         assertEquals(3, snapshot.byStatus[200])
         assertEquals(1, snapshot.byStatus[304])
 
@@ -122,6 +126,9 @@ class LibrusSyncRequestCacheExecutorTest {
         assertTrue(log.contains("Users:1"))
         assertTrue(log.contains("AuthUserInfo:1"))
         assertTrue(log.contains("endpointStatuses="))
+        assertTrue(log.contains("dashboardEndpointStatuses="))
+        assertTrue(log.contains("mailboxEndpointStatuses=MailboxInbox:200:1"))
+        assertTrue(log.contains("dashboardEndpointStatuses="))
         assertTrue(log.contains("AuthUserInfo:403=1"))
         assertTrue(log.contains("200:3"))
         assertTrue(log.contains("304:1"))
@@ -153,14 +160,29 @@ class LibrusSyncRequestCacheExecutorTest {
         assertTrue(tracker.summaryLine(0).contains("GradingSystem:1"))
     }
 
+
+    @Test
+    fun trackerUsesSafeSpecificLabelsForOauthAuthorizationAndKnownHostRoots() {
+        val tracker = LibrusSyncNetworkRequestTracker()
+        tracker.recordRequest("api.librus.pl", "/OAuth/Authorization")
+        tracker.recordResponse(exchange("/OAuth/Authorization", 302, host = "api.librus.pl"))
+        tracker.recordRequest("portal.librus.pl", "/")
+        tracker.recordResponse(exchange("/", 200, host = "portal.librus.pl"))
+
+        val snapshot = tracker.snapshot()
+        assertEquals(1, snapshot.byEndpoint["OAuthAuthorization"])
+        assertEquals(1, snapshot.byEndpoint["PortalRoot"])
+        assertTrue(tracker.summaryLine(0).contains("OAuthAuthorization:302=1"))
+    }
+
     private fun request(url: String): Request = Request.Builder()
         .url(url)
         .header("Accept", "application/json")
         .get()
         .build()
 
-    private fun exchange(path: String, status: Int) = LibrusHttpExchangeDiagnostic(
-        requestHost = "api.librus.pl",
+    private fun exchange(path: String, status: Int, host: String = "api.librus.pl") = LibrusHttpExchangeDiagnostic(
+        requestHost = host,
         requestPath = path,
         statusCode = status,
         location = null,
