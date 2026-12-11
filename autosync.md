@@ -764,3 +764,12 @@ Device verification: substitution 403 optimization — confirmed; mailbox HTML f
 - Added tests for successful recovery and for repeated denial followed by the second HTML page. Both assert the exact bounded request counts.
 - Source commits: 4140705bd8ff0eb1befb8ac0ae1ac24e336c5d39, 910b3638663ebe6c9b9012987424890099eb55c1, 576ad70aa0ae9ecb8a62084fe02d1f6d51ce1fb8. Test commit: 5de7aab88b6b587954cab54f2b9cbacaec07a74b.
 - CI and real-device verification are pending. Do not release until CI is green; verify on device that the recovery path restores Inbox without changing Sent or detail behavior.
+
+### 2026-12-11 — align Gateway /Messages fallback with Librus mobile request headers
+
+- Cross-project inspection found that the independent `andrewkoltsov/librus-sdk` implements Gateway API 2.0 `GET /Messages` as a supported messages endpoint. Its OpenAPI declares `cookieAuth`; its Gateway auth client creates a cookie-mode Synergia API client. The shared Synergia request builder adds `Origin: app://librus` and the Librus mobile User-Agent for both cookie and Bearer modes.
+- MojaSzkola already sent the Synergia cookie jar to `/gateway/api/2.0/Messages`, but its `apiJson()` request only supplied `Accept: application/json`; the mobile Origin/User-Agent were absent. This is a concrete request-parity gap, not proof by itself that the headers caused the observed 401.
+- The `/Messages` list and `/Messages/{id}` requests now add the same mobile Origin and User-Agent used by the independent SDK. Other API endpoints retain their previous headers and behavior. No Bearer token is added; Gateway API 2.0 remains cookie-authenticated.
+- The Inbox-list 401 policy remains unchanged: do not launch saved-credential reauthentication from this fallback; proceed to HTML fallback. This change only gives the API request the expected mobile-app headers.
+- Regression test updated to assert Origin, User-Agent, and absence of Authorization on a successful /Messages response. Device verification is still required to establish whether Librus accepts the request and whether the endpoint can be retained as a useful fallback. No release created.
+- Source commit: 3bf71e2d22568bcfabc89cd835856f0f105442db. Test commit: 302865d35af02880186d6ad1cefdd902fc655342. CI pending.
