@@ -708,3 +708,14 @@ Device verification: substitution 403 optimization — confirmed; mailbox HTML f
 - Додано unit-тести для розділення endpoint-статусів за джерелом і безпечної класифікації OAuth/root URL.
 - Це діагностична зміна: кількість і порядок HTTP-запитів, refresh cooldown та поведінка пошти не змінюються.
 - Наступний крок після CI: отримати повний device log і визначити, чи обидва SessionRefresh:401 належать одному потоку; також оцінити Other* за хостом. Причину двох refresh-помилок поки не встановлено.
+
+### 2026-12-11 — точніша класифікація Messages API та вимірювання HTML fallback
+
+- Додано окрему безпечну мітку MailboxMessagesApi для /gateway/api/2.0/Messages. Запити деталей /Messages/{id} і далі мають мітку MailboxMessageDetail. Це дозволяє відрізняти 401 основного списку повідомлень від інших Synergia endpoint-ів.
+- У loadInbox() додано агрегований підрахунок перетину двох HTML fallback сторінок /wiadomosci/5 та /wiadomosci: кількість унікальних ID у кожній відповіді, кількість спільних ID та загальна кількість унікальних повідомлень. У журнал не записуються самі ID, теми, імена чи інший вміст.
+- Обидва HTML-запити та наявне об'єднання/дедуплікацію залишено без змін. Один однаковий parsedCount не доводить, що списки повністю збігаються; прибирати один із запитів до отримання нового вимірювання та звірки повноти Inbox не можна.
+- Перевірено шлях prepareWiadomosciSession(): mailboxAccessBootstrap перевіряє свіжість lastSuccessfulFullSyncAt і при свіжій повній синхронізації повертає локальний успіх без п'яти мережевих запитів. У наданому device log mailbox endpoint breakdown не містить повторних запитів dashboard-модулів у потоці MAILBOX. Тому три записи mailbox-module-access-bootstrap outcome=all-modules-responded не є доказом трьох повторних п'ятизапитних bootstrap циклів.
+- wiadomosciReady встановлюється лише для BootstrapOutcome.AVAILABLE; NO_MODULE не кешується. Це дозволяє повторити перевірку після зміни/відновлення сесії. Не змінювали цей контракт і не кешували негативний результат: без device-тесту після реального refresh це могло б заблокувати відновлення доступу.
+- Додано unit-тести для MailboxMessagesApi/MailboxMessageDetail та чистого підрахунку перетину HTML-списків без розкриття ID.
+- Це діагностичний крок. HTTP порядок, Inbox/Sent fallback, авторизація, redirect handling і session refresh не змінювалися. Можливе скорочення HTML або OAuth-запитів залишається відкладеним до вимірювання та окремого регресійного тестування.
+- Реліз не створювався; потрібні GitHub Actions build/unit tests і новий device log з loadinbox-html-overlap.
