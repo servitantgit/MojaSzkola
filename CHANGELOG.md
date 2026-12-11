@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.109] - 2026-12-11
+
+- Recover the Synergia session once when the primary Inbox HTML page is denied, then retry `/wiadomosci/5` once before using the existing `/wiadomosci` fallback.
+- Keep recovery bounded and preserve the Inbox API 401 policy, Sent, message details, bootstrap, cookie handoff, and redirects.
+- Add regression tests for successful recovery and repeated denial followed by the secondary HTML fallback.
+- Bump Android `versionName` to `0.1.109` and `versionCode` to `111`.
+
 ## [0.1.108] - 2026-12-11
 
 - Avoid an unnecessary saved-credential reauthentication when the Synergia Inbox-list fallback endpoint returns HTTP 401; continue to the existing HTML Inbox fallback instead.
@@ -212,4 +219,4 @@
 - Bump Android `versionName` to `0.1.42` and `versionCode` to `44`.
 
 
-<!-- Release publication trigger for 0.1.108 -->
+<!-- Release publication trigger for 0.1.109 -->
