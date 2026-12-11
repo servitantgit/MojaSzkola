@@ -575,3 +575,7 @@ The Inbox HTML-list path now applies the existing bounded Synergia session recov
 ## 2026-12-11 — release 0.1.109 checkpoint
 
 Release `0.1.109` (`versionCode 111`) packages the bounded Inbox HTML access-denied recovery described above. The recovery is limited to one attempt and one retry of `/wiadomosci/5`; the existing `/wiadomosci` fallback remains in place. The `/Messages` Inbox API 401 policy and Sent/detail flows remain unchanged. Unit-test CI passed before the version-only release preparation. Real-device verification is still required.
+
+## 2026-12-11 — Gateway Messages API mobile request parity
+
+The Synergia Gateway API 2.0 OpenAPI describes `GET /Messages` with cookie authentication. The independent `andrewkoltsov/librus-sdk` creates a cookie-mode Gateway API client and sends `Origin: app://librus` plus the Librus mobile User-Agent on Synergia API requests. MojaSzkola's `apiJson()` previously sent only `Accept: application/json` for `/Messages`, despite sharing the Synergia cookie jar. The Inbox list and message-detail `/Messages` calls now add those two mobile headers, while other API calls remain unchanged. No Bearer Authorization header is added. A 401 still bypasses saved-credential reauthentication for the Inbox-list fallback and continues to HTML. This is a parity correction supported by another implementation, not proof that missing headers were the sole cause of the device 401; validate on a real device before retaining the endpoint as a working fallback.
