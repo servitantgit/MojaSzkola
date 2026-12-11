@@ -156,15 +156,16 @@ class LibrusMessagesClient internal constructor(
             try {
                 val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
                 val html = response.body.orEmpty()
-                val linkCount = Regex("""wiadomosci/1/\\d+/\\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
+                val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
                 if (MAILBOX_DIAGNOSTICS_ENABLED) {
-                    diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=\${response.statusCode} bodyLength=\${html.length} isLoginHtml=\${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=\${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=\${parsed.size}")
+                    diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
                 }
                 val validMessages = parsed.filter { it.id.isNotBlank() }.distinctBy { it.id }
                 if (validMessages.isNotEmpty()) {
+                    val fallbackUsed = path != "/wiadomosci/5"
                     if (MAILBOX_DIAGNOSTICS_ENABLED) {
-                        diagnostics.logEvent("loadinbox-html-selection", "loadId=$inboxLoadId source=$path fallbackUsed=\${path != "/wiadomosci/5"} fallbackReason=$fallbackReason parsedCount=\${validMessages.size}")
+                        diagnostics.logEvent("loadinbox-html-selection", "loadId=$inboxLoadId source=$path fallbackUsed=$fallbackUsed fallbackReason=$fallbackReason parsedCount=${validMessages.size}")
                     }
                     return@synchronized LibrusMessagesInboxResult.Success(validMessages)
                 }
