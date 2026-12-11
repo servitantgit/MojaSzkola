@@ -60,7 +60,7 @@ The current implementation is native Kotlin in `app/src/main/java/pl/mojaszkola/
 - Do not add delete, archive, trash, forwarding, or attachment-download operations without explicit approval.
 - Do not reintroduce the removed three-button authentication experiment UI or its runner unless the user explicitly asks.
 - The behavioral reference is `https://github.com/adrbogacz/WolnaSzkola`; it is a reference for request order, not code to copy. The current Synergia login/refresh reference is `https://github.com/MichalZaniewicz/librus-synergia`. Both are unofficial references, not official API contracts or runtime dependencies.
-- Keep this document and `docs/ARCHITECTURE.md` as the maintained architecture record. Historical failed diagnostics are not current implementation instructions; use `docs/LIBRUS_API_RESEARCH.md` only for source evidence when a concrete regression requires it.
+- Keep this document and `docs/ARCHITECTURE.md` as the maintained current architecture record. Before changing mailbox authentication, transport, fallback order, or recovery, read `docs/MAILBOX_HISTORY_AND_FAILURES.md`; it records the two implementation cycles, known failed approaches, evidence boundaries, and mandatory diagnostic/change policy. `docs/LIBRUS_API_RESEARCH.md` remains the source-reference notebook, not a current implementation specification. Historical failures must not be reintroduced without new evidence.
 - After every implementation stage, update both documents with the actual behavior changed, commit SHA, CI result, and whether a real-device test was performed. Never equate green synthetic tests with live account verification.
 
 ### Mailbox localization
