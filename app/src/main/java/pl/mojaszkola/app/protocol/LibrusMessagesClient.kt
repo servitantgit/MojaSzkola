@@ -109,8 +109,9 @@ class LibrusMessagesClient internal constructor(
     fun selectedApiRootForDiagnostics(): String? = selectedApiRoot?.toString()
 
     fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
+        val inboxLoadId = inboxLoadSequence.incrementAndGet()
         diagnostics.logEvent("loadinbox-start",
-            "client=є apiRoots=${roots.size} account=є")
+            "loadId=$inboxLoadId client=є apiRoots=${roots.size} account=є")
         var wiadomosciError: Exception? = null
         var spaParsedCount = 0
         var spaSessionLost = false
@@ -152,7 +153,7 @@ class LibrusMessagesClient internal constructor(
                 val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
                 if (MAILBOX_DIAGNOSTICS_ENABLED) {
-                    diagnostics.logEvent("loadinbox-html", "path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
+                    diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
                 }
                 htmlMessagesByPath[path] = parsed
                 htmlMessages += parsed
@@ -167,8 +168,11 @@ class LibrusMessagesClient internal constructor(
         if (MAILBOX_DIAGNOSTICS_ENABLED) {
             diagnostics.logEvent(
                 "loadinbox-html-overlap",
-                "firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
-                    "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount}"
+                "loadId=$inboxLoadId firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
+                    "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount} " +
+                    "onlyFirstCount=${overlap.firstCount - overlap.overlapCount} " +
+                    "onlySecondCount=${overlap.secondCount - overlap.overlapCount} " +
+                    "identicalIds=${overlap.firstCount == overlap.secondCount && overlap.overlapCount == overlap.uniqueCount}"
             )
         }
         val uniqueHtmlMessages = htmlMessages
@@ -913,6 +917,7 @@ class LibrusMessagesClient internal constructor(
     )
 
     companion object {
+        private val inboxLoadSequence = AtomicLong(0)
         private const val SYNERGIA_HOST = "synergia.librus.pl"
         private const val MESSAGES_HOST = "wiadomosci.librus.pl"
         private const val SYNERGIA = "https://synergia.librus.pl"
