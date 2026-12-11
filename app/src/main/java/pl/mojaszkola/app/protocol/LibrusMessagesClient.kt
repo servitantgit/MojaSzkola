@@ -331,7 +331,7 @@ class LibrusMessagesClient internal constructor(
         val body = input.body.trim()
         if (topic.isBlank() || body.isBlank()) return@synchronized LibrusMessagesSendResult.Rejected("Wpisz temat i treść wiadomości.")
         if (input.replyToId.isNullOrBlank() &&
-            (!input.receiverId.matches(Regex("\d{3,12}")) || input.receiverId.all { it == '0' })
+            (!input.receiverId.matches(Regex("\\d{3,12}")) || input.receiverId.all { it == '0' })
         ) {
             return@synchronized LibrusMessagesSendResult.Rejected("Wybierz adresata z listy.")
         }
