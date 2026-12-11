@@ -915,6 +915,51 @@ class LibrusMessagesClientTest {
     }
 
     @Test
+    fun inboxMessagesApiUnauthorizedAfterNoModuleSkipsPasswordLoginAndUsesHtml() {
+        val jar = sessionJar()
+        val hits = mutableListOf<String>()
+        var messageApiCalls = 0
+        var passwordLogins = 0
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/51">Wiadomość z HTML</a></td><td>2026-12-11</td></tr></table>"""
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.method + " " + request.url.host + request.url.encodedPath
+            when {
+                request.url.encodedPath.endsWith("/Me") ->
+                    response(request, 200, """{"Me":{}}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
+                    response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
+                request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
+                    response(request, 200, "{}", "application/json")
+                request.url.encodedPath == "/wiadomosci2" ->
+                    response(request, 200, "<html>portal redirect target</html>", "text/html")
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
+                request.url.encodedPath == "/Messages" -> {
+                    messageApiCalls++
+                    response(request, 401, "unauthorized", "application/json")
+                }
+                request.url.encodedPath == "/wiadomosci/5" ->
+                    response(request, 200, html, "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(
+            jar,
+            executor,
+            roots,
+            reauthenticate = { passwordLogins++; true }
+        ).loadInbox()
+
+        assertTrue(result is LibrusMessagesInboxResult.Success)
+        assertEquals(listOf("5-51"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(1, messageApiCalls)
+        assertEquals(0, passwordLogins)
+        assertEquals(1, hits.count { it == "GET synergia.librus.pl/Messages" })
+        assertEquals(1, hits.count { it == "GET synergia.librus.pl/wiadomosci/5" })
+    }
+
+    @Test
     fun inboxUsesSecondHtmlPageWhenPrimaryPageHasNoMessages() {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
