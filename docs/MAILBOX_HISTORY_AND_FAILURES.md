@@ -157,3 +157,20 @@ Any diagnostic enhancement must be privacy-safe and bounded. No raw request head
 - Whether the route adds practical value over the existing messages-domain API and HTML fallback.
 
 Do not turn any of these open questions into facts without new evidence.
+
+
+## 2026-12-12 — external protocol research and messages-session differential
+
+A broader review was recorded in [LIBRUS_PROTOCOL_RESEARCH.md](LIBRUS_PROTOCOL_RESEARCH.md). The strongest current references are MichalZaniewicz/librus-synergia (MIT, maintained client plus API notes based on real accounts) and emsi/librus_pyapi (AGPL-3.0, independent post-2026-03-28 login/bootstrap implementation).
+
+New findings:
+- Both references describe the current portal OAuth flow and a separate messages-domain session.
+- The minimal messages bootstrap is `GET /wiadomosci3` with the main Synergia cookie session, followed by verification that the response created a cookie for `wiadomosci.librus.pl`. The same cookie jar then calls the messages API.
+- The independent Python client does not use `Auth/AutoLoginToken`, manual Synergia-to-messages cookie copying, or `/nowy/inbox` in its normal login path.
+- The current API notes record `Auth/AutoLoginToken` as 404 on one tested parent account (2026-10-09); this is not universal proof, but it weakens assumptions about that recovery route.
+- The messages subsystem session expires independently from the main Synergia session. A successful `/Me` is not proof of messages-host authentication.
+- The latest device trace still shows the legacy HTML Inbox parsing 50 messages and opening details successfully. Keep this fallback unchanged.
+
+Current MojaSzkola's ordinary OAuth flow is substantially aligned with the newer references. The next investigation is to capture privacy-safe `/wiadomosci3` response cookie names/attributes and the cookie names actually sent to `wiadomosci.librus.pl/api`, then compare a direct bootstrap against the extra AutoLoginToken/cookie-copy/`nowy/inbox` recovery sequence. The current `module-unavailable` classification must be explained from the actual response marker before concluding that the account lacks the mailbox module.
+
+No protocol code was changed and no release was created for this research update. Follow the ordered plan and acceptance criteria in `docs/LIBRUS_PROTOCOL_RESEARCH.md`.
