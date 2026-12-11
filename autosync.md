@@ -751,3 +751,16 @@ Device verification: substitution 403 optimization — confirmed; mailbox HTML f
 - Загальна поведінка `apiJson()` за замовчуванням не змінена. Інші API endpoint-и, включно з `/Messages/{id}`, зберігають попередній retry/reauthentication. SPA mailbox flow, Sent, message details, bootstrap, cookies та redirects не змінювалися.
 - Додано regression test для сценарію `NO_MODULE → /Messages 401 → /wiadomosci/5 200`: очікується одне звернення до `/Messages`, нуль password logins і успішний Inbox із HTML.
 - Це скорочує до одного повторного HTTP-запиту `/Messages` і одного зайвого password-login циклу в цьому конкретному сценарії; фактичну економію на пристрої потрібно підтвердити наступним логом. CI обов’язковий; реліз до зеленого CI не створювати.
+
+
+
+### 2026-12-11 — bounded recovery for denied Inbox HTML list
+
+- Device diagnostics showed /Messages returning 401 and both /wiadomosci/5 and /wiadomosci returning HTTP 200 with access-denied HTML, while individual message details remained accessible.
+- The Inbox HTML-list path previously detected denied/login HTML but did not run the same Synergia session recovery used by message-detail pages.
+- The primary /wiadomosci/5 request now gets at most one recovery attempt when the response is HTTP 401/403, login HTML, or access-denied HTML. Recovery uses the existing recoverSynergiaAccess() behavior (forced session refresh first, saved-credential login only if refresh did not succeed), then retries /wiadomosci/5 once.
+- If recovery fails or the retry is still denied/empty, the existing /wiadomosci fallback runs. No repeated recovery loop is possible.
+- Sent, message details, SPA mailbox flow, /Messages 401 retry suppression, bootstrap, cookie handoff, redirects, and successful primary-page optimization are unchanged.
+- Added tests for successful recovery and for repeated denial followed by the second HTML page. Both assert the exact bounded request counts.
+- Source commits: 4140705bd8ff0eb1befb8ac0ae1ac24e336c5d39, 910b3638663ebe6c9b9012987424890099eb55c1, 576ad70aa0ae9ecb8a62084fe02d1f6d51ce1fb8. Test commit: 5de7aab88b6b587954cab54f2b9cbacaec07a74b.
+- CI and real-device verification are pending. Do not release until CI is green; verify on device that the recovery path restores Inbox without changing Sent or detail behavior.
