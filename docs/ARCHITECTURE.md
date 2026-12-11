@@ -583,3 +583,8 @@ The Synergia Gateway API 2.0 OpenAPI describes `GET /Messages` with cookie authe
 ## Mailbox history and regression guardrails
 
 The maintained historical decision record is [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). Read it before modifying mailbox authentication, transport, fallback ordering, or recovery. It distinguishes the removed first implementation from the current native Kotlin implementation, separates the messages-domain API from Synergia Gateway API 2.0 and API v3, records the evidence for the currently working Inbox/Sent paths, and defines a diagnostic procedure for the still-unverified Gateway /Messages fallback. Do not treat endpoint existence, /Me success, HTTP 200 HTML, green synthetic tests, or matching headers as proof of live mailbox access. Preserve the verified Inbox/Sent behavior; require a discriminating hypothesis, bounded test, CI, and explicit device-verification status for every protocol change.
+
+
+## External Librus protocol research
+
+The current login and mailbox transport must be evaluated against the maintained independent protocol research in [LIBRUS_PROTOCOL_RESEARCH.md](LIBRUS_PROTOCOL_RESEARCH.md), alongside [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). The research distinguishes the main Synergia OAuth session from the separate `wiadomosci.librus.pl` session, records the observed `/wiadomosci3` bootstrap contract, and defines the next cookie-handoff diagnostics. It does not authorize an implementation change by itself. Preserve the verified HTML fallback until real-device evidence proves a replacement path.
