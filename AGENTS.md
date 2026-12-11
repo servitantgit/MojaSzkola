@@ -564,3 +564,10 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Regression tests cover successful recovery and retry exhaustion with fallback. Android CI run `48885214725` completed successfully for source commit `2a70a5068497b422934bd6d4da37c80dd40411c` before the version-only release preparation commit.
 - Release workflow must run a fresh debug build and unit tests, create the signed release APK with the configured permanent signing key, verify the signature, calculate SHA-256, and publish the official release. Publication is not confirmed until the workflow succeeds and the public release assets are verified.
 - Real-device verification remains pending; do not infer live Inbox recovery from unit tests.
+
+### Gateway /Messages API investigation (2026-12-11)
+
+- Do not delete the Synergia Gateway API 2.0 `/Messages` fallback without completing device verification. An independent SDK implements it and its OpenAPI declares cookie authentication.
+- Its Gateway client uses cookie mode and sends `Origin: app://librus` plus the Librus mobile User-Agent. MojaSzkola now adds these headers only to `/Messages` and `/Messages/{id}`; do not add Bearer Authorization to this cookie-authenticated Gateway flow.
+- Preserve the existing Inbox-list 401 policy: do not start saved-credential reauthentication for this fallback; continue to the HTML fallback.
+- Require green CI and device logs proving whether /Messages returns valid JSON on both accounts before considering the channel operational. A unit test that checks headers is not live-server verification.
