@@ -199,7 +199,13 @@ internal class LibrusSyncNetworkRequestTracker {
             val parent = normalized.dropLast(1).lastOrNull()
             return parent?.let(SAFE_ENDPOINTS::get)?.plus("/{id}") ?: "other"
         }
-        return "other"
+        return when (host.lowercase()) {
+            "api.librus.pl" -> "OtherApi"
+            "synergia.librus.pl" -> "OtherSynergia"
+            "wiadomosci.librus.pl" -> "OtherMailbox"
+            "portal.librus.pl" -> "OtherPortal"
+            else -> "OtherLibrusHost"
+        }
     }
 
     private companion object {
