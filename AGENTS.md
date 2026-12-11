@@ -519,3 +519,13 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Included work since 0.1.102: account-operation Categories response reuse, dashboard/mailbox network metric separation, nested endpoint classification, privacy-safe substitution attempt diagnostics, and skipping the redundant weekly substitutions request after an unfiltered HTTP 403 while retaining calendar fallback.
 - Relevant implementation/test commits include `79a5ea5c759fd78d655173870e975cec785b7b24`, `3d483340df21f917d1fe8f9eecfec205b3bbfe10`, and `796071d2a7ed139274351f329f78ec3e528bd04a`.
 - Changelog and Gradle version metadata have been updated. Publication status: pending. Do not mark this release published until the release workflow, signature verification, public release record, APK, and SHA-256 asset are all verified.
+
+
+### 2026-12-11 request diagnostics release record
+
+- Source commit: `7b171a9f591b743889397ded818336c86bb838da` on `main`.
+- CI workflow #1472 (run `48787701381`) completed successfully, including the Android debug build and unit tests.
+- Network diagnostics now split endpoint HTTP statuses by Dashboard and Mailbox traffic source, classify OAuth authorization and known Librus host roots, and group remaining unknown paths by host without logging full URLs or sensitive values.
+- Regression tests cover the source-specific endpoint status maps and safe endpoint labels.
+- No real-device verification of this diagnostic format has been performed yet. The next device log is required to attribute the previous `SessionRefresh:401` responses to a traffic source.
+- Release preparation: `0.1.104`, versionCode `106`, tag `v0.1.104`; source branch `main`; release publication pending.
