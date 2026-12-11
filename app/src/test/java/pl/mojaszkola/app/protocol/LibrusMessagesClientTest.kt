@@ -123,6 +123,7 @@ class LibrusMessagesClientTest {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
         var inboxCalls = 0
+        var messagesApiRequest: Request? = null
         val executor = LibrusAuthenticationExecutor { request ->
             hits += request.url.toString()
             when {
@@ -146,8 +147,10 @@ class LibrusMessagesClientTest {
                     inboxCalls++
                     response(request, 401, "unauthorized", "application/json")
                 }
-                request.url.encodedPath.endsWith("/Messages") ->
+                request.url.encodedPath.endsWith("/Messages") -> {
+                    messagesApiRequest = request
                     response(request, 200, """{"data":[{"id":"42","Subject":"Fallback","Sender":"Sekretariat"}]}""", "application/json")
+                }
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
@@ -157,6 +160,12 @@ class LibrusMessagesClientTest {
         assertTrue(result is LibrusMessagesInboxResult.Success)
         assertEquals(listOf("42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
         assertEquals(2, inboxCalls)
+        assertEquals("app://librus", messagesApiRequest?.header("Origin"))
+        assertEquals(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 LibrusMobileApp",
+            messagesApiRequest?.header("User-Agent")
+        )
+        assertEquals(null, messagesApiRequest?.header("Authorization"))
         assertTrue(hits.indexOfFirst { it.endsWith("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80") } >
             hits.indexOfLast { it.contains("/api/inbox/messages?") })
     }
