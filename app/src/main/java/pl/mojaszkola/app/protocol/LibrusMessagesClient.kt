@@ -796,7 +796,19 @@ class LibrusMessagesClient internal constructor(
         if (url.host != root.host || url.scheme != "https" || !url.encodedPath.startsWith(root.encodedPath.trimEnd('/') + "/")) {
             throw IOException("Untrusted Librus API path")
         }
-        val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
+        val requestHeaders = if (
+            path.substringBefore("?") == "/Messages" ||
+            path.substringBefore("?").startsWith("/Messages/")
+        ) {
+            mapOf(
+                "Accept" to "application/json",
+                "Origin" to LIBRUS_MOBILE_ORIGIN,
+                "User-Agent" to LIBRUS_MOBILE_USER_AGENT
+            )
+        } else {
+            mapOf("Accept" to "application/json")
+        }
+        val response = execute(url.toString(), "GET", requestHeaders)
         if (response.statusCode == 401 && retryUnauthorized && attempt < 1) {
             if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
             return apiJson(path, attempt + 1, retryUnauthorized = true)
@@ -952,6 +964,9 @@ class LibrusMessagesClient internal constructor(
         private const val MESSAGES_HOST = "wiadomosci.librus.pl"
         private const val SYNERGIA = "https://synergia.librus.pl"
         private const val MESSAGES = "https://wiadomosci.librus.pl"
+        private const val LIBRUS_MOBILE_ORIGIN = "app://librus"
+        private const val LIBRUS_MOBILE_USER_AGENT =
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 LibrusMobileApp"
         private val SYNERGIA_URL = "https://synergia.librus.pl/".toHttpUrlOrNull()!!
         private val FORM_MEDIA_TYPE = "application/x-www-form-urlencoded; charset=utf-8".toMediaType()
         private val CORE_TYPES = listOf(
