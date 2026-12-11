@@ -555,3 +555,8 @@ The user's confirmed Librus semantics are that ordinary grades use a 0–100 sca
 - Preserved `refreshTimetableWeek()` for loading a different week during timetable navigation. Selecting a week that is not cached fetches it automatically under the same account lock; the separate timetable refresh button is removed.
 - No mailbox authentication or recovery behavior was changed.
 - Merged into `main` as commit `c0d073cd78429ce8e4e4a53a74386bbff7db2248`. GitHub Actions PR run #1418 (`48400367134`) passed `assembleDebug` and `testDebugUnitTest`. Real-device validation remains pending; no release was created.
+
+
+## 2026-12-11 — Network diagnostics by traffic source
+
+`LibrusSyncNetworkRequestTracker` keeps aggregate endpoint/status counters and additionally records endpoint HTTP status counts independently for `DASHBOARD` and `MAILBOX`. Diagnostic output exposes `dashboardEndpointStatuses` and `mailboxEndpointStatuses`, allowing authentication failures such as `SessionRefresh:401` and `Me:401` to be attributed to the caller flow. OAuth authorization and known Librus host root paths have explicit safe labels. Remaining unrecognized paths are grouped by known host (`OtherApi`, `OtherSynergia`, `OtherMailbox`, `OtherPortal`, or `OtherLibrusHost`). Full request URLs, query parameters, identifiers, cookies, and tokens are not included. This is diagnostic-only and does not change request ordering, refresh cooldown, or mailbox fallback behavior. Source commit `7b171a9f591b743889397ded818336c86bb838da`; CI workflow #1472 / run `48787701381` succeeded. Real-device verification of the new fields is pending.
