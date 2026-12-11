@@ -150,45 +150,35 @@ class LibrusMessagesClient internal constructor(
             if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
         }
 
-        val htmlMessages = mutableListOf<LibrusMessageSummary>()
-        val htmlMessagesByPath = linkedMapOf<String, List<LibrusMessageSummary>>()
         var htmlError: Exception? = null
+        var fallbackReason = "primary_unavailable"
         for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
             try {
                 val response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
                 val html = response.body.orEmpty()
-                val linkCount = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
+                val linkCount = Regex("""wiadomosci/1/\\d+/\\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
                 if (MAILBOX_DIAGNOSTICS_ENABLED) {
-                    diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=${response.statusCode} bodyLength=${html.length} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=${parsed.size}")
+                    diagnostics.logEvent("loadinbox-html", "loadId=$inboxLoadId path=$path status=\${response.statusCode} bodyLength=\${html.length} isLoginHtml=\${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=\${LibrusMessageParser.isAccessDeniedHtml(html)} linkCount=$linkCount parsedCount=\${parsed.size}")
                 }
-                htmlMessagesByPath[path] = parsed
-                htmlMessages += parsed
+                val validMessages = parsed.filter { it.id.isNotBlank() }.distinctBy { it.id }
+                if (validMessages.isNotEmpty()) {
+                    if (MAILBOX_DIAGNOSTICS_ENABLED) {
+                        diagnostics.logEvent("loadinbox-html-selection", "loadId=$inboxLoadId source=$path fallbackUsed=\${path != "/wiadomosci/5"} fallbackReason=$fallbackReason parsedCount=\${validMessages.size}")
+                    }
+                    return@synchronized LibrusMessagesInboxResult.Success(validMessages)
+                }
+                fallbackReason = if (LibrusMessageParser.isLoginHtml(html)) "primary_login_html"
+                    else if (LibrusMessageParser.isAccessDeniedHtml(html)) "primary_access_denied"
+                    else "primary_empty_or_unparseable"
             } catch (error: Exception) {
                 htmlError = error
+                fallbackReason = if (isConnectivity(error)) "primary_network_error" else "primary_request_error"
             }
         }
-        val overlap = summarizeInboxHtmlOverlap(
-            htmlMessagesByPath["/wiadomosci/5"].orEmpty(),
-            htmlMessagesByPath["/wiadomosci"].orEmpty()
-        )
         if (MAILBOX_DIAGNOSTICS_ENABLED) {
-            diagnostics.logEvent(
-                "loadinbox-html-overlap",
-                "loadId=$inboxLoadId firstParsedCount=${overlap.firstCount} secondParsedCount=${overlap.secondCount} " +
-                    "overlapCount=${overlap.overlapCount} uniqueCount=${overlap.uniqueCount} " +
-                    "onlyFirstCount=${overlap.onlyFirstCount} " +
-                    "onlySecondCount=${overlap.onlySecondCount} " +
-                    "identicalIds=${overlap.identicalIds}"
-            )
+            diagnostics.logEvent("loadinbox-html-selection", "loadId=$inboxLoadId source=none fallbackUsed=true fallbackReason=$fallbackReason parsedCount=0")
         }
-        val uniqueHtmlMessages = htmlMessages
-            .filter { it.id.isNotBlank() }
-            .distinctBy { it.id }
-        if (uniqueHtmlMessages.isNotEmpty()) {
-            return@synchronized LibrusMessagesInboxResult.Success(uniqueHtmlMessages)
-        }
-
         val failure = wiadomosciError ?: htmlError
         if (failure != null) {
             return@synchronized when {
