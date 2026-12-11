@@ -223,6 +223,7 @@ internal class LibrusSyncNetworkRequestTracker {
             "behaviourgrades/points/comments" to "BehaviourGradesPointComments"
         )
         val SAFE_ENDPOINTS = mapOf(
+            "messages" to "MailboxMessagesApi",
             "me" to "Me",
             "gradingsystem" to "GradingSystem",
             "classes" to "Classes",
