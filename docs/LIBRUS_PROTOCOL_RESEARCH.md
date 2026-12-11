@@ -229,7 +229,7 @@ Record whether `Auth/AutoLoginToken` returns 404, a valid JSON token shape, or a
 
 ### Step 5 — Keep unrelated routes isolated
 
-- Keep Gateway API 2.0 `/Messages` as a best-effort fallback only; its 401 is a separate issue from messages-domain session bootstrap.
+- Gateway API 2.0 `/Messages` is removed from the active mailbox flow after repeated 401 responses and unnecessary extra traffic. Retain the research as historical context; do not restore the fallback without a concrete new request/authentication hypothesis.
 - Do not use API 3.0 `/Messages` or experimental `testbff` as proof about Gateway API 2.0.
 - Do not change global login, shared refresh, cache semantics, account switching, or the successful HTML fallback to fix one mailbox route.
 - Preserve the current Inbox/Sent baseline and all diagnostics until the user confirms the new path works on device.

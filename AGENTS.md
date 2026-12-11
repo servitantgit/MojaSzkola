@@ -46,9 +46,9 @@ The current implementation is native Kotlin in `app/src/main/java/pl/mojaszkola/
 ### Mailbox requests and fallback behavior
 
 - Inbox primary endpoint: `https://wiadomosci.librus.pl/api/inbox/messages?page=1&limit=10&sort=date:DESC`.
-- Inbox fallback: selected Synergia API root `/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80`, then legacy Synergia HTML `/wiadomosci/5` and `/wiadomosci`. Login/access-denied HTML is never treated as an empty folder.
+- Inbox fallback: legacy Synergia HTML `/wiadomosci/5`, then `/wiadomosci`. Gateway API 2.0 `/Messages` is not called from the active flow.
 - Sent primary endpoint: `/api/outbox/messages?page=1&limit=10&sort=date:DESC`, then `/api/sent/messages?page=1&limit=80&sort=date:DESC`, then legacy Synergia HTML `/wiadomosci/6`.
-- Details use the corresponding SPA inbox/outbox detail endpoint, then legacy Synergia HTML and selected-root Synergia `/Messages/{id}`.
+- Details use the corresponding messages-domain inbox/outbox detail endpoint, then legacy Synergia HTML. Gateway `/Messages/{id}` is not called.
 - Recipient discovery uses the Synergia compose form, hidden fields/CSRF token and `POST /getRecipients`.
 - Compose/reply uses the Librus form and `POST /wiadomosci/5`; the client first submits `DoKogo[]` and retries an ambiguous success with scalar `DoKogo`. Only a positive Librus success notice confirms sending.
 - The Compose UI currently exposes received/sent folders, details, recipient selection, new-message composition, and reply. Inbox, Sent, and opened message details are persisted in the encrypted, account-scoped Room cache through LibrusMessagesCacheCodec and AccountScopedModuleCache. Cached snapshots are rendered first; folder/detail network requests are skipped while their cache entries are fresh. The current freshness window is 30 minutes. Preserve cache serialization, folder separation, account isolation, and stale-cache fallback.
@@ -565,12 +565,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Release workflow must run a fresh debug build and unit tests, create the signed release APK with the configured permanent signing key, verify the signature, calculate SHA-256, and publish the official release. Publication is not confirmed until the workflow succeeds and the public release assets are verified.
 - Real-device verification remains pending; do not infer live Inbox recovery from unit tests.
 
-### Gateway /Messages API investigation (2026-12-11)
+### Gateway /Messages API — deferred (2026-12-12)
 
-- Do not delete the Synergia Gateway API 2.0 `/Messages` fallback without completing device verification. An independent SDK implements it and its OpenAPI declares cookie authentication.
-- Its Gateway client uses cookie mode and sends `Origin: app://librus` plus the Librus mobile User-Agent. MojaSzkola now adds these headers only to `/Messages` and `/Messages/{id}`; do not add Bearer Authorization to this cookie-authenticated Gateway flow.
-- Preserve the existing Inbox-list 401 policy: do not start saved-credential reauthentication for this fallback; continue to the HTML fallback.
-- Require green CI and device logs proving whether /Messages returns valid JSON on both accounts before considering the channel operational. A unit test that checks headers is not live-server verification.
+- Gateway API 2.0 /Messages and /Messages/{id} have been removed from the active Inbox/detail request chain after repeated device HTTP 401 responses and unnecessary extra requests.
+- Keep the Synergia Gateway API root and its separate authentication/bootstrap endpoints where still used; this removal applies only to mailbox message list/detail routes.
+- Retain the request history and external SDK/OpenAPI findings in docs/MAILBOX_HISTORY_AND_FAILURES.md. Do not reintroduce the message routes without a concrete new request/authentication hypothesis and bounded regression tests.
+- Do not alter the working messages-domain API, HTML Inbox/Sent fallback, shared OAuth/session handling, or account cache as part of this decision.
 
 
 ## External Librus protocol research

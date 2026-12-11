@@ -287,8 +287,8 @@ As of 2026-12-07, the user confirmed on a real device that both received and sen
 3. Inbox: request `/api/inbox/messages?page=1&limit=10&sort=date:DESC`.
 4. Sent: request `/api/outbox/messages?page=1&limit=10&sort=date:DESC`, then `/api/sent/messages?page=1&limit=80&sort=date:DESC`.
 5. On an authentication-shaped response, bootstrap once and retry the same request. A repeated 401 allows one full saved-credential re-login, bootstrap, and final retry. 403 and other 4xx after bootstrap are returned as failures. 404, 429, 5xx, connectivity errors, and timeouts do not initiate password-login loops.
-6. Inbox fallback order is selected-root Synergia `/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80`, then legacy HTML `/wiadomosci/5` and `/wiadomosci`. Sent fallback is legacy HTML `/wiadomosci/6`.
-7. Message details try the SPA inbox/outbox detail endpoint, then legacy Synergia HTML, then selected-root Synergia `/Messages/{id}`.
+6. Inbox fallback order is legacy HTML `/wiadomosci/5`, then `/wiadomosci`. The Gateway API 2.0 `/Messages` fallback is retired and must not be called. Sent fallback is legacy HTML `/wiadomosci/6`.
+7. Message details try the messages-domain inbox/outbox detail endpoint, then legacy Synergia HTML. Gateway `/Messages/{id}` is retired.
 8. Recipient discovery loads the legacy compose form and CSRF/hidden fields, then calls `POST /getRecipients`.
 9. Compose/reply posts the form to `/wiadomosci/5`, using Librus-generated hidden fields and CSRF. It first submits `DoKogo[]` and retries an ambiguous successful response with scalar `DoKogo`. A positive Librus success notice is required to report send success.
 
@@ -580,9 +580,17 @@ Release `0.1.109` (`versionCode 111`) packages the bounded Inbox HTML access-den
 
 The Synergia Gateway API 2.0 OpenAPI describes `GET /Messages` with cookie authentication. The independent `andrewkoltsov/librus-sdk` creates a cookie-mode Gateway API client and sends `Origin: app://librus` plus the Librus mobile User-Agent on Synergia API requests. MojaSzkola's `apiJson()` previously sent only `Accept: application/json` for `/Messages`, despite sharing the Synergia cookie jar. The Inbox list and message-detail `/Messages` calls now add those two mobile headers, while other API calls remain unchanged. No Bearer Authorization header is added. A 401 still bypasses saved-credential reauthentication for the Inbox-list fallback and continues to HTML. This is a parity correction supported by another implementation, not proof that missing headers were the sole cause of the device 401; validate on a real device before retaining the endpoint as a working fallback.
 
+## 2026-12-12 — retire Gateway API 2.0 mailbox message routes
+
+Gateway API 2.0 /Messages (Inbox list) and /Messages/{id} (message detail) were removed from LibrusMessagesClient. Device traces repeatedly returned HTTP 401 for the list endpoint, and the fallback added an extra request before the working HTML path. The mobile Origin/User-Agent header experiment was removed with it.
+
+The Gateway API root and non-message authentication/bootstrap routes remain untouched. This change does not remove /Me, /Auth/TokenInfo, /Auth/UserInfo, /Auth/AutoLoginToken, API-root selection, the messages-domain API, or HTML Inbox/Sent/detail routes. No Gateway /Messages request should appear in active mailbox diagnostics.
+
+This is a deferred research route, not a claim that the endpoint can never work. Reintroduce only with new, discriminating evidence and tests proving no regression to the working mailbox paths. No release or real-device verification is implied by the source change itself.
+
 ## Mailbox history and regression guardrails
 
-The maintained historical decision record is [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). Read it before modifying mailbox authentication, transport, fallback ordering, or recovery. It distinguishes the removed first implementation from the current native Kotlin implementation, separates the messages-domain API from Synergia Gateway API 2.0 and API v3, records the evidence for the currently working Inbox/Sent paths, and defines a diagnostic procedure for the still-unverified Gateway /Messages fallback. Do not treat endpoint existence, /Me success, HTTP 200 HTML, green synthetic tests, or matching headers as proof of live mailbox access. Preserve the verified Inbox/Sent behavior; require a discriminating hypothesis, bounded test, CI, and explicit device-verification status for every protocol change.
+The maintained historical decision record is [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). Read it before modifying mailbox authentication, transport, fallback ordering, or recovery. It distinguishes the removed first implementation from the current native Kotlin implementation, separates the messages-domain API from Synergia Gateway API 2.0 and API v3, records the evidence for the currently working Inbox/Sent paths, and documents why Gateway /Messages and /Messages/{id} were removed from the active flow. Do not treat endpoint existence, /Me success, HTTP 200 HTML, green synthetic tests, or matching headers as proof of live mailbox access. Preserve the verified Inbox/Sent behavior; require a discriminating hypothesis, bounded test, CI, and explicit device-verification status for every protocol change.
 
 
 ## External Librus protocol research

@@ -11,7 +11,7 @@ The mailbox took two substantial implementation cycles.
 1. The first implementation, introduced as a read-only mailbox, grew into a broader attempt covering separate messages-host authentication, Synergia fallback, HTML parsing, message details, reply, recipient discovery, and compose UI. It was eventually removed wholesale.
 2. The replacement native Kotlin implementation was built around the observed WolnaSzkola request flow. The user's real-device confirmation is that Inbox and Sent work. The currently verified working path is not proof that every fallback endpoint works.
 3. The separate messages-domain API (https://wiadomosci.librus.pl/api/...) and the Synergia Gateway API 2.0 endpoint (/gateway/api/2.0/Messages) are different channels. Do not conflate them.
-4. The Gateway /Messages route has repeatedly returned 401 in MojaSzkola diagnostics. Its existence in other implementations is evidence that the route exists, not evidence that our session/request is accepted. It remains an unverified reserve channel until a real account returns parseable message JSON.
+4. The Gateway API 2.0 /Messages and /Messages/{id} routes repeatedly returned 401 in MojaSzkola. They have now been removed from the active mailbox request chain to avoid an unproductive request on every Inbox/detail fallback. Keep their history here; do not reintroduce without a concrete, discriminating test.
 5. The mailbox must not be destabilized to pursue the reserve endpoint. Preserve the verified messages-domain and HTML behavior unless a focused regression is demonstrated.
 
 The user's estimate of roughly five days and around 250 failed attempts refers to the first prolonged mailbox effort. Git history confirms a large sequence of work and a full removal, but commit counts for the whole repository must never be reported as mailbox-only counts.
@@ -39,7 +39,7 @@ Relevant later milestones:
 - aafc8c4a8fcb8aa267f7a7fc8e67e7fd156683d6 — added debug mailbox diagnostics screen and bounded ring buffer. Diagnostics are intended to be copyable and must not expose cookie values, tokens, message bodies, or personal identifiers.
 - Recent Inbox HTML selection changes try /wiadomosci/5 first and skip /wiadomosci when the primary page yields valid message IDs; the second page remains a fallback. This was based on repeated observed ID-set equality, not a claim that the two pages are universally identical.
 - Bounded recovery was added for an authentication-shaped failure on the primary HTML Inbox page. It refreshes/re-authenticates at most once and then falls back. Preserve the bound; do not introduce retry loops.
-- 3bf71e2d22568bcfabc89cd835856f0f105442db — added mobile Origin: app://librus and mobile User-Agent headers only to Gateway /Messages and /Messages/{id}.
+- 3bf71e2d22568bcfabc89cd835856f0f105442db — historical experiment adding mobile Origin/User-Agent to Gateway /Messages and /Messages/{id}; these headers and calls were later removed when the fallback was retired.
 - 302865d35af02880186d6ad1cefdd902fc655342 — tests those request headers and verifies no Bearer Authorization header is added.
 - CI run #1518 (run ID 48889830698) passed debug build and unit tests. Signed release and publish steps were skipped. This is synthetic verification only; it is not proof that Gateway /Messages works against Librus.
 
@@ -48,7 +48,7 @@ Relevant later milestones:
 | Channel | Host / route | Role in current Inbox flow | Evidence status |
 |---|---|---|---|
 | Messages service API | wiadomosci.librus.pl/api/inbox/messages | First choice | User-confirmed working Inbox/Sent architecture; actual device behavior is the authority |
-| Synergia Gateway API 2.0 | synergia.librus.pl/gateway/api/2.0/Messages | Secondary JSON fallback | Repeated 401 in MojaSzkola; not live-verified as working |
+| Synergia Gateway API 2.0 | synergia.librus.pl/gateway/api/2.0/Messages | Removed from active Inbox flow | Repeated 401 in MojaSzkola; retained as historical research only |
 | Synergia legacy HTML | /wiadomosci/5, then /wiadomosci | HTML fallback | Used by current fallback and observed to parse messages |
 | Synergia HTML Sent | /wiadomosci/6 | Sent fallback | Part of current legacy fallback; preserve |
 | Gateway API v3 route used by another project | /3.0/Messages | Not MojaSzkola's Gateway v2 route | Different API version/auth implementation; do not use as proof for v2 |
@@ -102,19 +102,18 @@ Repository: https://github.com/przemeklagod/eduvulcan-clone
 9. **Using synthetic tests as live verification.** Tests can prove headers, parsing, retry bounds, and fallback ordering. Only a real device/account response can prove Librus accepts the request.
 10. **Repeating broad rewrites after a working baseline exists.** Preserve the verified Inbox/Sent baseline and make the smallest isolated change.
 
-## Current Gateway /Messages status
+## Gateway /Messages status — deferred and removed from active flow
 
-Current code in LibrusMessagesClient.apiJson() adds the following headers only for /Messages and /Messages/{id}:
+The Gateway API 2.0 /Messages Inbox-list fallback and /Messages/{id} detail fallback have been removed from LibrusMessagesClient. They were producing repeated HTTP 401 responses and adding traffic before the existing HTML fallback, while the messages-domain API and HTML routes remain the supported mailbox paths.
 
-- Accept: application/json
-- Origin: app://librus
-- User-Agent matching the mobile Librus client profile
+The mobile Origin and User-Agent experiment was removed with these calls. No Gateway /Messages request is made from the active Inbox or detail flow, so this endpoint cannot trigger a mailbox fallback request or endpoint-specific retry.
 
-The request remains cookie-authenticated. No Bearer Authorization header is added. The same targeted header set applies to list and detail requests.
+**Do not remove the Synergia Gateway API root or its other authentication/bootstrap routes as part of this change.** /Me, /Auth/TokenInfo, /Auth/UserInfo, /Auth/AutoLoginToken, and other non-message calls are separate and may still be used by mailbox session preparation or other modules. The removal is limited to the Gateway mailbox message-list/detail endpoints.
 
-The change was motivated by the independent SDK's request builder. It is a justified parity experiment, not a confirmed root-cause fix. CI run #1518 passed build and unit tests; release steps were skipped. **Do not mark this route fixed until a real device log shows a successful HTTP response with valid parsed JSON from this exact endpoint.**
+This is a prioritization decision, not proof that Librus permanently disables the endpoint. Reopen only when there is a concrete new source of evidence (for example, a captured successful request from the same account/session or a documented request/authentication difference). Any reintroduction must be disabled by default until tested, must not initiate saved-password login because of its own 401, and must have a regression test proving that the working messages-domain and HTML paths are unaffected.
 
-## Required diagnostic procedure before further Gateway work
+
+## Required diagnostic procedure if Gateway work is ever reopened
 
 Do not start by changing code. First obtain a fresh diagnostic run from a build containing the current headers and capture, without secrets:
 
@@ -140,9 +139,9 @@ Any diagnostic enhancement must be privacy-safe and bounded. No raw request head
 ## Change policy and acceptance criteria
 
 - Preserve the current Inbox/Sent behavior and cache behavior.
-- Do not remove Gateway /Messages merely because it is currently failing; it is a plausible documented Gateway v2 route.
+- Keep Gateway /Messages and /Messages/{id} out of the active request chain. Reconsider only when a new, discriminating piece of evidence is available.
 - Do not spend another broad sequence of speculative commits on it. Each attempt needs a testable hypothesis and a diagnostic that distinguishes it from alternatives.
-- Keep the route isolated as a best-effort fallback. Its 401 must not trigger saved-password login, clear cache, mark the mailbox unavailable if another channel succeeds, or block the HTML fallback.
+- Do not issue this route from the active flow. If it is ever reintroduced for a controlled experiment, it must not trigger saved-password login, clear cache, mark the mailbox unavailable when another channel succeeds, or block the HTML fallback.
 - Do not add a new retry/recovery branch unless the observed response specifically justifies it and a bounded regression test covers it.
 - Do not change global login/refresh flow without separate evidence and tests for all app modules.
 - After every mailbox code change: focused unit tests, full relevant unit suite, debug build, CI result, and explicit real-device verification status must be recorded.

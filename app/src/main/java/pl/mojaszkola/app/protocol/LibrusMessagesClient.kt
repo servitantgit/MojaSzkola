@@ -142,16 +142,10 @@ class LibrusMessagesClient internal constructor(
         if (MAILBOX_DIAGNOSTICS_ENABLED) {
             diagnostics.logEvent("loadinbox-spa", "exceptionType=$spaExceptionType sessionLost=$spaSessionLost parsedCount=$spaParsedCount")
         }
-        try {
-            val payload = apiJson(
-                "/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80",
-                retryUnauthorized = false
-            )
-            val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
-            if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
-        } catch (error: Exception) {
-            if (isConnectivity(error)) return@synchronized LibrusMessagesInboxResult.Unavailable
-        }
+        // Gateway API 2.0 /Messages was removed from the active mailbox flow.
+        // It repeatedly returned 401 on device and added an unnecessary request
+        // before the already-working Synergia HTML fallback.
+
 
         var htmlError: Exception? = null
         var fallbackReason = "primary_unavailable"
@@ -266,14 +260,9 @@ class LibrusMessagesClient internal constructor(
         } catch (error: Exception) {
             if (isUnauthorized(error)) return@synchronized LibrusMessagesDetailResult.Unauthorized
         }
-        try {
-            val payload = apiJson("/Messages/$numeric")
-            LibrusMessageParser.parseDetail(payload, id, folder)?.let {
-                return@synchronized LibrusMessagesDetailResult.Success(it)
-            }
-        } catch (error: Exception) {
-            return@synchronized if (isUnauthorized(error)) LibrusMessagesDetailResult.Unauthorized else LibrusMessagesDetailResult.Unavailable
-        }
+        // Gateway API 2.0 /Messages/{id} is intentionally not called. Message
+        // details use the messages-domain API followed by legacy Synergia HTML.
+
         LibrusMessagesDetailResult.InvalidResponse
     }
 
@@ -796,19 +785,7 @@ class LibrusMessagesClient internal constructor(
         if (url.host != root.host || url.scheme != "https" || !url.encodedPath.startsWith(root.encodedPath.trimEnd('/') + "/")) {
             throw IOException("Untrusted Librus API path")
         }
-        val requestHeaders = if (
-            path.substringBefore("?") == "/Messages" ||
-            path.substringBefore("?").startsWith("/Messages/")
-        ) {
-            mapOf(
-                "Accept" to "application/json",
-                "Origin" to LIBRUS_MOBILE_ORIGIN,
-                "User-Agent" to LIBRUS_MOBILE_USER_AGENT
-            )
-        } else {
-            mapOf("Accept" to "application/json")
-        }
-        val response = execute(url.toString(), "GET", requestHeaders)
+        val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
         if (response.statusCode == 401 && retryUnauthorized && attempt < 1) {
             if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
             return apiJson(path, attempt + 1, retryUnauthorized = true)
@@ -964,9 +941,6 @@ class LibrusMessagesClient internal constructor(
         private const val MESSAGES_HOST = "wiadomosci.librus.pl"
         private const val SYNERGIA = "https://synergia.librus.pl"
         private const val MESSAGES = "https://wiadomosci.librus.pl"
-        private const val LIBRUS_MOBILE_ORIGIN = "app://librus"
-        private const val LIBRUS_MOBILE_USER_AGENT =
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 LibrusMobileApp"
         private val SYNERGIA_URL = "https://synergia.librus.pl/".toHttpUrlOrNull()!!
         private val FORM_MEDIA_TYPE = "application/x-www-form-urlencoded; charset=utf-8".toMediaType()
         private val CORE_TYPES = listOf(

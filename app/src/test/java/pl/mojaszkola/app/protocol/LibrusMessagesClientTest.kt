@@ -119,55 +119,44 @@ class LibrusMessagesClientTest {
     }
 
     @Test
-    fun inboxUnauthorizedContinuesToSynergiaApiFallback() {
+    fun inboxUsesHtmlFallbackWithoutCallingGatewayMessagesEndpoint() {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
-        var inboxCalls = 0
-        var messagesApiRequest: Request? = null
+        var gatewayMessagesCalls = 0
+        val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/42">Fallback HTML</a></td><td>2026-12-11</td></tr></table>"""
         val executor = LibrusAuthenticationExecutor { request ->
-            hits += request.url.toString()
+            hits += request.method + " " + request.url.host + request.url.encodedPath
             when {
                 request.url.encodedPath.endsWith("/Me") ->
                     response(request, 200, """{"Me":{}}""", "application/json")
-                request.url.encodedPath.endsWith("/refreshToken") ->
-                    response(request, 200, "{}", "application/json")
                 request.url.encodedPath.endsWith("/Auth/TokenInfo") ->
                     response(request, 200, """{"UserIdentifier":"student-1"}""", "application/json")
                 request.url.encodedPath.endsWith("/Auth/UserInfo/student-1") ->
                     response(request, 200, "{}", "application/json")
-                request.url.encodedPath.endsWith("/Auth/AutoLoginToken") ->
-                    response(request, 200, """{"Token":"one-time-token"}""", "application/json")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath.startsWith("/loguj/") ->
-                    response(request, 200, "<html>handoff</html>", "text/html")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/nowy/inbox" ->
-                    response(request, 200, "<html>inbox</html>", "text/html")
-                request.url.encodedPath.endsWith("/wiadomosci2") || request.url.encodedPath.endsWith("/wiadomosci3") ->
-                    response(request, 200, "<html>ok</html>", "text/html")
-                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" -> {
-                    inboxCalls++
+                request.url.encodedPath == "/wiadomosci2" || request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" && request.url.encodedPath == "/api/inbox/messages" ->
+                    response(request, 200, """{"data":[]}""", "application/json")
+                request.url.encodedPath.endsWith("/Messages") -> {
+                    gatewayMessagesCalls++
                     response(request, 401, "unauthorized", "application/json")
                 }
-                request.url.encodedPath.endsWith("/Messages") -> {
-                    messagesApiRequest = request
-                    response(request, 200, """{"data":[{"id":"42","Subject":"Fallback","Sender":"Sekretariat"}]}""", "application/json")
-                }
+                request.url.encodedPath == "/wiadomosci/5" ->
+                    response(request, 200, html, "text/html")
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
 
-        val result = LibrusMessagesClient(jar, executor, roots).loadInbox()
+        val result = LibrusMessagesClient(
+            jar, executor, roots,
+            reauthenticate = { false }
+        ).loadInbox()
 
         assertTrue(result is LibrusMessagesInboxResult.Success)
-        assertEquals(listOf("42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
-        assertEquals(2, inboxCalls)
-        assertEquals("app://librus", messagesApiRequest?.header("Origin"))
-        assertEquals(
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 LibrusMobileApp",
-            messagesApiRequest?.header("User-Agent")
-        )
-        assertEquals(null, messagesApiRequest?.header("Authorization"))
-        assertTrue(hits.indexOfFirst { it.endsWith("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80") } >
-            hits.indexOfLast { it.contains("/api/inbox/messages?") })
+        assertEquals(listOf("5-42"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
+        assertEquals(0, gatewayMessagesCalls)
+        assertTrue(hits.none { it.endsWith("/Messages") })
+        assertTrue(hits.contains("GET synergia.librus.pl/wiadomosci/5"))
     }
 
     @Test
@@ -497,6 +486,30 @@ class LibrusMessagesClientTest {
         val detail = (result as LibrusMessagesDetailResult.Success).detail
         assertEquals("Legacy", detail.summary.subject)
         assertEquals("HTML treść", detail.body)
+    }
+
+    @Test
+    fun messageDetailDoesNotCallGatewayMessagesEndpoint() {
+        val hits = mutableListOf<String>()
+        val executor = LibrusAuthenticationExecutor { request ->
+            hits += request.url.host + request.url.encodedPath
+            when {
+                request.url.encodedPath == "/wiadomosci3" ->
+                    response(request, 200, "<html>bootstrap</html>", "text/html")
+                request.url.host == "wiadomosci.librus.pl" &&
+                    request.url.encodedPath == "/api/inbox/messages/99" ->
+                    response(request, 404, "not found", "application/json")
+                request.url.encodedPath == "/wiadomosci/1/5/99" ->
+                    response(request, 404, "not found", "text/html")
+                else -> response(request, 404, "not found", "text/plain")
+            }
+        }
+
+        val result = LibrusMessagesClient(sessionJar(), executor, roots)
+            .loadMessageDetail("99", LibrusMessageFolder.INBOX)
+
+        assertEquals(LibrusMessagesDetailResult.InvalidResponse, result)
+        assertTrue(hits.none { it.endsWith("/Messages/99") })
     }
 
     @Test
@@ -924,10 +937,9 @@ class LibrusMessagesClientTest {
     }
 
     @Test
-    fun inboxMessagesApiUnauthorizedAfterNoModuleSkipsPasswordLoginAndUsesHtml() {
+    fun inboxNoModuleSkipsGatewayAndUsesHtmlWithoutPasswordLogin() {
         val jar = sessionJar()
         val hits = mutableListOf<String>()
-        var messageApiCalls = 0
         var passwordLogins = 0
         val html = """<table><tr><td>Jan Kowalski</td><td><a href="/wiadomosci/1/5/51">Wiadomość z HTML</a></td><td>2026-12-11</td></tr></table>"""
         val executor = LibrusAuthenticationExecutor { request ->
@@ -943,10 +955,6 @@ class LibrusMessagesClientTest {
                     response(request, 200, "<html>portal redirect target</html>", "text/html")
                 request.url.encodedPath == "/wiadomosci3" ->
                     response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
-                request.url.encodedPath.endsWith("/Messages") -> {
-                    messageApiCalls++
-                    response(request, 401, "unauthorized", "application/json")
-                }
                 request.url.encodedPath == "/wiadomosci/5" ->
                     response(request, 200, html, "text/html")
                 else -> response(request, 404, "not found", "text/plain")
@@ -962,9 +970,8 @@ class LibrusMessagesClientTest {
 
         assertTrue(result is LibrusMessagesInboxResult.Success)
         assertEquals(listOf("5-51"), (result as LibrusMessagesInboxResult.Success).messages.map { it.id })
-        assertEquals(1, messageApiCalls)
         assertEquals(0, passwordLogins)
-        assertEquals(1, hits.count { it.endsWith("/Messages") })
+        assertTrue(hits.none { it.endsWith("/Messages") })
         assertEquals(1, hits.count { it == "GET synergia.librus.pl/wiadomosci/5" })
     }
 
@@ -987,8 +994,6 @@ class LibrusMessagesClientTest {
                     response(request, 200, "<html>portal</html>", "text/html")
                 request.url.encodedPath == "/wiadomosci3" ->
                     response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
-                request.url.encodedPath.endsWith("/Messages") ->
-                    response(request, 401, "unauthorized", "application/json")
                 request.url.encodedPath == "/wiadomosci/5" -> {
                     primaryCalls++
                     if (primaryCalls == 1) {
