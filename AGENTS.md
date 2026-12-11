@@ -529,3 +529,11 @@ Do not split, reorder, or replace these steps without updating the contract test
 - Regression tests cover the source-specific endpoint status maps and safe endpoint labels.
 - No real-device verification of this diagnostic format has been performed yet. The next device log is required to attribute the previous `SessionRefresh:401` responses to a traffic source.
 - Release preparation: `0.1.104`, versionCode `106`, tag `v0.1.104`; source branch `main`; release publication pending.
+
+
+### Release 0.1.104 preparation
+
+- Version: `0.1.104`; versionCode: `106`.
+- Source branch: `main`; release tag: `v0.1.104`; target repository: `servitantgit/MojaSkola-releases`.
+- Diagnostic source commit: `7b171a9f591b743889397ded818336c86bb838da`; CI workflow #1472 / run `48787701381` succeeded.
+- Release workflow is responsible for a fresh `assembleDebug testDebugUnitTest`, signed `assembleRelease`, signature verification, SHA-256 generation, and publication to the public releases repository. Publication is not confirmed until that workflow succeeds and the public release assets are verified.
