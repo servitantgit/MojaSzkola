@@ -143,7 +143,10 @@ class LibrusMessagesClient internal constructor(
             diagnostics.logEvent("loadinbox-spa", "exceptionType=$spaExceptionType sessionLost=$spaSessionLost parsedCount=$spaParsedCount")
         }
         try {
-            val payload = apiJson("/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80")
+            val payload = apiJson(
+                "/Messages?alternativeBody=true&changeNewLine=1&getAllTypes=1&page=1&limit=80",
+                retryUnauthorized = false
+            )
             val parsed = LibrusMessageParser.parse(payload, LibrusMessageFolder.INBOX)
             if (parsed.isNotEmpty()) return@synchronized LibrusMessagesInboxResult.Success(parsed, payload)
         } catch (error: Exception) {
@@ -750,7 +753,11 @@ class LibrusMessagesClient internal constructor(
         throw IOException("No Librus API root responded to /Me")
     }
 
-    private fun apiJson(path: String, attempt: Int = 0): kotlinx.serialization.json.JsonElement {
+    private fun apiJson(
+        path: String,
+        attempt: Int = 0,
+        retryUnauthorized: Boolean = true
+    ): kotlinx.serialization.json.JsonElement {
         val root = selectedApiRoot ?: selectApiRoot()
         val urlBuilder = root.newBuilder()
         path.substringBefore("?").removePrefix("/").split("/")
@@ -765,9 +772,9 @@ class LibrusMessagesClient internal constructor(
             throw IOException("Untrusted Librus API path")
         }
         val response = execute(url.toString(), "GET", mapOf("Accept" to "application/json"))
-        if (response.statusCode == 401 && attempt < 1) {
+        if (response.statusCode == 401 && retryUnauthorized && attempt < 1) {
             if (reauthenticate?.invoke() != true) throw IOException("Librus API reauthentication failed")
-            return apiJson(path, attempt + 1)
+            return apiJson(path, attempt + 1, retryUnauthorized = true)
         }
         if (response.statusCode !in 200..299) throw IOException("Librus API request failed: ${response.statusCode}")
         return Json.parseToJsonElement(response.body.orEmpty().ifBlank { "{}" })
