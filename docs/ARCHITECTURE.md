@@ -570,3 +570,8 @@ For the Synergia `/Messages` Inbox-list fallback only, HTTP 401 no longer trigge
 ## 2026-12-11 — bounded recovery for denied Inbox HTML
 
 The Inbox HTML-list path now applies the existing bounded Synergia session recovery when the primary /wiadomosci/5 page responds with HTTP 401/403, login HTML, or access-denied HTML. It performs one recovery (refreshSession(true) first, saved-credential reauthentication only if refresh did not succeed), then retries the primary page once. If recovery fails or the retry remains denied/empty, the existing /wiadomosci fallback is used. This closes the recovery gap observed in device diagnostics without changing Sent, message details, SPA mailbox access, the /Messages 401 policy, bootstrap, cookie handoff, redirects, or the successful-primary HTML optimization. Regression tests cover successful recovery and one-retry exhaustion followed by the fallback. Source commits: 4140705bd8ff0eb1befb8ac0ae1ac24e336c5d39, 910b3638663ebe6c9b9012987424890099eb55c1, 576ad70aa0ae9ecb8a62084fe02d1f6d51ce1fb8; test commit: 5de7aab88b6b587954cab54f2b9cbacaec07a74b. CI and device verification pending.
+
+
+## 2026-12-11 — release 0.1.109 checkpoint
+
+Release `0.1.109` (`versionCode 111`) packages the bounded Inbox HTML access-denied recovery described above. The recovery is limited to one attempt and one retry of `/wiadomosci/5`; the existing `/wiadomosci` fallback remains in place. The `/Messages` Inbox API 401 policy and Sent/detail flows remain unchanged. Unit-test CI passed before the version-only release preparation. Real-device verification is still required.
