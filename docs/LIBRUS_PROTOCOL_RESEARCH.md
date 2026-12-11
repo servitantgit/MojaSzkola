@@ -225,7 +225,7 @@ Only after Steps 1–3, compare these bounded alternatives on a test run:
 - direct `/wiadomosci3` bootstrap with the main cookie jar, as in the independent Python client;
 - current extra AutoLoginToken + cookie-copy + `/nowy/inbox` recovery sequence.
 
-Record whether `Auth/AutoLoginToken` returns 404, a valid JSON token shape, or another response. Never log the token itself. Do not make repeated token requests or add unbounded retries. Do not remove the fallback until a controlled result shows it is unnecessary or harmful.
+Record whether `Auth/AutoLoginToken` returns 404, a valid JSON token shape, or another response. Never log the token itself. Do not make repeated token requests or add unbounded retries. The Gateway `/Messages` route is now retired from the active flow; this differential work is deferred and does not justify restoring it.
 
 ### Step 5 — Keep unrelated routes isolated
 

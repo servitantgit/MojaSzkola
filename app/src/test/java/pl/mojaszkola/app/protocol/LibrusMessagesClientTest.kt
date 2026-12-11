@@ -1046,8 +1046,6 @@ class LibrusMessagesClientTest {
                     response(request, 200, "<html>portal</html>", "text/html")
                 request.url.encodedPath == "/wiadomosci3" ->
                     response(request, 200, "<html><body>Brak dostępu do modułu</body></html>", "text/html")
-                request.url.encodedPath.endsWith("/Messages") ->
-                    response(request, 401, "unauthorized", "application/json")
                 request.url.encodedPath == "/wiadomosci/5" -> {
                     primaryCalls++
                     response(request, 200, "<html><body>Brak dostępu do wiadomości</body></html>", "text/html")
