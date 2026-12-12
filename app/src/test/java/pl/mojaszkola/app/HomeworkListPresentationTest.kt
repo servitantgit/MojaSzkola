@@ -130,4 +130,20 @@ class HomeworkListPresentationTest {
             homeworkForLesson(items, "2026-12-09", "History", 1).map { it.id })
     }
 
+
+    @Test fun separatesSprawdzianyAndKartkowkiAndKeepsLegacyExamInSprawdziany() {
+        val sprawdzian = LibrusHomework("1", "", "", "", "", kind = "sprawdzian")
+        val kartkowka = LibrusHomework("2", "", "", "", "", kind = "kartkowka")
+        val legacyExam = LibrusHomework("3", "", "", "", "", kind = "exam")
+        val homework = LibrusHomework("4", "", "", "", "", kind = "homework")
+
+        assertTrue(matchesHomeworkKind(sprawdzian, "sprawdzian"))
+        assertTrue(matchesHomeworkKind(legacyExam, "sprawdzian"))
+        assertFalse(matchesHomeworkKind(kartkowka, "sprawdzian"))
+        assertTrue(matchesHomeworkKind(kartkowka, "kartkowka"))
+        assertFalse(matchesHomeworkKind(sprawdzian, "kartkowka"))
+        assertTrue(matchesHomeworkKind(homework, "homework"))
+        assertEquals("kartkowka", taskTabForItem(kartkowka))
+        assertEquals("sprawdzian", taskTabForItem(legacyExam))
+    }
 }
