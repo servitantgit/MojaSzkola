@@ -151,10 +151,14 @@ class HomeworkListPresentationTest {
     @Test fun categoryDiagnosticReportsKindsAndUnresolvedCategoriesWithoutTaskContent() {
         val items = listOf(
             LibrusHomework("private-id-1", "Private subject", "Private task text", "2026-12-10", "Private teacher",
-                kind = "kartkowka", category = "Kartkówka"),
+                kind = "kartkowka", category = "Kartkówka", categoryReferenceId = "17",
+                categoryReferenceShape = "object", categoryResolution = "directory-match",
+                categoryDirectoryName = "Kartkówka"),
             LibrusHomework("private-id-2", "Another subject", "Another private text", "2026-12-11", "",
-                kind = "homework", category = ""),
-            LibrusHomework("private-id-3", "", "", "", "", kind = "sprawdzian", category = "Sprawdzian")
+                kind = "homework", category = "", categoryReferenceId = "999",
+                categoryReferenceShape = "numeric-primitive", categoryResolution = "unresolved-id"),
+            LibrusHomework("private-id-3", "", "", "", "", kind = "sprawdzian", category = "Sprawdzian",
+                categoryReferenceShape = "string-primitive", categoryResolution = "literal-label")
         )
 
         val report = buildHomeworkCategoryDiagnostic(items)
@@ -166,6 +170,11 @@ class HomeworkListPresentationTest {
         assertTrue(report.contains("Kartkówka=1"))
         assertTrue(report.contains("(empty/unresolved)=1"))
         assertTrue(report.contains("itemsWithoutCategory=1"))
+        assertTrue(report.contains("categoryReferenceItems=2"))
+        assertTrue(report.contains("object | 17 | directory-match | Kartkówka=1"))
+        assertTrue(report.contains("numeric-primitive | 999 | unresolved-id | (no-directory-match)=1"))
+        assertTrue(report.contains("unresolvedCategoryReferenceItems=1"))
+        assertTrue(report.contains("missingCategoryReferenceItems=0"))
         assertFalse(report.contains("Private subject"))
         assertFalse(report.contains("Private task text"))
         assertFalse(report.contains("Private teacher"))
