@@ -78,6 +78,9 @@
     <string name="attendance_justification_dates">%1$s – %2$s</string>
     <string name="attendance_justification_status">Статус: %1$s</string>
     <string name="attendance_justified_absences">Виправдані відсутності: %1$d</string>
+    <string name="attendance_copy_diagnostic">Скопіювати діагностику виправдань</string>
+    <string name="attendance_diagnostic_privacy_note">Діагностика містить дати й номери уроків, але не дані входу чи імена.</string>
+    <string name="attendance_diagnostic_copied">Діагностику відвідуваності скопійовано</string>
     <string name="plan_today">ПЛАН НА СЬОГОДНІ</string>
     <string name="open_timetable">Відкрити розклад  ↗</string>
     <string name="login_required_sync">Потрібен вхід для синхронізації</string>
