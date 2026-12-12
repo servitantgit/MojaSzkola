@@ -714,4 +714,15 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Added a user-triggered Copy diagnostic action to the Kartkówki filter. It reports cached task totals, counts by normalized kind, counts by resolved category label, and the number of records with empty/unresolved category labels.
 - The report excludes task text, subjects, teacher names, dates, and Librus record IDs. It describes the normalized cache only; it does not expose raw Librus payloads.
 - Implementation commits: `796fe00c77feabbaa9f87ddf6c2c6268d9561cfb` (diagnostic builder), `2b6acc1157eba67a7e840a0e13b01044cca20cf4` (Tasks UI), `0be9c1b0bada7e34f3ac29fa5ff9f4a5682f35fa` (Polish strings), `1bd7ae879a9e0ce02dff6752a15dae6c2cd4e707` (Ukrainian strings), `fb005d39a93e052a1547f60cd31341c936bcb3e6` (privacy regression test), and `7ab335e64ca9901a33cec21240c4b6d17305d01a` (architecture note).
-- CI and real-device validation are pending. This diagnostic is intended as the first live-account evidence before changing the category resolver.
+- Android CI workflow #1671 (run ID `49009865854`) passed for the diagnostic source commit `da5da16b6724b8dba60bcaaff645e310c205eb5c`, including `assembleDebug` and `testDebugUnitTest`. This diagnostic is intended as the first live-account evidence before changing the category resolver. Real-device validation is pending.
+
+
+### Release 0.1.120 preparation (2026-12-12)
+
+- Target: `versionName 0.1.120`, `versionCode 125`, tag `v0.1.120`; source branch `main`; public release repository `servitantgit/MojaSkola-releases`.
+- Previous stable release `v0.1.119` was verified in the public releases repository. Target tag `v0.1.120` was checked before preparation and was not present.
+- Includes the privacy-safe, user-triggered Kartkówki diagnostic described above. The report covers normalized cached data only and excludes task content and personal identifiers.
+- Diagnostic source commit: `da5da16b6724b8dba60bcaaff645e310c205eb5c`; Android CI #1671 (run ID `49009865854`) passed `assembleDebug` and `testDebugUnitTest`.
+- Version bump commit: `f3a4e1b817d04ccc219947eb6cfe2fb24c7b76ab`; changelog commit: `d9b92df5481a7c68fb688756d153687d8e839be0`.
+- Stable publication must use the normal signed release workflow. It must independently run debug build/unit tests, assemble the signed APK, verify APK v2/v3 signature and match the latest public production signer, generate and verify SHA-256, then publish to the public releases repository. Do not announce release until workflow success and public assets are verified.
+- Real-device verification of the diagnostic and Kartkówki category data remains pending; green CI is not live-account validation.
