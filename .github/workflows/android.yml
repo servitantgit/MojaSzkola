@@ -122,14 +122,14 @@ jobs:
           retention-days: 7
 
       - name: Verify public releases repository credential
-        if: steps.release.outputs.publish == 'true' || steps.release.outputs.candidate == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
+        if: steps.release.outputs.publish == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
         env:
           RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
         shell: bash
         run: test -n "$RELEASES_REPO_TOKEN" || { echo "Missing RELEASES_REPO_TOKEN secret with write access to servitantgit/MojaSkola-releases"; exit 1; }
 
       - name: Publish GitHub Release
-        if: steps.release.outputs.publish == 'true' || steps.release.outputs.candidate == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
+        if: steps.release.outputs.publish == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
         uses: softprops/action-gh-release@v2
         with:
           repository: servitantgit/MojaSkola-releases
