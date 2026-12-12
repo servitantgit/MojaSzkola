@@ -95,7 +95,7 @@ class LibrusHomeworkRepositoryTest {
 
         assertEquals(listOf("librus-ex-91", "librus-ex-92"), result.items.map { it.id })
         assertEquals(listOf(1, 2), result.items.map { it.lessonNumber })
-        assertEquals(listOf("exam", "homework"), result.items.map { it.kind })
+        assertEquals(listOf("kartkowka", "homework"), result.items.map { it.kind })
         assertEquals("kartkówka", result.items[0].category)
         assertEquals("Inne", result.items[1].category)
     }
@@ -108,18 +108,20 @@ class LibrusHomeworkRepositoryTest {
                  "Category":{"Id":5},"TimeFrom":"09:45:00"},
                 {"Id":82,"Content":"School trip","Date":"2026-12-09","Category":{"Id":6}},
                 {"Id":83,"Content":"Kartkówka","Date":"2026-12-10","SubjectName":"Mathematics",
-                 "Category":{"Id":5}}
+                 "Category":{"Id":7}}
             ]}""",
             categoriesBody = """{"Categories":[
                 {"Id":5,"Name":"Sprawdzian"},
-                {"Id":6,"Name":"Wycieczka"}
+                {"Id":6,"Name":"Wycieczka"},
+                {"Id":7,"Name":"Kartkówka"}
             ]}"""
         ).load() as LibrusHomeworkResult.Success
 
         assertEquals(1, result.sourceCount)
         assertEquals(listOf("librus-hw-70", "librus-ex-81", "librus-ex-83"), result.items.map { it.id })
-        assertEquals(listOf("homework", "exam", "exam"), result.items.map { it.kind })
+        assertEquals(listOf("homework", "sprawdzian", "kartkowka"), result.items.map { it.kind })
         assertEquals("Sprawdzian", result.items[1].category)
+        assertEquals("Kartkówka", result.items[2].category)
         assertEquals("09:45", result.items[1].time)
         assertEquals("Biology", result.items[1].subject)
     }
