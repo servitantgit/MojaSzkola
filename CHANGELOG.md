@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.113] - 2026-12-12
+
+- Replace the bottom navigation's More destination with Frekwencja and move Settings to the top-bar gear beside the language selector.
+- Preserve the existing account/settings functionality and add the Polish/Ukrainian Frekwencja destination screen.
+- Attendance data retrieval, history, summaries, cache, and synchronization are not included yet; the Frekwencja screen is an explicit placeholder pending live Librus endpoint verification.
+- Bump Android `versionName` to `0.1.113` and `versionCode` to `115`.
+
+## [Unreleased]
+
 ## [0.1.109] - 2026-12-11
 
 - Recover the Synergia session once when the primary Inbox HTML page is denied, then retry `/wiadomosci/5` once before using the existing `/wiadomosci` fallback.
