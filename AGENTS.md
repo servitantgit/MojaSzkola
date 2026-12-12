@@ -576,3 +576,20 @@ Do not split, reorder, or replace these steps without updating the contract test
 ## External Librus protocol research
 
 Before changing login, cookie handling, mailbox bootstrap, messages-domain transport, or recovery, read `docs/LIBRUS_PROTOCOL_RESEARCH.md` in addition to `docs/MAILBOX_HISTORY_AND_FAILURES.md`. The research document compares current independent implementations with the actual Kotlin code and defines privacy-safe device diagnostics. Do not copy code from the AGPL-3.0 `librus_pyapi` project into this repository. Preserve the working HTML Inbox/Sent fallback. Gateway API 2.0 `/Messages` and `/Messages/{id}` are retired from active code; any future reintroduction requires new evidence and focused regression tests.
+
+
+## Mailbox transport decision — HTML-only (2026-12-12)
+
+The current implementation uses the verified Synergia HTML routes only for mailbox list/detail traffic. Read `docs/MAILBOX_HISTORY_AND_FAILURES.md` before any mailbox protocol change.
+
+- Inbox: `/wiadomosci/5` primary; `/wiadomosci` only as fallback.
+- Sent list: `/wiadomosci/6`.
+- Inbox/Sent details: `/wiadomosci/1/5/{id}` and `/wiadomosci/1/6/{id}`.
+- Do not call the separate `wiadomosci.librus.pl/api/...` JSON API, `/wiadomosci2`, `/wiadomosci3`, SPA mailbox path, `Auth/AutoLoginToken`, Messages-host cookie-copy/handoff, `/nowy/inbox`, or the deleted `LibrusMailboxAccessBootstrapper`. These paths produced login/portal redirects or module-unavailable responses in real-device diagnostics and were removed to stop repeated unsuccessful traffic.
+- Do not call Gateway API 2.0 `/Messages` or `/Messages/{id}`; these were separately retired after repeated 401 responses.
+- Keep the second Inbox HTML route as a fallback. Do not remove it merely because the sampled IDs matched the primary route; do not call it after a successful primary response.
+- Keep HTML message details, Sent HTML list, and existing Synergia recipient/compose/reply paths.
+- Keep shared OAuth/session refresh only for bounded recovery after an actual denied Synergia HTML/compose request. Do not run mailbox bootstrap or routine preflight requests.
+- Gateway `/Me` and `/Classes` may still be used by recipient lookup when class IDs are missing; they are not mailbox message-list/detail endpoints. Do not add `Auth/TokenInfo` or `Auth/UserInfo` as mailbox preflight.
+- Reopen a retired route only with a new real-device trace showing valid parseable JSON list and detail responses, no login/portal redirect, and the correct Messages-host cookies attached. External SDK documentation or HTTP 200 alone is insufficient.
+- Add request-absence tests for retired endpoints and keep Inbox primary/fallback, Sent list, both detail routes, and compose/reply regression tests. Run full unit tests and Android build before claiming success. Do not create a release unless explicitly requested.
