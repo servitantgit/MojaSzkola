@@ -132,6 +132,30 @@
       "path": "/HomeWorks/Categories"
     },
     {
+      "id": "attendances",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Attendances"
+    },
+    {
+      "id": "attendance-types",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Attendances/Types"
+    },
+    {
+      "id": "lessons",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Lessons"
+    },
+    {
+      "id": "justifications",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Justifications"
+    },
+    {
       "id": "school-notices",
       "method": "GET",
       "baseUrlId": "gateway",
