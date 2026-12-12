@@ -175,7 +175,7 @@ internal fun SchoolDashboardContent(
 
 @Composable
 private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
-    var showOnlyAbsences by remember(snapshot) { mutableStateOf(false) }
+    var attendanceFilter by remember(snapshot) { mutableStateOf(AttendanceFilter.ALL) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
         if (snapshot == null) {
@@ -197,22 +197,26 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
                     Text(stringResource(R.string.attendance_records_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
-            Card(Modifier.weight(1f).clickable { showOnlyAbsences = !showOnlyAbsences }) {
+            Card(Modifier.weight(1f).clickable { attendanceFilter = if (attendanceFilter == AttendanceFilter.ABSENCES) AttendanceFilter.ALL else AttendanceFilter.ABSENCES }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.absenceCount.toString(), style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.error)
                     Text(stringResource(R.string.attendance_absences_count), style = MaterialTheme.typography.labelSmall)
-                    Text(stringResource(if (showOnlyAbsences) R.string.attendance_filter_active else R.string.attendance_filter_hint),
+                    Text(stringResource(if (attendanceFilter == AttendanceFilter.ABSENCES) R.string.attendance_filter_active else R.string.attendance_filter_hint),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Card(Modifier.weight(1f)) {
+            Card(Modifier.weight(1f).clickable {
+                attendanceFilter = if (attendanceFilter == AttendanceFilter.LATE) AttendanceFilter.ALL else AttendanceFilter.LATE
+            }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.lateCount.toString(), style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.tertiary)
                     Text(stringResource(R.string.attendance_late_count), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(if (attendanceFilter == AttendanceFilter.LATE) R.string.attendance_filter_active else R.string.attendance_filter_hint),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
             Card(Modifier.weight(1f)) {
@@ -223,9 +227,14 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
             }
         }
 
-        val visibleRecords = if (showOnlyAbsences) snapshot.records.filter { it.isPresenceKind == false } else snapshot.records
+        val visibleRecords = filterAttendanceRecords(snapshot.records, attendanceFilter)
         if (visibleRecords.isEmpty()) {
-            Text(stringResource(if (showOnlyAbsences) R.string.attendance_no_absences else R.string.attendance_empty),
+            val emptyMessage = when (attendanceFilter) {
+                AttendanceFilter.ALL -> R.string.attendance_empty
+                AttendanceFilter.ABSENCES -> R.string.attendance_no_absences
+                AttendanceFilter.LATE -> R.string.attendance_no_late
+            }
+            Text(stringResource(emptyMessage),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             visibleRecords.groupBy { it.date }.forEach { (date, recordsForDate) ->
