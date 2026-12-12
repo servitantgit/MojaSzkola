@@ -2140,7 +2140,7 @@ private fun HomeworkContent(
         else -> stringResource(R.string.exams_title)
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MojaSzkolaSectionHeading(stringResource(R.string.homework_and_exams))
+        MojaSzkolaSectionHeading(stringResource(R.string.tasks))
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selectedKind != "homework") {
             OutlinedButton(
