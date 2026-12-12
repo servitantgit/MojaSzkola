@@ -197,7 +197,7 @@ class LibrusMessagesClientTest {
             when {
                 request.url.encodedPath == "/wiadomosci/3/5/88" -> response(request, 200, compose, "text/html")
                 request.url.encodedPath == "/wiadomosci/5" && request.method == "POST" ->
-                    response(request, 200, """<div class="container-background"><p>Wiadomość została wysłана.</p></div>""", "text/html")
+                    response(request, 200, """<div class="container-background"><p>Wiadomość została wysłana.</p></div>""", "text/html")
                 else -> response(request, 404, "not found", "text/plain")
             }
         }
