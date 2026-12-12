@@ -685,3 +685,14 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Frekwencja tabs are no longer in the scrolling page body. Their selected index is held by the dashboard and reset when the active account changes. Summary-card tap behavior and the underlying attendance filters are unchanged.
 - Tasks and Frekwencja now use the same component and presentation. No data, sync, mailbox, or Librus protocol behavior changed.
 - CI workflow #1639, run ID 48973921476, completed successfully; Build debug APK and run unit tests passed. Release/signing steps were skipped because this UI change did not request a release. No real-device visual check or release has been performed.
+
+
+## Tasks: Sprawdziany and Kartkówki separation (2026-12-12)
+
+- The Tasks bottom filter now has four tabs: Homework, Sprawdziany, Kartkówki, and Notices. It uses the existing shared compact bottom filter bar; the six primary navigation destinations are unchanged.
+- Homework remains sourced from HomeWorkAssignments. The separate HomeWorks agenda resolves Category references through HomeWorks/Categories. Classification is based on the resolved Librus category name, not assignment text or date: names containing "kartkow" map to kind "kartkowka"; Sprawdzian, egzamin, dyktando, and the exact category "test" map to kind "sprawdzian". Other lesson-bound agenda records retain the previous Homework classification; unrelated events without a lesson number remain excluded.
+- No endpoint, network request, cache namespace, sync trigger, or account behavior was added. Existing cache entries with legacy kind "exam" remain visible in Sprawdziany until refreshed.
+- Both assessment tabs preserve nearest/farthest sorting and collapsed past items. Home daily summary and timetable lesson indicators include both assessment kinds.
+- Polish and Ukrainian labels were added. Parser and presentation tests cover category-driven classification, distinct tabs, and legacy cache compatibility.
+- Source commits: parser 286d7a0a1c753412e4c9e028bb53e545dc628c36 and 9bc11a2e0aa91cbb5ca24179dab5c0f85dbe0df8; presentation helpers e5bd48f1b33d28d7054601327c17570b881971ad; Tasks screen 6042618c407c5c7211e7c193299a5988e7d01017 and a4d7ca3df954b6da89eaf121145a8a654547f407; bottom tabs acd0aea75736b33380343dbc3828a67854ff7435; Polish/Ukrainian resources 01056718bd5723d9fe23f0a27b6c263efa9c92c9 / 29fc03168579302ad379a784357aae9646675bad; tests a223543e6e06e609c87f0c1ead97b80f72186691, eb2acf78e211b6f97ce907b5b0cb344f54a72328, and 9309a29bf03d763dc30a301b1f8df930429c672c.
+- CI verification for the complete change set: pending. Real-device verification: pending.
