@@ -121,7 +121,7 @@ class LibrusHomeworkRepository(
             val categoryRef = item["Category"] ?: item["category"]
             val categoryObject = categoryRef as? JsonObject
             val categoryId = when (categoryRef) {
-                is JsonPrimitive -> categoryRef.content
+                is JsonPrimitive -> categoryRef.content.takeIf { it.toLongOrNull() != null }.orEmpty()
                 is JsonObject -> categoryRef.string("Id", "id")
                 else -> ""
             }
