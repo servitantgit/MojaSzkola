@@ -64,6 +64,7 @@
     <string name="attendance_filter_active">Pokaż wszystkie</string>
     <string name="attendance_no_absences">Brak zarejestrowanych nieobecności.</string>
     <string name="attendance_no_late">Brak zarejestrowanych spóźnień.</string>
+    <string name="attendance_no_late">Brak zarejestrowanych spóźnień.</string>
     <string name="attendance_late_count">Spóźnienia</string>
     <string name="attendance_other_types_count">Inne typy</string>
     <string name="attendance_unknown_count">Nieznane typy</string>
