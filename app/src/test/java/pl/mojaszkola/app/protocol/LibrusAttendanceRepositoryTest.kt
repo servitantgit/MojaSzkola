@@ -106,6 +106,40 @@ class LibrusAttendanceRepositoryTest {
     }
 
     @Test
+    fun retainsRawJustificationLessonEntriesWhenParserRejectsMalformedLessons() {
+        val result = repository(
+            mapOf(
+                "/gateway/api/2.0/Attendances" to response(
+                    "/Attendances",
+                    """{"Attendances":[]}"""
+                ),
+                "/gateway/api/2.0/Attendances/Types" to response(
+                    "/Attendances/Types",
+                    """{"Types":[]}"""
+                ),
+                "/gateway/api/2.0/Justifications" to response(
+                    "/Justifications",
+                    """{"status":"OK","data":[
+                      {"id":5,"dateFrom":"2026-12-10","dateTo":"2026-12-10","postDate":"2026-12-11",
+                       "justificationStatus":"accept","justifiedAbsences":1,
+                       "lessons":[{"number":2,"date":"2026-12-10"},{"number":3}]}
+                    ]}"""
+                )
+            )
+        ).load() as LibrusAttendanceResult.Success
+
+        val justification = result.snapshot.justifications.single()
+        assertEquals(2, justification.rawLessonsCount)
+        assertEquals(1, justification.lessons.size)
+        assertEquals(2, justification.rawLessonEntries.size)
+        assertTrue(justification.rawLessonEntries[1].contains("\"number\":3"))
+        assertEquals(1, result.snapshot.justificationsRawItemCount)
+        assertEquals(200, result.snapshot.justificationsHttpStatus)
+        assertEquals(1, result.snapshot.justificationsRawItems.size)
+        assertTrue(result.snapshot.justificationsRawItems.single().contains("rawLessonsCount=2"))
+    }
+
+    @Test
     fun reusesFreshTypeAndLessonLookupsWithoutExtraDirectoryRequests() {
         val cache = FakeCache().apply {
             snapshot = LibrusAttendanceSnapshot(
