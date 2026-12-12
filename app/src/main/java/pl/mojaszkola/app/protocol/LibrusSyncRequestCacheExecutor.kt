@@ -212,6 +212,7 @@ internal class LibrusSyncNetworkRequestTracker {
     private companion object {
         const val TAG = "LibrusSyncNetwork"
         val SAFE_PATHS = mapOf(
+            "attendances/types" to "AttendanceTypes",
             "homeworks/categories" to "HomeworkCategories",
             "grades/categories" to "GradesCategories",
             "pointgrades/categories" to "PointGradesCategories",
