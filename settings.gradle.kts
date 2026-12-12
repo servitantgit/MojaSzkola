@@ -10,13 +10,16 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        mavenCentral()
-        // Fallback mirror for Maven Central artifacts used by Android Lint.
-        // Keep Maven Central first; Gradle falls back here when Central cannot serve an artifact.
-        // This is especially important for the AGP-provided androidLintTool configuration.
+        // Resolve Maven Central artifacts from a mirror first. Gradle sticks to the repository
+        // that supplied module metadata, so a mirror placed after Maven Central cannot rescue
+        // a missing JAR from that same module.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         maven {
             url = uri("https://maven.wso2.org/nexus/content/repositories/central/")
         }
+        mavenCentral()
     }
 }
 
