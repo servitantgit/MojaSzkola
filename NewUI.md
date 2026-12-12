@@ -575,4 +575,4 @@ Implementation update — 2026-12-12 (source-level; real-account verification pe
 - Type metadata is reused for 24 hours, and resolved lesson-to-subject mappings are reused from the attendance snapshot. Unknown/new lesson IDs trigger the directory lookup.
 - Percentages remain intentionally omitted because Librus may omit attendance records for whole subjects.
 - Unit tests cover parsing, type classification, subject resolution, optional justifications, cache fallback, and lookup reuse. CI run #1573 passed for the 24-hour lookup cache.
-- The code has not yet been validated against the user's live Librus account. A signed `0.1.114-rc.1` candidate is built separately through GitHub Actions; production release is blocked until real-device verification succeeds.
+- The code has not yet been validated against the user's live Librus account. The signed `0.1.114-rc.1` candidate is available as Actions artifact `mojaszkola-signed-candidate-0.1.114-rc.1` from run #1578. It passed CI and signature verification; production release remains blocked until real-device verification succeeds.
