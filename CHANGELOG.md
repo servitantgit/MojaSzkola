@@ -6,7 +6,7 @@
 - Add parent-submitted justification status when the separate Justifications endpoint is available.
 - Include attendance in the shared account sync and encrypted account-scoped cache; reuse type metadata for 24 hours and retain resolved lesson/subject mappings.
 - Do not calculate attendance percentages or guess the meaning of unknown school-specific types.
-- This is a signed release candidate for real-account validation, not a production release.
+- This entry is for the signed release candidate intended for real-account validation; it is not a production release.
 - Bump Android `versionName` to `0.1.114-rc.1` and `versionCode` to `116`.
 
 ## [0.1.113] - 2026-12-12
