@@ -6,7 +6,7 @@
 - Add parent-submitted justification status when the separate Justifications endpoint is available.
 - Include attendance in the shared account sync and encrypted account-scoped cache; reuse type metadata for 24 hours and retain resolved lesson/subject mappings.
 - Do not calculate attendance percentages or guess the meaning of unknown school-specific types.
-- Initial candidate attempt #1578 was superseded because its jarsigner check did not validate Android APK v2/v3 signing; a new apksigner-verified candidate is required before device testing.
+- Candidate #1581's v2 signature and signer fingerprint were manually verified against the current public APK; a parser bug prevented the workflow from enforcing the fingerprint comparison. The parser is fixed and the candidate is being rebuilt for an enforced check before device testing.
 - Bump Android `versionName` to `0.1.114-rc.1` and `versionCode` to `116`.
 
 ## [0.1.113] - 2026-12-12
