@@ -72,6 +72,10 @@
     <string name="attendance_lesson_number">Lekcja %1$d</string>
     <string name="attendance_lesson_unknown">Lekcja</string>
     <string name="attendance_unknown_type">Nieznany typ frekwencji</string>
+    <string name="attendance_tab_all">Wszystkie</string>
+    <string name="attendance_tab_absences">Nieobecności</string>
+    <string name="attendance_tab_late">Spóźnienia</string>
+    <string name="attendance_justification_lessons_not_provided">Librus nie udostępnił szczegółowej listy lekcji dla tego usprawiedliwienia.</string>
     <string name="attendance_justifications">Usprawiedliwienia</string>
     <string name="attendance_justifications_unavailable">Dane o usprawiedliwieniach są niedostępne.</string>
     <string name="attendance_no_justifications">Brak zapisanych usprawiedliwień.</string>
