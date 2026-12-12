@@ -623,3 +623,12 @@ The attendance data path is implemented as a read-only account-scoped module:
 - `IsPresenceKind` comes from Librus data, never hard-coded IDs. Unknown school-defined types remain unknown. No attendance percentage is calculated because the source may omit lessons/subjects.
 - Justifications are optional and read-only. Their message text and identifiers are not written to diagnostics.
 - The implementation is source-level until a signed candidate has been tested on the user's real Librus account. Do not call the module production-verified or publish the production release before that device check.
+
+
+## 2026-12-12 — Automatic sync freshness checkpoints
+
+- Startup restoration and Activity resume both check the active account through the shared `refreshActiveAccountIfDue` coordinator.
+- Dashboard tab navigation is an additional checkpoint: changing tabs invokes the same timestamp-gated coordinator, including for single-account installations.
+- Tab navigation does not force synchronization. The persisted successful full-sync timestamp still controls the 30-minute threshold, and the per-account lock/cooldown prevents duplicate requests.
+- The UI continues to render the account-scoped cache immediately; successful sync reloads the cache into the dashboard, while failures leave the displayed cache intact.
+- Implementation commit: `6cfa226683f6139928e24e012491b63f5036e692`. CI and real-device validation are pending.
