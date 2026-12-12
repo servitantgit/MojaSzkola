@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.116] - 2026-12-12
+
+- Hide network/HTTP request diagnostics and synchronization diagnostic panels from the normal Settings interface.
+- Retain the diagnostic ring buffer, collection logic, models, and rendering component in source for possible future reactivation.
+- Keep the separate Frekwencja justification diagnostic copy action available.
+
 ## [0.1.115] - 2026-12-12
 
 - Add an explicit copyable Frekwencja diagnostic comparing raw Librus Justifications item/lesson counts with parsed records.
