@@ -333,28 +333,28 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
 internal fun buildAttendanceJustificationDiagnostic(snapshot: LibrusAttendanceSnapshot): String =
     buildString {
         appendLine("MojaSzkola attendance / justifications diagnostic")
-        appendLine("attendanceRecords=\${snapshot.records.size}")
-        appendLine("absenceRecords=\${snapshot.absenceCount}")
+        appendLine("attendanceRecords=${snapshot.records.size}")
+        appendLine("absenceRecords=${snapshot.absenceCount}")
         appendLine("absenceRecordsByDateAndLesson:")
         snapshot.records
             .filter { it.isPresenceKind == false }
             .sortedWith(compareBy({ it.date }, { it.lessonNo ?: Int.MAX_VALUE }))
             .forEach { record ->
-                appendLine("  date=\${record.date}; lessonNo=\${record.lessonNo ?: "null"}; type=\${record.typeName ?: "unknown"}; typeId=\${record.typeId}")
+                appendLine("  date=${record.date}; lessonNo=${record.lessonNo ?: "null"}; type=${record.typeName ?: "unknown"}; typeId=${record.typeId}")
             }
         appendLine()
-        appendLine("justificationsAvailable=\${snapshot.justificationsAvailable}")
-        appendLine("justificationsHttpStatus=\${snapshot.justificationsHttpStatus ?: "null"}")
-        appendLine("justificationsResponseContentType=\${snapshot.justificationsResponseContentType ?: "null"}")
-        appendLine("justificationsRawItemCount=\${snapshot.justificationsRawItemCount}")
-        appendLine("justificationsParsedItemCount=\${snapshot.justifications.size}")
+        appendLine("justificationsAvailable=${snapshot.justificationsAvailable}")
+        appendLine("justificationsHttpStatus=${snapshot.justificationsHttpStatus ?: "null"}")
+        appendLine("justificationsResponseContentType=${snapshot.justificationsResponseContentType ?: "null"}")
+        appendLine("justificationsRawItemCount=${snapshot.justificationsRawItemCount}")
+        appendLine("justificationsParsedItemCount=${snapshot.justifications.size}")
         appendLine("parsedJustifications:")
         snapshot.justifications.forEach { item ->
-            appendLine("  id=\${item.id}; dateFrom=\${item.dateFrom}; dateTo=\${item.dateTo}; postDate=\${item.postDate}; " +
-                "status=\${item.status}; justifiedAbsences=\${item.justifiedAbsences ?: "null"}; " +
-                "rawLessonsCount=\${item.rawLessonsCount}; parsedLessonsCount=\${item.lessons.size}")
+            appendLine("  id=${item.id}; dateFrom=${item.dateFrom}; dateTo=${item.dateTo}; postDate=${item.postDate}; " +
+                "status=${item.status}; justifiedAbsences=${item.justifiedAbsences ?: "null"}; " +
+                "rawLessonsCount=${item.rawLessonsCount}; parsedLessonsCount=${item.lessons.size}")
             item.lessons.forEach { lesson ->
-                appendLine("    parsedLesson date=\${lesson.date}; number=\${lesson.number ?: "null"}")
+                appendLine("    parsedLesson date=${lesson.date}; number=${lesson.number ?: "null"}")
             }
             item.rawLessonEntries.forEachIndexed { index, raw ->
                 appendLine("    rawLesson[$index]=$raw")
