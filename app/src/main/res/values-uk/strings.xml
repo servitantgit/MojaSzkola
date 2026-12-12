@@ -63,6 +63,7 @@
     <string name="attendance_filter_hint">Торкніться, щоб відфільтрувати</string>
     <string name="attendance_filter_active">Показати всі записи</string>
     <string name="attendance_no_absences">Зафіксованих відсутностей немає.</string>
+    <string name="attendance_no_late">Зафіксованих запізнень немає.</string>
     <string name="attendance_late_count">Запізнення</string>
     <string name="attendance_other_types_count">Інші типи</string>
     <string name="attendance_unknown_count">Невідомі типи</string>
