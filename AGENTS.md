@@ -738,3 +738,13 @@ Stable release trigger for `0.1.120`: this main-branch documentation commit inte
 - Clearly disclose in the UI that the copied report contains task details and may include personal information; the user should review it before sharing.
 - Never include account credentials, cookies, access/refresh tokens, student/account identifiers, or raw Librus response bodies. Escape line breaks and backslashes in field values so one task cannot corrupt the report structure.
 - Existing cached `LibrusHomework` records remain compatible through default values for the added diagnostic-only fields. Do not change classification rules based only on diagnostic metadata; use observed live data first.
+
+
+### Release 0.1.121 preparation (2026-12-12)
+
+- Target: `versionName 0.1.121`, `versionCode 126`, tag `v0.1.121`; source branch `main`; public release repository `servitantgit/MojaSkola-releases`.
+- Previous public stable release verified: `v0.1.120`; target tag `v0.1.121` must be checked before triggering publication.
+- Includes the expanded user-triggered Kartkówki diagnostic with per-task details and an explicit privacy disclosure. Classification behavior is unchanged.
+- Complete diagnostic source commit: `d07ce08e0f3a8965133e7f0e1ab5661aaf64bb13`; Android CI #1700 (run ID `49025231693`) passed the build and full unit-test job.
+- Real-device/live-account verification remains pending; do not describe green CI as live Librus validation.
+- The stable release workflow must independently run debug build/unit tests, assemble the signed release APK, verify v2/v3 signature and match the latest public production signer, generate and verify SHA-256, then publish the APK and checksum to the public releases repository. Announce success only after verifying the public release page and both assets.
