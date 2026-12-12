@@ -25,7 +25,8 @@ data class LibrusAttendanceRecord(
     val typeId: String,
     val typeName: String?,
     val isPresenceKind: Boolean?,
-    val subject: String?
+    val subject: String?,
+    val lessonId: String = ""
 )
 
 @Serializable
@@ -50,7 +51,8 @@ data class LibrusAttendanceSnapshot(
     val records: List<LibrusAttendanceRecord>,
     val types: List<LibrusAttendanceType>,
     val justifications: List<LibrusAttendanceJustification>,
-    val justificationsAvailable: Boolean
+    val justificationsAvailable: Boolean,
+    val typesFetchedAtEpochMillis: Long = 0L
 ) {
     val absenceCount: Int get() = records.count { it.isPresenceKind == false }
     val presenceKindCount: Int get() = records.count { it.isPresenceKind == true }
@@ -71,18 +73,20 @@ interface LibrusAttendanceCache {
 }
 
 /**
- * Read-only attendance reader. Attendance type metadata is mandatory: the app must
- * never guess whether a school-specific type represents presence or absence.
- * Lessons and Subjects resolve the subject attached to each attendance record.
- * Justifications are optional and are kept separate from the attendance marks.
+ * Read-only attendance reader. School-defined type metadata is cached for 24 hours.
+ * Lesson-to-subject mappings are reused from the account snapshot and only missing
+ * lesson IDs trigger a Lessons/Subjects directory lookup. Justifications remain optional.
  */
 class LibrusAttendanceRepository(
     private val requestFactory: ProtocolRequestFactory,
     private val executor: LibrusAuthenticationExecutor,
     private val cache: LibrusAttendanceCache,
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     fun load(): LibrusAttendanceResult {
+        val cached = runCatching { cache.read() }.getOrNull()
+        val now = clock()
         val attendanceResponse = executeRequired(ATTENDANCES_ENDPOINT)
             ?: return cachedOrUnavailable()
         when {
@@ -100,27 +104,52 @@ class LibrusAttendanceRepository(
         val attendanceRoot = parseRoot(attendanceResponse.body) ?: return LibrusAttendanceResult.Unknown
         val rawRecords = collection(attendanceRoot, "Attendances") ?: return LibrusAttendanceResult.Unknown
 
-        val typesResponse = executeRequired(TYPES_ENDPOINT) ?: return cachedOrUnavailable()
-        when {
-            typesResponse.statusCode == 401 ->
-                return if (isInsufficientScopes(typesResponse)) LibrusAttendanceResult.Unknown
-                else LibrusAttendanceResult.Unauthorized
-            typesResponse.statusCode == 403 -> return LibrusAttendanceResult.Forbidden
-            typesResponse.statusCode == 429 || typesResponse.statusCode in 500..599 ->
-                return cachedOrUnavailable()
-            typesResponse.statusCode !in 200..299 -> return LibrusAttendanceResult.Unknown
-            !isJson(typesResponse.contentType) || typesResponse.body.isNullOrBlank() ->
-                return LibrusAttendanceResult.Unknown
+        val cachedTypesFresh = cached != null &&
+            cached.typesFetchedAtEpochMillis > 0L &&
+            now >= cached.typesFetchedAtEpochMillis &&
+            now - cached.typesFetchedAtEpochMillis < LOOKUP_CACHE_TTL_MILLIS
+        val types: List<LibrusAttendanceType>
+        val typesFetchedAt: Long
+        if (cachedTypesFresh) {
+            types = cached!!.types
+            typesFetchedAt = cached.typesFetchedAtEpochMillis
+        } else {
+            val typesResponse = executeRequired(TYPES_ENDPOINT) ?: return cachedOrUnavailable()
+            when {
+                typesResponse.statusCode == 401 ->
+                    return if (isInsufficientScopes(typesResponse)) LibrusAttendanceResult.Unknown
+                    else LibrusAttendanceResult.Unauthorized
+                typesResponse.statusCode == 403 -> return LibrusAttendanceResult.Forbidden
+                typesResponse.statusCode == 429 || typesResponse.statusCode in 500..599 ->
+                    return cachedOrUnavailable()
+                typesResponse.statusCode !in 200..299 -> return LibrusAttendanceResult.Unknown
+                !isJson(typesResponse.contentType) || typesResponse.body.isNullOrBlank() ->
+                    return LibrusAttendanceResult.Unknown
+            }
+            val typesRoot = parseRoot(typesResponse.body) ?: return LibrusAttendanceResult.Unknown
+            val rawTypes = collection(typesRoot, "Types") ?: return LibrusAttendanceResult.Unknown
+            types = rawTypes.mapNotNull(::parseType)
+            if (rawTypes.isNotEmpty() && types.isEmpty()) return LibrusAttendanceResult.Unknown
+            if (rawRecords.isNotEmpty() && types.isEmpty()) return cachedOrUnavailable()
+            typesFetchedAt = now
         }
-        val typesRoot = parseRoot(typesResponse.body) ?: return LibrusAttendanceResult.Unknown
-        val rawTypes = collection(typesRoot, "Types") ?: return LibrusAttendanceResult.Unknown
-        val types = rawTypes.mapNotNull(::parseType)
-        if (rawTypes.isNotEmpty() && types.isEmpty()) return LibrusAttendanceResult.Unknown
-        if (rawRecords.isNotEmpty() && types.isEmpty()) return cachedOrUnavailable()
 
+        val cachedSubjectsByLesson = cached?.records.orEmpty().mapNotNull { record ->
+            if (record.lessonId.isBlank() || record.subject.isNullOrBlank()) null
+            else record.lessonId to record.subject
+        }.toMap()
+        val currentLessonIds = rawRecords.mapNotNull { (it as? JsonObject)?.referenceId("Lesson") }
+            .filter(String::isNotBlank).toSet()
+        val missingLessonIds = currentLessonIds - cachedSubjectsByLesson.keys
+        val freshLessonSubjectIds = if (missingLessonIds.isEmpty()) emptyMap()
+            else loadLessonSubjects(missingLessonIds)
+        val freshSubjectNames = if (freshLessonSubjectIds.isEmpty()) emptyMap()
+            else loadSubjects()
+        val freshSubjectsByLesson = freshLessonSubjectIds.mapNotNull { (lessonId, subjectId) ->
+            freshSubjectNames[subjectId]?.let { lessonId to it }
+        }.toMap()
+        val subjectsByLesson = cachedSubjectsByLesson + freshSubjectsByLesson
         val typeById = types.associateBy { it.id }
-        val lessonSubjects = loadLessonSubjects(rawRecords)
-        val subjects = if (lessonSubjects.values.any { it.isNotBlank() }) loadSubjects() else emptyMap()
         val records = rawRecords.mapIndexedNotNull { index, element ->
             val item = element as? JsonObject ?: return@mapIndexedNotNull null
             val date = item.string("Date") ?: return@mapIndexedNotNull null
@@ -128,7 +157,6 @@ class LibrusAttendanceRepository(
             val typeId = item.referenceId("Type") ?: return@mapIndexedNotNull null
             val lessonNo = item.string("LessonNo")?.toIntOrNull()
             val type = typeById[typeId]
-            val subjectId = lessonSubjects[lessonId]
             LibrusAttendanceRecord(
                 id = item.string("Id")?.takeIf(String::isNotBlank)
                     ?: "$date:${lessonNo ?: 0}:$lessonId:$typeId:$index",
@@ -138,7 +166,8 @@ class LibrusAttendanceRepository(
                 typeId = typeId,
                 typeName = type?.name,
                 isPresenceKind = type?.isPresenceKind,
-                subject = subjectId?.let(subjects::get)
+                subject = subjectsByLesson[lessonId],
+                lessonId = lessonId
             )
         }
         if (rawRecords.isNotEmpty() && records.isEmpty()) return LibrusAttendanceResult.Unknown
@@ -149,7 +178,8 @@ class LibrusAttendanceRepository(
                 .thenBy { it.lessonNo ?: Int.MAX_VALUE }),
             types = types.sortedBy { it.name.lowercase() },
             justifications = justifications.sortedByDescending { it.postDate },
-            justificationsAvailable = justificationsAvailable
+            justificationsAvailable = justificationsAvailable,
+            typesFetchedAtEpochMillis = typesFetchedAt
         )
         return try {
             cache.write(snapshot)
@@ -159,9 +189,7 @@ class LibrusAttendanceRepository(
         }
     }
 
-    private fun loadLessonSubjects(records: List<JsonElement>): Map<String, String> {
-        val lessonIds = records.mapNotNull { (it as? JsonObject)?.referenceId("Lesson") }
-            .filter(String::isNotBlank).toSet()
+    private fun loadLessonSubjects(lessonIds: Set<String>): Map<String, String> {
         if (lessonIds.isEmpty()) return emptyMap()
         val response = executeOptional(LESSONS_ENDPOINT) ?: return emptyMap()
         if (response.statusCode !in 200..299 || !isJson(response.contentType)) return emptyMap()
@@ -190,12 +218,15 @@ class LibrusAttendanceRepository(
     }
 
     private fun loadJustifications(): Pair<List<LibrusAttendanceJustification>, Boolean> {
-        val response = executeOptional(JUSTIFICATIONS_ENDPOINT) ?: return emptyList<LibrusAttendanceJustification>() to false
+        val response = executeOptional(JUSTIFICATIONS_ENDPOINT)
+            ?: return emptyList<LibrusAttendanceJustification>() to false
         if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
             return emptyList<LibrusAttendanceJustification>() to false
         }
-        val root = response.body?.let(::parseRoot) ?: return emptyList<LibrusAttendanceJustification>() to false
-        val items = collection(root, "data") ?: return emptyList<LibrusAttendanceJustification>() to false
+        val root = response.body?.let(::parseRoot)
+            ?: return emptyList<LibrusAttendanceJustification>() to false
+        val items = collection(root, "data")
+            ?: return emptyList<LibrusAttendanceJustification>() to false
         val parsed = items.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
             val id = item.string("id") ?: return@mapNotNull null
@@ -288,6 +319,7 @@ class LibrusAttendanceRepository(
         const val LESSONS_ENDPOINT = "lessons"
         const val SUBJECTS_ENDPOINT = "subjects"
         const val JUSTIFICATIONS_ENDPOINT = "justifications"
+        const val LOOKUP_CACHE_TTL_MILLIS = 24 * 60 * 60 * 1000L
     }
 }
 

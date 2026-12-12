@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibrusAttendanceRepositoryTest {
+    private val now = 1_800_000_000_000L
     private val catalog = ProtocolCatalogValidator().validate(
         """
         {
@@ -35,12 +36,15 @@ class LibrusAttendanceRepositoryTest {
     private fun repository(
         responses: Map<String, LibrusAuthenticationHttpResponse>,
         cache: FakeCache = FakeCache(),
-        failure: IOException? = null
+        failure: IOException? = null,
+        clock: () -> Long = { now },
+        calls: MutableList<String>? = null
     ) = LibrusAttendanceRepository(factory, LibrusAuthenticationExecutor { request: Request ->
+        calls?.add(request.url.encodedPath)
         failure?.let { throw it }
         responses[request.url.encodedPath]
             ?: LibrusAuthenticationHttpResponse(404, null, null, null, request.url)
-    }, cache)
+    }, cache, clock = clock)
 
     @Test
     fun parsesAttendanceTypesSubjectsAndJustificationsWithoutHardCodedTypeIds() {
@@ -96,7 +100,47 @@ class LibrusAttendanceRepositoryTest {
         assertEquals(1, result.snapshot.presenceKindCount)
         assertEquals("accept", result.snapshot.justifications.single().status)
         assertTrue(result.snapshot.justificationsAvailable)
+        assertEquals(now, result.snapshot.typesFetchedAtEpochMillis)
         assertEquals(result.snapshot, cache.snapshot)
+    }
+
+    @Test
+    fun reusesFreshTypeAndLessonLookupsWithoutExtraDirectoryRequests() {
+        val cache = FakeCache().apply {
+            snapshot = LibrusAttendanceSnapshot(
+                records = listOf(
+                    LibrusAttendanceRecord(
+                        id = "old", date = "2026-12-10", lessonNo = 2, semester = "1",
+                        typeId = "1", typeName = "Nieobecność", isPresenceKind = false,
+                        subject = "Matematyka", lessonId = "41999"
+                    )
+                ),
+                types = listOf(LibrusAttendanceType("1", "Nieobecność", false)),
+                justifications = emptyList(),
+                justificationsAvailable = true,
+                typesFetchedAtEpochMillis = now
+            )
+        }
+        val calls = mutableListOf<String>()
+        val result = repository(
+            mapOf(
+                "/gateway/api/2.0/Attendances" to response(
+                    "/Attendances",
+                    """{"Attendances":[{"Id":"t2","Lesson":{"Id":"41999"},"LessonNo":2,"Date":"2026-12-11","Type":{"Id":1}}]}"""
+                ),
+                "/gateway/api/2.0/Justifications" to LibrusAuthenticationHttpResponse(
+                    403, null, "application/json", null, factory.create("justifications").url
+                )
+            ),
+            cache = cache,
+            clock = { now + 60_000L },
+            calls = calls
+        ).load() as LibrusAttendanceResult.Success
+
+        assertEquals(listOf("/gateway/api/2.0/Attendances", "/gateway/api/2.0/Justifications"), calls)
+        assertEquals("Matematyka", result.snapshot.records.single().subject)
+        assertEquals("41999", result.snapshot.records.single().lessonId)
+        assertEquals(now, result.snapshot.typesFetchedAtEpochMillis)
     }
 
     @Test
@@ -181,10 +225,11 @@ class LibrusAttendanceRepositoryTest {
     )
 
     private fun sampleSnapshot() = LibrusAttendanceSnapshot(
-        records = listOf(LibrusAttendanceRecord("t1", "2026-12-10", 2, "1", "1", "Nieobecność", false, "Matematyka")),
+        records = listOf(LibrusAttendanceRecord("t1", "2026-12-10", 2, "1", "1", "Nieobecność", false, "Matematyka", "41999")),
         types = listOf(LibrusAttendanceType("1", "Nieobecność", false)),
         justifications = emptyList(),
-        justificationsAvailable = true
+        justificationsAvailable = true,
+        typesFetchedAtEpochMillis = now
     )
 
     private class FakeCache : LibrusAttendanceCache {
