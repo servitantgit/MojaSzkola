@@ -28,6 +28,10 @@ import pl.mojaszkola.app.protocol.LibrusGradesCacheSnapshot
 import pl.mojaszkola.app.protocol.LibrusHomeworkCache
 import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusHomeworkResult
+import pl.mojaszkola.app.protocol.LibrusAttendanceRepository
+import pl.mojaszkola.app.protocol.LibrusAttendanceCache
+import pl.mojaszkola.app.protocol.LibrusAttendanceResult
+import pl.mojaszkola.app.protocol.LibrusAttendanceSnapshot
 import pl.mojaszkola.app.protocol.LibrusSchoolNoticesRepository
 import pl.mojaszkola.app.protocol.LibrusSchoolNoticesCache
 import pl.mojaszkola.app.protocol.LibrusSchoolNoticesResult
@@ -98,7 +102,8 @@ data class CachedLibrusDashboard(
     val timetable: LibrusTimetableWeek?,
     val grades: List<pl.mojaszkola.app.protocol.LibrusGrade>?,
     val homework: List<pl.mojaszkola.app.protocol.LibrusHomework>?,
-    val announcements: List<LibrusSchoolNotice>?
+    val announcements: List<LibrusSchoolNotice>?,
+    val attendance: LibrusAttendanceSnapshot?
 )
 
 /** Application-scoped dependencies. Network operations run on a background dispatcher. */
@@ -152,7 +157,8 @@ class AppContainer(
     /** Last successful cache write for each dashboard module, isolated to the selected account. */
     fun dashboardFreshness(accountId: String?, weekStart: String): Map<String, Long?> {
         val modules = listOf("profile" to "current", "class" to "current", "timetable" to weekStart,
-            "grades" to "current", "homework" to "current", "announcements" to "current")
+            "grades" to "current", "homework" to "current", "announcements" to "current",
+            "attendance" to "current")
         val cache = accountId?.let { accountScopedModuleCache(LibrusAccountId.fromValue(it)) }
         return modules.associate { (module, key) ->
             module to if (cache == null) moduleCache.updatedAt(module, key) else cache.updatedAt(module, key)
@@ -747,7 +753,8 @@ class AppContainer(
             timetable = read("timetable", weekStart) { Json.decodeFromString<LibrusTimetableWeek>(it) },
             grades = gradesSnapshot?.grades,
             homework = read("homework", "current") { Json.decodeFromString<List<pl.mojaszkola.app.protocol.LibrusHomework>>(it) },
-            announcements = read("announcements", "current") { Json.decodeFromString<List<LibrusSchoolNotice>>(it) }
+            announcements = read("announcements", "current") { Json.decodeFromString<List<LibrusSchoolNotice>>(it) },
+            attendance = read("attendance", "current") { Json.decodeFromString<LibrusAttendanceSnapshot>(it) }
         )
     }
 
@@ -824,6 +831,25 @@ class AppContainer(
             }
         }
         return LibrusSchoolNoticesRepository(pair.second, accountExecutor(id), noticesCache).load()
+    }
+
+    /** Loads attendance records and school-defined type metadata into the encrypted account cache. */
+    fun loadLibrusAttendance(accountId: String): LibrusAttendanceResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
+            return LibrusAttendanceResult.Unknown
+        } ?: return LibrusAttendanceResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val attendanceCache = object : LibrusAttendanceCache {
+            override fun read(): LibrusAttendanceSnapshot? = cache.read("attendance", "current")?.let {
+                runCatching { Json.decodeFromString<LibrusAttendanceSnapshot>(it) }
+                    .getOrElse { cache.delete("attendance", "current"); null }
+            }
+            override fun write(snapshot: LibrusAttendanceSnapshot) {
+                cache.save("attendance", "current", Json.encodeToString(snapshot))
+            }
+        }
+        return LibrusAttendanceRepository(pair.second, accountExecutor(id), attendanceCache).load()
     }
 
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
@@ -1339,12 +1365,33 @@ class AppContainer(
                 transientFailure = true
             }
         }
+        when (val attendanceResult = loadLibrusAttendance(accountId)) {
+            is LibrusAttendanceResult.Success -> {
+                successfulModules++
+                if (attendanceResult.fromCache) {
+                    record("Відвідуваність", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
+            }
+            LibrusAttendanceResult.Unauthorized -> return handleUnauthorized("Відвідуваність")
+            LibrusAttendanceResult.Forbidden -> {
+                record("Відвідуваність", SyncDiagnosticCodes.ACCESS_FORBIDDEN)
+            }
+            LibrusAttendanceResult.Unavailable -> {
+                record("Відвідуваність", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                transientFailure = true
+            }
+            LibrusAttendanceResult.Unknown -> {
+                record("Відвідуваність", SyncDiagnosticCodes.INVALID_RESPONSE)
+                transientFailure = true
+            }
+        }
         if (transientFailure && successfulModules > 0) {
             record("Синхронізація", SyncDiagnosticCodes.PARTIAL_SYNC)
         }
         if (transientFailure) return AccountSyncOutcome.Unavailable
 
-        // This timestamp represents the complete six-module dashboard sync only.
+        // This timestamp represents the complete seven-module dashboard sync only.
         // Independent module and timetable-only refreshes return before reaching here.
         recordSuccessfulFullSync(accountId)
         return AccountSyncOutcome.Updated

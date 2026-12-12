@@ -80,6 +80,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusAttendanceSnapshot
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.LibrusMailboxRingBuffer
@@ -121,6 +122,7 @@ internal fun SchoolDashboardContent(
     grades: List<LibrusGrade>, gradesLoading: Boolean, gradesStatus: String?,
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     announcements: List<LibrusSchoolNotice>, announcementsStatus: String?,
+    attendance: LibrusAttendanceSnapshot?,
     profileStatus: String?, classStatus: String?,
     classMetadata: pl.mojaszkola.app.protocol.LibrusClassMetadata?,
     dashboardFreshness: Map<String, Long?>,
@@ -161,7 +163,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> FrekwencjaContent()
+            4 -> FrekwencjaContent(attendance)
             5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
             6 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
@@ -172,17 +174,125 @@ internal fun SchoolDashboardContent(
 }
 
 @Composable
-private fun FrekwencjaContent() {
+private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.attendance_not_loaded), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.attendance_research_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (snapshot == null) {
+            Card(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.attendance_not_loaded),
+                    modifier = Modifier.padding(20.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            return@Column
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(Modifier.weight(1f)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(snapshot.records.size.toString(), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.attendance_records_count), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Card(Modifier.weight(1f)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(snapshot.absenceCount.toString(), style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.attendance_absences_count), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(Modifier.weight(1f)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(snapshot.presenceKindCount.toString(), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.attendance_presence_count), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Card(Modifier.weight(1f)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(snapshot.unknownTypeCount.toString(), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.attendance_unknown_count), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
+        if (snapshot.records.isEmpty()) {
+            Text(stringResource(R.string.attendance_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            snapshot.records.forEach { record ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            record.subject ?: stringResource(R.string.attendance_unknown_subject),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        val lessonLabel = record.lessonNo?.let {
+                            stringResource(R.string.attendance_lesson_number, it)
+                        } ?: stringResource(R.string.attendance_lesson_unknown)
+                        Text(
+                            "${formatAttendanceDate(record.date)} · $lessonLabel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            record.typeName ?: stringResource(R.string.attendance_unknown_type),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (record.isPresenceKind == false) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        MojaSzkolaSectionHeading(stringResource(R.string.attendance_justifications))
+        when {
+            !snapshot.justificationsAvailable -> Text(
+                stringResource(R.string.attendance_justifications_unavailable),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            snapshot.justifications.isEmpty() -> Text(
+                stringResource(R.string.attendance_no_justifications),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            else -> snapshot.justifications.forEach { justification ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(
+                                R.string.attendance_justification_dates,
+                                formatAttendanceDate(justification.dateFrom),
+                                formatAttendanceDate(justification.dateTo)
+                            ),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        if (justification.status.isNotBlank()) {
+                            Text(
+                                stringResource(R.string.attendance_justification_status, justification.status),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        justification.justifiedAbsences?.let {
+                            Text(
+                                stringResource(R.string.attendance_justified_absences, it),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+private fun formatAttendanceDate(value: String): String =
+    runCatching {
+        LocalDate.parse(value.take(10)).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+    }.getOrElse { value }
 
 @Composable
 private fun AccountSettingsContent(

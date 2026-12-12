@@ -62,6 +62,7 @@ import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusAttendanceSnapshot
 import pl.mojaszkola.app.protocol.LibrusSchoolNotice
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.LibrusMessagesInboxResult
@@ -307,6 +308,7 @@ private fun MojaSzkolaApp(
     var homeworkStatus by remember { mutableStateOf<String?>(null) }
     var homeworkLoading by remember { mutableStateOf(false) }
     var announcements by remember { mutableStateOf<List<LibrusSchoolNotice>>(emptyList()) }
+    var attendance by remember { mutableStateOf<LibrusAttendanceSnapshot?>(null) }
     var announcementsStatus by remember { mutableStateOf<String?>(null) }
     var classStatus by remember { mutableStateOf<String?>(null) }
     var classMetadata by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusClassMetadata?>(null) }
@@ -354,6 +356,7 @@ private fun MojaSzkolaApp(
                         gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                         homework = cached.homework.orEmpty()
                         announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                         announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                         homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                     }
@@ -422,6 +425,7 @@ private fun MojaSzkolaApp(
                 gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                 homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                 homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                 restoredStatus = when {
@@ -501,6 +505,7 @@ private fun MojaSzkolaApp(
                 gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                 homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                 homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                 restoredStatus = context.getString(
@@ -542,6 +547,7 @@ private fun MojaSzkolaApp(
                             gradesStatus = null
                             homework = emptyList()
                             announcements = emptyList()
+                            attendance = null
                             announcementsStatus = null
                             homeworkStatus = null
                             authenticated = true
@@ -558,6 +564,7 @@ private fun MojaSzkolaApp(
                             gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                             homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                             homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                             restoredLocally = true
@@ -701,6 +708,7 @@ private fun MojaSzkolaApp(
                         homeworkLoading = homeworkLoading,
                         homeworkStatus = homeworkStatus,
                         announcements = announcements,
+                        attendance = attendance,
                         announcementsStatus = announcementsStatus,
                         profileStatus = profileStatus,
                         classStatus = classStatus,
@@ -798,6 +806,7 @@ private fun MojaSzkolaApp(
                             gradesStatus = null
                             homework = emptyList()
                             announcements = emptyList()
+                            attendance = null
                             announcementsStatus = null
                             homeworkStatus = null
                             errorMessage = null
@@ -880,6 +889,7 @@ private fun MojaSzkolaApp(
                                             gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                                             homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                                             homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                                         }
@@ -1024,6 +1034,7 @@ private fun MojaSzkolaApp(
                             gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                             homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                             homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                             restoredLocally = true
@@ -1101,6 +1112,7 @@ private fun MojaSzkolaApp(
                                     gradesStatus = null
                                     homework = emptyList()
                             announcements = emptyList()
+                            attendance = null
                             announcementsStatus = null
                                     homeworkStatus = null
                                     login = ""
@@ -1121,6 +1133,7 @@ private fun MojaSzkolaApp(
                                         gradesStatus = if (cached.grades == null) context.getString(R.string.grades_not_cached) else null
                                         homework = cached.homework.orEmpty()
                 announcements = cached.announcements.orEmpty()
+                attendance = cached.attendance
                 announcementsStatus = if (cached.announcements == null) context.getString(R.string.announcements_not_cached) else null
                                         homeworkStatus = if (cached.homework == null) context.getString(R.string.tasks_not_cached) else null
                                         restoredLocally = true
