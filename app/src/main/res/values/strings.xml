@@ -78,6 +78,9 @@
     <string name="attendance_justification_dates">%1$s – %2$s</string>
     <string name="attendance_justification_status">Status: %1$s</string>
     <string name="attendance_justified_absences">Usprawiedliwione nieobecności: %1$d</string>
+    <string name="attendance_copy_diagnostic">Kopiuj diagnostykę usprawiedliwień</string>
+    <string name="attendance_diagnostic_privacy_note">Diagnostyka zawiera daty i numery lekcji, bez danych logowania i nazwisk.</string>
+    <string name="attendance_diagnostic_copied">Skopiowano diagnostykę frekwencji</string>
     <string name="plan_today">PLAN NA DZIŚ</string>
     <string name="open_timetable">Otwórz plan lekcji ↗</string>
     <string name="login_required_sync">Zaloguj się, aby synchronizować</string>
