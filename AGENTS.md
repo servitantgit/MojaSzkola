@@ -729,3 +729,10 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 
 
 Stable release trigger for `0.1.120`: this main-branch documentation commit intentionally carries `[publish-release]`. The release workflow must pass all build, test, signing, signer-match, checksum, and publication steps before the release is considered complete.
+
+
+### Task category reference diagnostics
+
+- The Kartkówki task diagnostic may include category reference shape, category reference ID, resolution source (`embedded-name`, `directory-match`, `literal-label`, `unresolved-id`, or `missing-reference`), and the matched category directory label. These are category metadata, not task record IDs.
+- Never include task text, subjects, teacher names, dates, student/account identifiers, cookies, tokens, or raw Librus response bodies in this diagnostic. Keep the report limited to aggregate counts and category metadata.
+- Existing cached `LibrusHomework` records remain compatible through default values for the added diagnostic-only fields. Do not change classification rules based only on diagnostic metadata; use observed live data first.
