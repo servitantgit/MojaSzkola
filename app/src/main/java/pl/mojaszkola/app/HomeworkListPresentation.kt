@@ -36,6 +36,20 @@ internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): Strin
     appendLine("kartkowkaItems=${items.count { it.kind == "kartkowka" }}")
     appendLine("sprawdzianItems=${items.count { it.kind == "sprawdzian" || it.kind == "exam" }}")
     appendLine("itemsWithoutCategory=${items.count { it.category.isBlank() }}")
+    appendLine("categoryReferenceCounts:")
+    items.groupingBy { item ->
+        listOf(
+            item.categoryReferenceShape.ifBlank { "unknown-shape" },
+            item.categoryReferenceId.ifBlank { "(none)" },
+            item.categoryResolution.ifBlank { "unknown-resolution" },
+            item.categoryDirectoryName.trim().ifBlank { "(no-directory-match)" }
+        ).joinToString(" | ")
+    }.eachCount().toSortedMap().forEach { (reference, count) ->
+        appendLine("  $reference=$count")
+    }
+    appendLine("categoryReferenceItems=${items.count { it.categoryReferenceId.isNotBlank() }}")
+    appendLine("unresolvedCategoryReferenceItems=${items.count { it.categoryResolution == "unresolved-id" }}")
+    appendLine("missingCategoryReferenceItems=${items.count { it.categoryResolution == "missing-reference" }}")
 }
 
 internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
