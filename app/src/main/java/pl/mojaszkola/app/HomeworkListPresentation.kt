@@ -50,6 +50,7 @@ internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): Strin
     appendLine("categoryReferenceItems=${items.count { it.categoryReferenceId.isNotBlank() }}")
     appendLine("unresolvedCategoryReferenceItems=${items.count { it.categoryResolution == "unresolved-id" }}")
     appendLine("missingCategoryReferenceItems=${items.count { it.categoryResolution == "missing-reference" }}")
+    appendLine("assignmentFeedItemsWithoutCategoryField=${items.count { it.categoryResolution == "not-provided-by-assignment-feed" }}")
 }
 
 internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
