@@ -456,7 +456,7 @@ private fun MojaSzkolaApp(
     }
 
     LaunchedEffect(dashboardTab) {
-        if (dashboardTab == 4) appUpdateDownloadState = onAppUpdateDownloadState()
+        if (dashboardTab == 6) appUpdateDownloadState = onAppUpdateDownloadState()
     }
 
     LaunchedEffect((appUpdateDownloadState as? AppUpdateDownloadState.Downloading)?.id) {
@@ -602,7 +602,8 @@ private fun MojaSzkolaApp(
                             onAccountSelected = { accountId ->
                                 accounts.firstOrNull { it.accountId == accountId }?.let(selectAccount)
                             },
-                            onLanguageSelected = { languageCode -> AppLocale.setLanguage(context, languageCode) }
+                            onLanguageSelected = { languageCode -> AppLocale.setLanguage(context, languageCode) },
+                            onOpenSettings = { navigateToTab(6) }
                         )
                     }
                 },
@@ -635,7 +636,7 @@ private fun MojaSzkolaApp(
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.loading_local_data))
                 } else if (authenticated) {
-                    if (dashboardTab == 4) {
+                    if (dashboardTab == 6) {
                         accounts.forEachIndexed { index, account ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -761,7 +762,7 @@ private fun MojaSzkolaApp(
                             }
                         }
                     )
-                    if (dashboardTab == 4) {
+                    if (dashboardTab == 6) {
                         AppUpdateContent(
                             currentVersion = BuildConfig.VERSION_NAME,
                             checking = appUpdateChecking,
@@ -778,7 +779,7 @@ private fun MojaSzkolaApp(
                             }
                         )
                     }
-                    if (dashboardTab == 4) {
+                    if (dashboardTab == 6) {
                     Button(onClick = {
                         scope.launch {
                             onLogout()
