@@ -14,6 +14,48 @@ The mailbox took two substantial implementation cycles.
 4. The Gateway API 2.0 /Messages and /Messages/{id} routes repeatedly returned 401 in MojaSzkola. They have now been removed from the active mailbox request chain to avoid an unproductive request on every Inbox/detail fallback. Keep their history here; do not reintroduce without a concrete, discriminating test.
 5. The mailbox must not be destabilized to pursue the retired endpoint. Preserve the verified messages-domain and HTML behavior unless a focused regression is demonstrated.
 
+## Current decision — HTML-only mailbox transport (2026-12-12)
+
+This section supersedes earlier implementation plans in this document and in `LIBRUS_PROTOCOL_RESEARCH.md`. The current device evidence does not justify continuing to call the separate Messages-domain API or its bootstrap/recovery chain.
+
+### Retired from active mailbox requests
+
+Remove and keep removed unless new live-device evidence meets the reopening criteria below:
+
+- Messages-domain JSON endpoints: `/api/inbox/messages`, `/api/outbox/messages`, `/api/sent/messages`, and their message-detail routes on `wiadomosci.librus.pl`.
+- Synergia preflight visits `/wiadomosci2` and `/wiadomosci3` used for that API handoff.
+- The SPA/JSON-first Inbox path that attempted the Messages-domain API before HTML.
+- Messages-domain recovery chain: `Auth/AutoLoginToken`, manual Synergia-cookie copying to the Messages host, `/nowy/inbox`, repeated `/wiadomosci3` bootstrap, and mailbox-only saved-credential reauthentication.
+- The five-request `LibrusMailboxAccessBootstrapper` module probe. It was only used to support the retired Messages-domain flow.
+- `Auth/TokenInfo` and `Auth/UserInfo` calls that were made solely to prepare that retired handoff.
+
+Observed device outcomes: `/wiadomosci2` redirected through the Messages host to the portal; `/wiadomosci3` returned HTTP 200 but was classified as `module-unavailable`; Messages-domain requests redirected to login/portal rather than yielding a valid parsed JSON list. These are not successful mailbox responses.
+
+Gateway API 2.0 `/Messages` and `/Messages/{id}` were already removed separately after repeated 401 responses. Do not restore them.
+
+### Active, retained HTML routes
+
+- Inbox primary: Synergia `GET /wiadomosci/5`.
+- Inbox fallback: Synergia `GET /wiadomosci`, called only when the primary route fails, is denied, or yields no parseable messages. Earlier device/test comparisons found identical ID sets for these two pages in sampled runs; that is not a universal equivalence claim.
+- Sent list: Synergia `GET /wiadomosci/6`.
+- Inbox detail: Synergia `GET /wiadomosci/1/5/{id}`.
+- Sent detail: Synergia `GET /wiadomosci/1/6/{id}`.
+- Keep the existing Synergia HTML recipient lookup, compose, and reply flows unchanged. They are separate from the retired Messages-domain JSON API.
+
+Shared Synergia session recovery remains only for an actual denied/login response from an HTML page or an existing Synergia compose/recipient flow. It is bounded; do not run it as a routine mailbox bootstrap. `/Me` and the API `/Classes` lookup remain available only where recipient discovery needs class IDs; they are not mailbox-list/detail requests.
+
+### Reopening criteria
+
+Do not reintroduce a retired method because an external library documents it, because a route returns HTTP 200, or because a cookie exists. Reconsider only after a new device trace from the same account/session shows:
+
+1. No login/portal redirect.
+2. A valid JSON response from the exact list endpoint, with a non-empty or legitimately empty parseable message-list shape.
+3. A corresponding message-detail response with a parseable body.
+4. The expected Messages-host cookies are actually attached to those requests.
+5. The result is repeatable and does not add password-login loops or affect the HTML paths.
+
+Any experiment must be isolated and disabled by default until the device test and focused regression tests pass. Do not restore the retired bootstrapper, API calls, or retries as a bundle.
+
 The user's estimate of roughly five days and around 250 failed attempts refers to the first prolonged mailbox effort. Git history confirms a large sequence of work and a full removal, but commit counts for the whole repository must never be reported as mailbox-only counts.
 
 ## Timeline and verified repository evidence
@@ -47,7 +89,7 @@ Relevant later milestones:
 
 | Channel | Host / route | Role in current Inbox flow | Evidence status |
 |---|---|---|---|
-| Messages service API | wiadomosci.librus.pl/api/inbox/messages | First choice | User-confirmed working Inbox/Sent architecture; actual device behavior is the authority |
+| Messages service API | wiadomosci.librus.pl/api/... | Retired from active code | Device traces redirected to portal/login; no valid JSON list/detail response established in the current implementation |
 | Synergia Gateway API 2.0 | synergia.librus.pl/gateway/api/2.0/Messages | Removed from active Inbox flow | Repeated 401 in MojaSzkola; retained as historical research only |
 | Synergia legacy HTML | /wiadomosci/5, then /wiadomosci | HTML fallback | Used by current fallback and observed to parse messages |
 | Synergia HTML Sent | /wiadomosci/6 | Sent fallback | Part of current legacy fallback; preserve |
