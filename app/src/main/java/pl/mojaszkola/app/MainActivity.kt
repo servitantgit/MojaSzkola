@@ -632,19 +632,22 @@ private fun MojaSzkolaApp(
                             when (dashboardTab) {
                                 3 -> MojaSzkolaFilterBar(
                                     selectedIndex = when (selectedHomeworkKind) {
-                                        "exam" -> 1
-                                        "announcements" -> 2
+                                        "sprawdzian", "exam" -> 1
+                                        "kartkowka" -> 2
+                                        "announcements" -> 3
                                         else -> 0
                                     },
                                     labels = listOf(
                                         stringResource(R.string.homework_tab_title),
                                         stringResource(R.string.exams_title),
+                                        stringResource(R.string.kartkowki_title),
                                         stringResource(R.string.school_notices)
                                     ),
                                     onSelected = { index ->
                                         selectedHomeworkKind = when (index) {
-                                            1 -> "exam"
-                                            2 -> "announcements"
+                                            1 -> "sprawdzian"
+                                            2 -> "kartkowka"
+                                            3 -> "announcements"
                                             else -> "homework"
                                         }
                                     }
