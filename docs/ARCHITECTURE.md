@@ -638,3 +638,12 @@ The attendance data path is implemented as a read-only account-scoped module:
 The Frekwencja screen now provides an explicit copy action for investigating differences between attendance absence marks and the separate Justifications feed. The copied report includes the attendance absence date/lesson/type rows, Justifications HTTP status and content type, raw versus parsed item counts, per-item date range/status/justifiedAbsences, raw versus parsed lesson counts, and sanitized raw date/number fields. It intentionally excludes record IDs, account identifiers, names, credentials, cookies, and parent free text. The report is built locally only after the user taps Copy; it is not logged or transmitted automatically.
 
 Implementation is a diagnostic aid, not a correction to Librus data or a new interpretation of justifiedAbsences. The real-account payload must be reviewed before changing matching or counting logic.
+
+
+## 2026-12-12 — Frekwencja internal tabs and compact bottom navigation
+
+- Frekwencja remains a single primary destination and contains four mutually exclusive content tabs: all attendance records, absences, late marks, and parent-submitted Justifications. Only the selected dataset is rendered.
+- The total, absence, and late summary cards navigate to their matching tabs. The four summary cards retain equal fixed heights.
+- The Justifications tab contains its own list and the explicit local copy-diagnostic action. Individual lesson date/number rows are displayed only when present in the Librus payload. If the payload omits lesson details, the UI says so; it does not infer that absences in the date range are covered. The unreliable `justifiedAbsences` field is omitted from normal UI and remains available in the diagnostic report.
+- The six-item bottom navigation keeps all destination icons visible and shows labels only for the selected item. Destination indices and accessibility descriptions are unchanged.
+- Production version: `0.1.117`, `versionCode 122`. CI and real-device validation are required before publication.
