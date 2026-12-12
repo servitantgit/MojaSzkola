@@ -161,11 +161,25 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> AccountSettingsContent(
+            4 -> FrekwencjaContent()
+            5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
+            6 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange, childThemeColorId, onChildThemeColorChange
             )
-            5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
+        }
+    }
+}
+
+@Composable
+private fun FrekwencjaContent() {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.attendance_not_loaded), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.attendance_research_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
