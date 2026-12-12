@@ -673,3 +673,7 @@ Tasks and Frekwencja use the same compact MojaSzkolaFilterBar component in the S
 - Feature source commit: a4d7ca3df954b6da89eaf121145a8a654547f407. Android CI #1655 (run ID 49001311669) passed for that exact commit, including assembleDebug and testDebugUnitTest.
 - Version bump and changelog are being prepared for the stable signed production release. Publication remains pending until the release workflow and public APK/SHA-256 assets are verified.
 - Real-device visual and live-account verification remains pending; CI is synthetic verification only.
+
+## Tasks category diagnostic (2026-12-12)
+
+The Kartkówki filter includes a user-triggered Copy diagnostic action. It reports the current cached task count, aggregate counts by normalized `kind`, aggregate counts by resolved Librus category label, and counts of Kartkówki/Sprawdziany/unresolved categories. It intentionally excludes task content, subject names, teacher names, dates, and Librus record IDs. The report describes the normalized cache only; it does not expose the raw `/HomeWorks` or `/HomeWorks/Categories` payload and therefore cannot alone prove whether an upstream category reference was absent or failed to resolve. Use it as a first diagnostic snapshot and keep any raw-payload investigation on-device and privacy-safe.
