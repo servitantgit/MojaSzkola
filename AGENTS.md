@@ -708,3 +708,10 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Real-device visual and live-account verification remains pending; CI is synthetic verification only.
 
 - Stable release trigger: the following main-branch documentation commit carries the required `[publish-release]` marker and targets version 0.1.119. The release workflow itself must pass all build, test, signing, signer-match, credential, and publication steps before the release can be announced.
+
+### 2026-12-12 Tasks category diagnostic
+
+- Added a user-triggered Copy diagnostic action to the Kartkówki filter. It reports cached task totals, counts by normalized kind, counts by resolved category label, and the number of records with empty/unresolved category labels.
+- The report excludes task text, subjects, teacher names, dates, and Librus record IDs. It describes the normalized cache only; it does not expose raw Librus payloads.
+- Implementation commits: `796fe00c77feabbaa9f87ddf6c2c6268d9561cfb` (diagnostic builder), `2b6acc1157eba67a7e840a0e13b01044cca20cf4` (Tasks UI), `0be9c1b0bada7e34f3ac29fa5ff9f4a5682f35fa` (Polish strings), `1bd7ae879a9e0ce02dff6752a15dae6c2cd4e707` (Ukrainian strings), `fb005d39a93e052a1547f60cd31341c936bcb3e6` (privacy regression test), and `7ab335e64ca9901a33cec21240c4b6d17305d01a` (architecture note).
+- CI and real-device validation are pending. This diagnostic is intended as the first live-account evidence before changing the category resolver.
