@@ -593,9 +593,7 @@ The Synergia Gateway API 2.0 OpenAPI describes `GET /Messages` with cookie authe
 
 Gateway API 2.0 /Messages (Inbox list) and /Messages/{id} (message detail) were removed from LibrusMessagesClient. Device traces repeatedly returned HTTP 401 for the list endpoint, and the fallback added an extra request before the working HTML path. The mobile Origin/User-Agent header experiment was removed with it.
 
-The Gateway API root and non-message authentication/bootstrap routes remain untouched. This change does not remove /Me, /Auth/TokenInfo, /Auth/UserInfo, /Auth/AutoLoginToken, API-root selection, the messages-domain API, or HTML Inbox/Sent/detail routes. No Gateway /Messages request should appear in active mailbox diagnostics.
-
-This is a deferred research route, not a claim that the endpoint can never work. Reintroduce only with new, discriminating evidence and tests proving no regression to the working mailbox paths. No release or real-device verification is implied by the source change itself.
+At this historical checkpoint, only Gateway API 2.0 /Messages and /Messages/{id} had been retired. The later 2026-12-12 HTML-only decision also removed the separate Messages-domain API, /wiadomosci2 and /wiadomosci3 bootstrap probes, AutoLoginToken/cookie-copy/nowy/inbox handoff, and mailbox module bootstrapper. Do not interpret this earlier checkpoint as permission to keep those later-retired calls active. The shared Synergia Gateway root remains for unrelated data modules and recipient class lookup.
 
 ## Mailbox history and regression guardrails
 
@@ -604,7 +602,7 @@ The maintained historical decision record is [MAILBOX_HISTORY_AND_FAILURES.md](M
 
 ## External Librus protocol research
 
-The current login and mailbox transport must be evaluated against the maintained independent protocol research in [LIBRUS_PROTOCOL_RESEARCH.md](LIBRUS_PROTOCOL_RESEARCH.md), alongside [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). The research distinguishes the main Synergia OAuth session from the separate `wiadomosci.librus.pl` session, records the observed `/wiadomosci3` bootstrap contract, and defines the next cookie-handoff diagnostics. It does not authorize an implementation change by itself. Preserve the verified HTML fallback until real-device evidence proves a replacement path.
+The external protocol research in [LIBRUS_PROTOCOL_RESEARCH.md](LIBRUS_PROTOCOL_RESEARCH.md) is retained as historical reference alongside [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). It documents a possible separate Messages-domain session and `/wiadomosci3` bootstrap contract, but those steps are superseded in the active implementation by the 2026-12-12 HTML-only decision. Do not execute its old cookie-handoff investigation plan unless new real-device evidence meets the reopening criteria in the mailbox history.
 
 
 ## 2026-12-12 — remove unsuccessful Messages-domain mailbox requests
