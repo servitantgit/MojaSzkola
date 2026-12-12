@@ -2150,6 +2150,29 @@ private fun HomeworkContent(
                 Text(stringResource(if (examsNearestFirst) R.string.sort_nearest_first else R.string.sort_farthest_first))
             }
         }
+        if (selectedKind == "kartkowka") {
+            val context = LocalContext.current
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText(
+                            "mojaszkola-tasks-category-diagnostic",
+                            buildHomeworkCategoryDiagnostic(items)
+                        )
+                    )
+                    Toast.makeText(context, context.getString(R.string.tasks_diagnostic_copied), Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.tasks_copy_diagnostic))
+            }
+            Text(
+                stringResource(R.string.tasks_diagnostic_privacy_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (loading) Text(stringResource(R.string.loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { MojaSzkolaEmptyState(it) }
         if (!loading && selectedItems.isEmpty() && status.isNullOrBlank()) {
