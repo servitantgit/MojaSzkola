@@ -299,11 +299,11 @@ Observed endpoint contract (reference evidence, not yet verified by MojaSzkola o
 - The reference warns that attendance can be missing for entire subjects when teachers do not record presence. Therefore, do not calculate subject attendance percentages from the count of recorded marks unless the denominator is independently known and complete.
 
 Implementation constraints:
-1. Treat the above as a research lead only. Verify each endpoint and its actual JSON shape against a real MojaSzkola session before adding production requests.
-2. First capture status, root keys, record counts, representative field types, and whether `Lessons` already resolves every referenced lesson. Do not log personal names, student identifiers, justifications, or other sensitive values.
-3. Keep requests account-scoped and integrate with the existing cache-first module architecture. Reuse existing `Lessons` and subject directories; do not refetch them if cached and valid.
+1. Treat the above as an external research lead. A first-pass source implementation now uses these candidate endpoints, but they are not yet verified against the user's MojaSzkola account. Validate endpoint status and actual JSON shape on a signed candidate before production release.
+2. On the real account, capture status, root keys, record counts, representative field types, and whether `Lessons` resolves every referenced lesson. Do not log personal names, student identifiers, justification text, or other sensitive values.
+3. Requests are account-scoped and integrated with the cache-first module architecture. Type metadata is reused for 24 hours; resolved lesson-to-subject mappings are reused from the account's cached attendance snapshot. Only unseen lesson IDs trigger the Lessons/Subjects lookup.
 4. Do not infer excused/unexcused state from numeric IDs. Read `Attendances/Types` every time its reference cache expires and use the returned type metadata. Treat unknown school-specific types as unknown until understood.
 5. The first UI version should present verified attendance records and type breakdowns. Show an attendance percentage only if a trustworthy total number of lessons/denominator is available; otherwise omit it rather than inventing a misleading statistic.
-6. No attendance implementation, endpoint catalog entry, sync request, or UI data model was added by this research note.
+6. The source implementation now exists in `LibrusAttendanceRepository`, the protocol catalog, encrypted account cache, shared full-sync coordinator, and Frekwencja UI. Unit tests cover the parser and cache behavior; real-account verification remains pending.
 
 Confidence: endpoint names and field semantics are documented by an external maintained community client based on real-account observations, but they have not yet been confirmed against MojaSzkola's own accounts. Keep this distinction explicit until live diagnostics confirm them.

@@ -773,3 +773,8 @@ Device verification: substitution 403 optimization — confirmed; mailbox HTML f
 - The Inbox-list 401 policy remains unchanged: do not launch saved-credential reauthentication from this fallback; proceed to HTML fallback. This change only gives the API request the expected mobile-app headers.
 - Regression test updated to assert Origin, User-Agent, and absence of Authorization on a successful /Messages response. Device verification is still required to establish whether Librus accepts the request and whether the endpoint can be retained as a useful fallback. No release created.
 - Source commit: 3bf71e2d22568bcfabc89cd835856f0f105442db. Test commit: 302865d35af02880186d6ad1cefdd902fc655342. CI pending.
+
+
+## Attendance module integration (2026-12-12)
+
+Frekwencja is included in the existing account-scoped full-sync coordinator. It uses the same elapsed-time gate and manual refresh action as the other dashboard modules; opening the tab only reads the encrypted account cache. Attendances are refreshed with the shared sync, attendance type metadata is cached for 24 hours, and resolved Lessons/Subjects mappings are reused from the attendance snapshot. The user must verify endpoint behavior on the signed real-account candidate before production release.

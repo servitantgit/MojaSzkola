@@ -420,7 +420,9 @@ private fun AccountSettingsContent(
                         stringResource(R.string.school_class) to "class",
                         stringResource(R.string.timetable) to "timetable",
                         stringResource(R.string.grades) to "grades",
-                        stringResource(R.string.tasks) to "homework"
+                        stringResource(R.string.tasks) to "homework",
+                        stringResource(R.string.school_notices) to "announcements",
+                        stringResource(R.string.frekwencja) to "attendance"
                     ).forEach { (label, key) ->
                         Row(
                             Modifier.fillMaxWidth(),
