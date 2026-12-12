@@ -124,10 +124,6 @@ class LibrusHomeworkRepository(
             val categoryName = categoryObject?.string("Name", "CategoryName", "name")
                 .orEmpty().ifBlank { categories[categoryId].orEmpty() }
                 .ifBlank { (categoryRef as? JsonPrimitive)?.content?.takeIf { it.toLongOrNull() == null }.orEmpty() }
-            val searchable = listOf(
-                categoryName, item.string("Content", "content", "Title", "title", "Name", "name",
-                    "Description", "description", "Text", "text")
-            ).joinToString(" ").lowercase(Locale.ROOT)
             val lessonNumber = parseLessonNumber(item)
             val assessmentKind = assessmentKindForCategory(categoryName)
             // Keep lesson-bound agenda records even when their category is "Inne".
