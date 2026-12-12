@@ -191,13 +191,13 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Card(Modifier.weight(1f)) {
+            Card(Modifier.weight(1f).height(116.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.records.size.toString(), style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(R.string.attendance_records_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
-            Card(Modifier.weight(1f).clickable { attendanceFilter = if (attendanceFilter == AttendanceFilter.ABSENCES) AttendanceFilter.ALL else AttendanceFilter.ABSENCES }) {
+            Card(Modifier.weight(1f).height(116.dp).clickable { attendanceFilter = if (attendanceFilter == AttendanceFilter.ABSENCES) AttendanceFilter.ALL else AttendanceFilter.ABSENCES }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.absenceCount.toString(), style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.error)
@@ -208,7 +208,7 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Card(Modifier.weight(1f).clickable {
+            Card(Modifier.weight(1f).height(116.dp).clickable {
                 attendanceFilter = if (attendanceFilter == AttendanceFilter.LATE) AttendanceFilter.ALL else AttendanceFilter.LATE
             }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -219,7 +219,7 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            Card(Modifier.weight(1f)) {
+            Card(Modifier.weight(1f).height(116.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.unknownTypeCount.toString(), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.attendance_unknown_count), style = MaterialTheme.typography.labelSmall)
