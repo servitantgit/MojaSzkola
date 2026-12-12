@@ -647,3 +647,8 @@ Implementation is a diagnostic aid, not a correction to Librus data or a new int
 - The Justifications tab contains its own list and the explicit local copy-diagnostic action. Individual lesson date/number rows are displayed only when present in the Librus payload. If the payload omits lesson details, the UI says so; it does not infer that absences in the date range are covered. The unreliable `justifiedAbsences` field is omitted from normal UI and remains available in the diagnostic report.
 - The six-item bottom navigation keeps all destination icons visible and shows labels only for the selected item. Destination indices and accessibility descriptions are unchanged.
 - Production version: `0.1.117`, `versionCode 122`. CI and real-device validation are required before publication.
+
+
+## Shared bottom filter navigation
+
+Tasks and Frekwencja use the same compact MojaSzkolaFilterBar component in the Scaffold bottom bar, directly above the six-destination primary navigation. Tasks exposes homework, tests, and notices; Frekwencja exposes all attendance, absences, late marks, and justification requests. The filter bar is not part of the vertically scrolling content, so it remains at the bottom while lists scroll. Frekwencja's selected filter state is owned by the dashboard and scoped to the active Librus account. Existing filter semantics, attendance summary-card navigation, and data/cache behavior are unchanged.

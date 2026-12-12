@@ -576,3 +576,14 @@ Implementation update — 2026-12-12 (source-level; real-account verification pe
 - Percentages remain intentionally omitted because Librus may omit attendance records for whole subjects.
 - Unit tests cover parsing, type classification, subject resolution, optional justifications, cache fallback, and lookup reuse. CI run #1573 passed for the 24-hour lookup cache.
 - The code has not yet been validated against the user's live Librus account. Valid signed candidate `0.1.114-rc.1` is available from workflow #1583, run ID `48918760415`, as Actions artifact `mojaszkola-signed-candidate-0.1.114-rc.1` (artifact ID `16591802843`). Its APK SHA-256 is `b6db4c1167f7e12abcef93f7ff5bc486726df6ac8e2e73518b8713e3a598b21e`. Android apksigner verified v2 and the signer fingerprint matches the latest public production APK. Install this candidate over `0.1.113`; production release remains blocked until real-device verification succeeds.
+
+
+### 2026-12-12 — Shared compact bottom filter navigation
+
+- User requested smaller filter controls, Frekwencja tabs at the bottom of the screen, and matching tab styling in Tasks.
+- Added one shared MojaSzkolaFilterBar above the primary six-destination navigation. It is used for the three Tasks filters and four Frekwencja filters.
+- Moved Frekwencja selection state to the dashboard host so the selected filter is reflected in the bottom bar; the state resets when the active Librus account changes.
+- Removed the duplicate in-content Frekwencja chip row and the separate Tasks switcher implementation. Existing filter semantics and attendance summary-card navigation are unchanged.
+- Implementation commit: 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106.
+- Android CI workflow #1639 (run ID 48973921476) was triggered for the implementation; build and unit-test result pending at documentation time.
+- Real-device visual verification: pending. No version bump or release was requested or performed.

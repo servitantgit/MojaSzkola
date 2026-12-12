@@ -663,3 +663,12 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Feature commits: `c0339d4a2e952566c01366b693a52e7777daba72` (Frekwencja tabs), `b9113429f0c22e8d78268d25d33fd3f3bee4afbd` (active-only bottom-navigation labels), `fd36184181dbf1bf7b6e9156ed874aa4bc56fd78` (Ukrainian localization), `9f294d7521a9afd2858bd5664a2e6b6891145a28` (Polish localization), `7bbd17a7a2209ef4a0c28198ed66fbc42a240186` (version bump).
 - Source Android CI run #1637, run ID `48936496475`, completed successfully; debug build and unit tests passed. Its release signing/build/publish steps were skipped because the commit did not contain the required `[publish-release]` marker. This run is not a release.
 - Stable release publication remains pending until a dedicated marker-triggered workflow independently completes signed APK assembly, signature verification, signer match, SHA-256 generation, and publication; then verify the public release and both assets.
+
+
+### 2026-12-12 shared bottom filter navigation
+
+- User-requested UI adjustment implemented on main in commit 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106.
+- A shared MojaSzkolaFilterBar is shown in the Scaffold bottom bar above primary navigation for Tasks and Frekwencja. It uses smaller label typography, reduced horizontal padding, and tighter chip spacing.
+- Frekwencja tabs are no longer in the scrolling page body. Their selected index is held by the dashboard and reset when the active account changes. Summary-card tap behavior and the underlying attendance filters are unchanged.
+- Tasks and Frekwencja now use the same component and presentation. No data, sync, mailbox, or Librus protocol behavior changed.
+- CI workflow #1639, run ID 48973921476, was triggered; build and unit-test result pending at documentation time. No real-device visual check or release has been performed.
