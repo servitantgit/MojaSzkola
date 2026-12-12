@@ -620,3 +620,13 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Candidate #1583 (`0.1.114-rc.1`, code 116) passed Android apksigner v2 verification and signer comparison, but has been superseded after the user requested UI refinements and reported that late marks were not apparent. Do not install it as the final attendance test candidate.
 - New candidate target: `0.1.114-rc.2`, `versionCode 117`. Changes: absence counter toggles an absence-only filter; both filtered and full attendance histories are grouped by date; late marks are counted separately from other presence-kind marks using Librus's Polish `Spóźnienie` label. Tests must pass before issuing a new signed candidate. The summary also keeps the unknown-type count visible.
 - Because candidate code 117 is now reserved, production `0.1.114` must use `versionCode 118` after real-account validation.
+
+
+### Attendance filters and production release 0.1.114 (2026-12-12)
+
+- Attendance summary counters are interactive independent filters: tap absence count to show only records with `IsPresenceKind=false`; tap lateness count to show only records whose Polish type label begins with `Spóźn` or `Spozn`; tap the active counter again to restore all records.
+- Full history and both filtered views remain grouped by date. Empty filtered views have their own localized messages.
+- Filter logic lives in `AttendanceFilter.kt`; regression tests are in `AttendanceFilterTest.kt` and cover all/absence/late selection plus accented and unaccented Polish labels.
+- Production version metadata: `0.1.114`, `versionCode 118`, tag `v0.1.114`; candidate code 117 remains reserved.
+- The user explicitly instructed that production publication should follow green CI tests for this change. The release workflow must run debug build, all unit tests, signed release build, APK v2/v3 signature verification, signer-certificate match against the latest public APK, SHA-256 generation, and publication to `servitantgit/MojaSzkola-releases`.
+- Do not claim publication until the workflow succeeds and the public release page plus APK and SHA-256 assets are verified.
