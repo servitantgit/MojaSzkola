@@ -586,4 +586,4 @@ Implementation update — 2026-12-12 (source-level; real-account verification pe
 - Removed the duplicate in-content Frekwencja chip row and the separate Tasks switcher implementation. Existing filter semantics and attendance summary-card navigation are unchanged.
 - Implementation commit: 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106.
 - Android CI workflow #1639 (run ID 48973921476) completed successfully; debug APK build and all unit tests passed. Release/signing steps were skipped because no release was requested.
-- Real-device visual verification: pending. User requested a stable production release; target version 0.1.118, versionCode 123. Release publication remains pending the versioned source CI and signed release workflow.
+- Stable production release 0.1.118 (versionCode 123) was published through workflow #1643, run ID 48974612245. The public release contains the signed APK and matching SHA-256 asset. Real-device visual verification remains pending.

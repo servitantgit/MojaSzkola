@@ -658,13 +658,17 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Keep the bottom navigation at six destinations. All six icons remain visible; only the selected destination shows its text label. Preserve destination indices and accessibility content descriptions.
 - The next production version is `0.1.117`, `versionCode 122`. Use the normal signed stable release workflow only after all CI tests pass. No RC, beta, candidate APK, or manual sideloading.
 
-### Release 0.1.118 pending (2026-12-12)
+### Release 0.1.118 published (2026-12-12)
 - Target: versionName 0.1.118, versionCode 123, tag v0.1.118; source branch main; release repository servitantgit/MojaSkola-releases.
-- Previous latest stable release was verified from the public releases API as v0.1.117, title MojaSzkola 0.1.117, prerelease=false, with mojaszkola-0.1.117.apk and mojaszkola-0.1.117.apk.sha256. Its APK SHA-256 is 758ee0adb537feb2b0ebd9ec4f0ef10cf1c7657265185fbfa322c0c60c5d7990.
-- Confirmed v0.1.118 release and tag do not yet exist in the public releases repository. Current source version before bump was 0.1.117 / versionCode 122; target increments both to 0.1.118 / 123.
+- Previous latest stable release was v0.1.117. Confirmed v0.1.118 was unused before publishing.
 - UI implementation commit: 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106. Documentation commits: 5b5d33ac42f39a91dfa6cf6cd34980956b7cc790 and 7407cc8eb65f9ceacaf65c7302d1c3bdf9afac7e. Version bump commit: a6d67cd711567e773ae44c878618dfef6fcd4155.
-- Exact feature/source CI #1639 (run ID 48973921476, commit 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106) completed successfully; Build debug APK and run unit tests passed. Version-bump CI #1642 (run ID 48974508906, commit a6d67cd711567e773ae44c878618dfef6fcd4155) was in progress when the release trigger was prepared; the release workflow independently runs debug build/unit tests.
-- Release status: pending. The marker commit below triggers the normal signed production workflow on main. Do not announce availability until the signed build, signature verification, signer match, credential check, publish step, and public release assets are all verified.
+- Feature/source CI #1639 (run ID 48973921476, feature commit 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106) passed debug build and unit tests. Version-bump CI #1642 (run ID 48974508906, version commit a6d67cd711567e773ae44c878618dfef6fcd4155) also passed debug build and unit tests.
+- Release trigger commit on main: 3dfd4f3cb6434b97ba2aba71bff3f78a2091197a, message "Record and trigger stable release 0.1.118 [publish-release]".
+- Stable release workflow #1643, run ID 48974612245, head SHA 3dfd4f3cb6434b97ba2aba71bff3f78a2091197a, completed with conclusion success. Determine release metadata, Prepare release signing key, Build debug APK and run unit tests, Build signed release APK, Verify signed release APK (including v2/v3 signature and signer match), Verify public releases repository credential, and Publish GitHub Release all succeeded.
+- Verified public release: https://github.com/servitantgit/MojaSkola-releases/releases/tag/v0.1.118. Title "MojaSzkola 0.1.118"; tag v0.1.118; draft=false; prerelease=false.
+- Verified production assets: mojaszkola-0.1.118.apk (SHA-256 ccd00e9048a033049f16df5f7dffd6639069b82b96f0fe4c927ae344b465af59) and mojaszkola-0.1.118.apk.sha256. Both are uploaded assets on the public release. The workflow verified the checksum file against the built APK before publishing.
+- The release is available through the in-app updater. Real-device visual verification of the compact bottom filter layout remains pending; no device screenshot/test was performed as part of this release.
+
 
 ### Release 0.1.117 published (2026-12-12)
 - Target: versionName 0.1.117, versionCode 122, tag v0.1.117; source branch main; release repository servitantgit/MojaSkola-releases.
