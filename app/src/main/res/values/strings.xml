@@ -153,6 +153,7 @@
     <string name="homework_title">Prace domowe</string>
     <string name="homework_tab_title">Domowe</string>
     <string name="exams_title">Sprawdziany</string>
+    <string name="kartkowki_title">Kartkówki</string>
     <string name="homework_and_exams">Prace domowe i sprawdziany</string>
     <string name="loading">Ładowanie…</string>
     <string name="exams_not_found">Nie znaleziono sprawdzianów.</string>
