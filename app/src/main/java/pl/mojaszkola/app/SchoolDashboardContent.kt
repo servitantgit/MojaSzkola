@@ -340,7 +340,7 @@ internal fun buildAttendanceJustificationDiagnostic(snapshot: LibrusAttendanceSn
             .filter { it.isPresenceKind == false }
             .sortedWith(compareBy({ it.date }, { it.lessonNo ?: Int.MAX_VALUE }))
             .forEach { record ->
-                appendLine("  date=${record.date}; lessonNo=${record.lessonNo ?: "null"}; type=${record.typeName ?: "unknown"}; typeId=${record.typeId}")
+                appendLine("  date=${record.date}; lessonNo=${record.lessonNo ?: "null"}; type=${record.typeName ?: "unknown"}")
             }
         appendLine()
         appendLine("justificationsAvailable=${snapshot.justificationsAvailable}")
@@ -349,8 +349,8 @@ internal fun buildAttendanceJustificationDiagnostic(snapshot: LibrusAttendanceSn
         appendLine("justificationsRawItemCount=${snapshot.justificationsRawItemCount}")
         appendLine("justificationsParsedItemCount=${snapshot.justifications.size}")
         appendLine("parsedJustifications:")
-        snapshot.justifications.forEach { item ->
-            appendLine("  id=${item.id}; dateFrom=${item.dateFrom}; dateTo=${item.dateTo}; postDate=${item.postDate}; " +
+        snapshot.justifications.forEachIndexed { index, item ->
+            appendLine("  item[$index] dateFrom=${item.dateFrom}; dateTo=${item.dateTo}; postDate=${item.postDate}; " +
                 "status=${item.status}; justifiedAbsences=${item.justifiedAbsences ?: "null"}; " +
                 "rawLessonsCount=${item.rawLessonsCount}; parsedLessonsCount=${item.lessons.size}")
             item.lessons.forEach { lesson ->
