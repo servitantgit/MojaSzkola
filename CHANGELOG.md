@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.117] - 2026-12-12
+
+- Rework the Frekwencja destination into four internal tabs: all attendance, absences, late marks, and justification requests; show only the selected dataset at a time.
+- Make the attendance total, absence, and late summary cards navigate to their matching tabs. Keep the four summary cards equal in height.
+- Show individual lesson dates/numbers on justification records when Librus provides them; explicitly state when Librus omits lesson details. Do not infer lesson coverage from a date range or expose the unreliable `justifiedAbsences` value as a user-facing count.
+- Keep the user-triggered, privacy-limited justification diagnostic copy action inside the Justifications tab.
+- Update the six-item bottom navigation to keep all icons visible and show a text label only for the active destination.
+- Bump Android `versionName` to `0.1.117` and `versionCode` to `122`.
+
+
 ## [0.1.116] - 2026-12-12
 
 - Hide network/HTTP request diagnostics and synchronization diagnostic panels from the normal Settings interface.
