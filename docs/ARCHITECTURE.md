@@ -1,10 +1,18 @@
-[object Object]
+# Architecture notes
 
 ## Tasks category diagnostic and release 0.1.120 (2026-12-12)
 
-- Added a user-triggered diagnostic copy action to the Kartkówki filter. It reports cached task totals, normalized kind counts, resolved category label counts, and unresolved/empty category count. It excludes task text, subjects, teacher names, dates, and Librus record IDs.
-- The report reflects normalized cache state only. It does not expose raw `/HomeWorks` or `/HomeWorks/Categories` responses and cannot by itself distinguish a missing upstream category reference from a resolver failure.
-- Source commits: `796fe00c77feabbaa9f87ddf6c2c6268d9561cfb`, `2b6acc1157eba67a7e840a0e13b01044cca20cf4`, `0be9c1b0bada7e34f3ac29fa5ff9f4a5682f35fa`, `1bd7ae879a9e0ce02dff6752a15dae6c2cd4e707`, `fb005d39a93e052a1547f60cd31341c936bcb3e6`; documentation commit `7ab335e64ca9901a33cec21240c4b6d17305d01a`.
-- Android CI #1671 (run ID `49009865854`) passed `assembleDebug` and `testDebugUnitTest` for source commit `da5da16b6724b8dba60bcaaff645e310c205eb5c`.
-- Production target: `0.1.120`, versionCode `125`, tag `v0.1.120`. The preceding stable release `v0.1.119` was verified. The version bump and changelog commits are `f3a4e1b817d04ccc219947eb6cfe2fb24c7b76ab` and `d9b92df5481a7c68fb688756d153687d8e839be0`.
-- Real-device verification remains pending. CI success validates build/tests only; category behavior still needs evidence from the user's Librus account.
+- Added a user-triggered diagnostic copy action to the Kartkówki filter. The original report included cached task totals, normalized kind counts, resolved category label counts, and unresolved/empty category count.
+- The diagnostic excludes task text, subjects, teacher names, dates, and Librus task record IDs.
+- Production target at the time of the first diagnostic: `0.1.120`, versionCode `125`, tag `v0.1.120`. The previous stable release was `v0.1.119`.
+- The initial diagnostic did not expose raw `/HomeWorks` or `/HomeWorks/Categories` payloads and could not distinguish a missing upstream category reference from a resolver failure.
+
+## Expanded task category reference diagnostic (2026-12-12)
+
+- `LibrusHomework` now retains category-only metadata: reference ID, JSON reference shape, resolution source, and matched category-directory label.
+- The report groups records by category reference metadata and counts references that are resolved, unresolved, or missing. This makes it possible to distinguish missing references from IDs that do not match the fetched category directory.
+- The report still excludes raw responses, task text, subjects, teacher names, dates, Librus task record IDs, and account/student identifiers.
+- Added fields have defaults, so older serialized cache entries remain readable.
+- Classification behavior is unchanged. Do not adjust classification based only on the diagnostic; first inspect output from the user's live Librus account.
+- Implementation commits: `b36ee75f80f494f2073d4a4635944b155bfa6794` (category metadata), `4054b02a783337fcacc10da9ff025119f7667f51` (diagnostic output), `d1d12f4f3a2c12b07678aaa3bcebd67a6528d12f` (privacy and metadata test), `26494ddd658a58ccfc8085ba60c0ec620d567911` (AGENTS rules).
+- CI and live-device verification are pending.
