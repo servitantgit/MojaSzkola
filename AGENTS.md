@@ -631,3 +631,11 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - The user explicitly instructed that production publication should follow green CI tests for this change. The release workflow must run debug build, all unit tests, signed release build, APK v2/v3 signature verification, signer-certificate match against the latest public APK, SHA-256 generation, and publication to `servitantgit/MojaSzkola-releases`.
 - Do not claim publication until the workflow succeeds and the public release page plus APK and SHA-256 assets are verified.
 - Release workflow order is mandatory: debug build and all unit tests first, then signed release APK, signature and certificate checks, checksum, and only then publication.
+
+
+## Automatic synchronization trigger
+
+- The active account's shared 30-minute freshness coordinator must be checked after local session restoration and whenever the app resumes.
+- Also check freshness on every dashboard tab change. This is a trigger only: it must call the existing `refreshActiveAccountIfDue` path and must not force a network request when the last successful full sync is still fresh.
+- This behavior must work with a single account; do not rely on account switching as an autosync trigger.
+- Keep cache-first rendering. Never clear visible cached data while a due sync runs or when it fails.
