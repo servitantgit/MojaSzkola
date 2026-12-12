@@ -2,9 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.118] - 2026-12-12
+
 - Move the Frekwencja tabs from the scrolling page content into a compact filter bar pinned above the primary bottom navigation.
 - Use the same shared compact filter bar for Tasks (homework, tests, notices) and Frekwencja (all, absences, late, justifications), with reduced horizontal padding, tighter spacing, and smaller labels.
 - Keep attendance filtering state account-scoped and preserve the existing filter behavior and summary-card navigation.
+- Bump Android versionName to 0.1.118 and versionCode to 123.
 
 ## [0.1.117] - 2026-12-12
 
