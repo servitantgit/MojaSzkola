@@ -148,4 +148,28 @@ class HomeworkListPresentationTest {
         assertEquals("kartkowka", taskTabForItem(kartkowka))
         assertEquals("sprawdzian", taskTabForItem(legacyExam))
     }
+    @Test fun categoryDiagnosticReportsKindsAndUnresolvedCategoriesWithoutTaskContent() {
+        val items = listOf(
+            LibrusHomework("private-id-1", "Private subject", "Private task text", "2026-12-10", "Private teacher",
+                kind = "kartkowka", category = "Kartkówka"),
+            LibrusHomework("private-id-2", "Another subject", "Another private text", "2026-12-11", "",
+                kind = "homework", category = ""),
+            LibrusHomework("private-id-3", "", "", "", "", kind = "sprawdzian", category = "Sprawdzian")
+        )
+
+        val report = buildHomeworkCategoryDiagnostic(items)
+
+        assertTrue(report.contains("cachedItems=3"))
+        assertTrue(report.contains("kartkowka=1"))
+        assertTrue(report.contains("homework=1"))
+        assertTrue(report.contains("sprawdzian=1"))
+        assertTrue(report.contains("Kartkówka=1"))
+        assertTrue(report.contains("(empty/unresolved)=1"))
+        assertTrue(report.contains("itemsWithoutCategory=1"))
+        assertFalse(report.contains("Private subject"))
+        assertFalse(report.contains("Private task text"))
+        assertFalse(report.contains("Private teacher"))
+        assertFalse(report.contains("private-id-1"))
+    }
+
 }
