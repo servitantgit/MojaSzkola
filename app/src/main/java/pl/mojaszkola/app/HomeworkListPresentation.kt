@@ -73,8 +73,8 @@ internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): Strin
 
 private fun diagnosticField(value: String): String = value
     .replace("\\", "\\\\")
-    .replace("\\r", "\\r")
-    .replace("\\n", "\\n")
+    .replace("\r", "\\r")
+    .replace("\n", "\\n")
 
 internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
     "kartkowka" -> "kartkowka"
