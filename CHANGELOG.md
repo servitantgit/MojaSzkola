@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.119] - 2026-12-12
+
+- Split the Tasks destination into separate Sprawdziany and Kartkówki tabs, alongside Homework and Notices.
+- Classify agenda items using the Librus category name resolved from HomeWorks/Categories rather than guessing from assignment text; preserve legacy cached exam items under Sprawdziany.
+- Keep both assessment tabs in the shared compact bottom filter bar and update daily summary counts, timetable indicators, and task labels for both assessment types.
+- Add Polish and Ukrainian labels and regression tests for category parsing, tab separation, and legacy cache compatibility.
+- Bump Android versionName to 0.1.119 and versionCode to 124.
+
 ## [0.1.118] - 2026-12-12
 
 - Move the Frekwencja tabs from the scrolling page content into a compact filter bar pinned above the primary bottom navigation.
