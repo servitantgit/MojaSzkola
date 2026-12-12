@@ -132,7 +132,7 @@ class LibrusAttendanceRepositoryTest {
         assertEquals(2, justification.rawLessonsCount)
         assertEquals(1, justification.lessons.size)
         assertEquals(2, justification.rawLessonEntries.size)
-        assertTrue(justification.rawLessonEntries[1].contains("\"number\":3"))
+        assertTrue(justification.rawLessonEntries[1].contains("number=3"))
         assertEquals(1, result.snapshot.justificationsRawItemCount)
         assertEquals(200, result.snapshot.justificationsHttpStatus)
         assertEquals(1, result.snapshot.justificationsRawItems.size)
