@@ -1,14 +1,13 @@
 # Changelog
 
-## [0.1.115-rc.2] - 2026-12-12
+## [0.1.115] - 2026-12-12
 
 - Add an explicit copyable Frekwencja diagnostic comparing raw Librus Justifications item/lesson counts with parsed records.
 - Include endpoint status, date ranges, status values, `justifiedAbsences`, and sanitized date/lesson-number entries so missing records can be localized to the server response or parser.
 - Keep diagnostics user-triggered and local; exclude names, school/account/record identifiers, credentials, cookies, and parent text.
 - Add a regression test proving malformed lesson entries remain visible in raw counts even when the parser rejects them.
-- Bump Android `versionName` to `0.1.115-rc.2` and `versionCode` to `120`.
-
-- Signed candidate build requested for real-account diagnostics only; no stable release is authorized by this change.
+- Bump Android `versionName` to `0.1.115` and `versionCode` to `120`.
+- Publish this as a normal signed production update through the in-app updater after CI passes; no candidate APK workflow or manual installation.
 
 ## [0.1.115-rc.1] - 2026-12-12
 
