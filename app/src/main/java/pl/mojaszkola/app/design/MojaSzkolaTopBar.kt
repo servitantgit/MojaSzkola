@@ -36,7 +36,8 @@ internal fun MojaSzkolaTopBar(
     languageOptions: List<MojaSzkolaLanguageOption>,
     selectedLanguageCode: String,
     onAccountSelected: (String) -> Unit,
-    onLanguageSelected: (String) -> Unit
+    onLanguageSelected: (String) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -84,5 +85,6 @@ internal fun MojaSzkolaTopBar(
                 }
             }
         }
+        TextButton(onClick = onOpenSettings) { Text("⚙") }
     }
 }
