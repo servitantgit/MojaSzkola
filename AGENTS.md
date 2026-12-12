@@ -648,3 +648,12 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - The diagnostic includes attendance dates, lesson numbers, type labels, justification periods/status/counts, and sanitized raw lesson date/number values. It excludes names, school/account/record identifiers, credentials, cookies, and parent text. It is generated only after the user taps Copy; it is not logged or sent automatically.
 - A focused repository test covers a malformed raw lesson that remains visible in raw counts but is rejected by the parser.
 - CI must pass before installing the signed candidate. The user should copy the diagnostic from the real account and return it for analysis. Do not publish a stable release before investigating the discrepancy and receiving real-account confirmation.
+
+
+## Frekwencja tabs and compact primary navigation
+
+- Keep Frekwencja as one of the six primary destinations. Inside it, use four mutually exclusive tabs: All, Absences, Late, and Justifications. Never render the attendance history and Justifications list simultaneously.
+- The total-record, absence, and late summary cards navigate to the corresponding attendance tab. Preserve the four equal-height summary cards.
+- The Justifications tab contains only justification requests and the explicit copy-diagnostic action. Show individual lesson dates/numbers only when Librus supplies them; otherwise show a localized missing-details note. Do not infer lesson coverage from a date range and do not present `justifiedAbsences` as a reliable lesson count.
+- Keep the bottom navigation at six destinations. All six icons remain visible; only the selected destination shows its text label. Preserve destination indices and accessibility content descriptions.
+- The next production version is `0.1.117`, `versionCode 122`. Use the normal signed stable release workflow only after all CI tests pass. No RC, beta, candidate APK, or manual sideloading.
