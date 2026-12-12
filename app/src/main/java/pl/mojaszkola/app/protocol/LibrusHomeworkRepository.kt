@@ -129,10 +129,10 @@ class LibrusHomeworkRepository(
                     "Description", "description", "Text", "text")
             ).joinToString(" ").lowercase(Locale.ROOT)
             val lessonNumber = parseLessonNumber(item)
-            val isExam = EXAM_KEYWORDS.containsMatchIn(searchable)
+            val assessmentKind = assessmentKindForCategory(categoryName)
             // Keep lesson-bound agenda records even when their category is "Inne".
             // Unrelated school events without a lesson number remain excluded.
-            if (!isExam && lessonNumber == null) return@mapNotNull null
+            if (assessmentKind == null && lessonNumber == null) return@mapNotNull null
 
             val text = item.string("Content", "content", "Text", "text", "Title", "title",
                 "Name", "name", "Description", "description", "Topic", "topic")
@@ -147,7 +147,7 @@ class LibrusHomeworkRepository(
             val time = item.string("TimeFrom", "Time", "time").take(5)
             LibrusHomework(
                 id, subject, text, date, "",
-                kind = if (isExam) "exam" else "homework",
+                kind = assessmentKind ?: "homework",
                 category = categoryName,
                 time = time,
                 lessonNumber = lessonNumber
@@ -419,10 +419,17 @@ class LibrusHomeworkRepository(
         const val USERS_ENDPOINT_ID = "users"
         const val AGENDA_ENDPOINT_ID = "homeworks-agenda"
         const val CATEGORIES_ENDPOINT_ID = "homeworks-categories"
-        private val EXAM_KEYWORDS = Regex(
-            "sprawdzian|kartk[oó]w|egzamin|test|kontrol|dyktand|диктант|контрол|екзамен|exam",
-            RegexOption.IGNORE_CASE
-        )
+        private fun assessmentKindForCategory(category: String): String? {
+            val normalized = category.trim().lowercase(Locale.ROOT)
+                .replace('ó', 'o')
+                .replace('ł', 'l')
+            return when {
+                "kartkow" in normalized -> "kartkowka"
+                "sprawdzian" in normalized || "egzamin" in normalized ||
+                    "dyktand" in normalized || normalized == "test" -> "sprawdzian"
+                else -> null
+            }
+        }
         private val COLLECTION_KEYS = listOf("HomeWorkAssignments", "homeWorkAssignments", "Items")
         private val AGENDA_COLLECTION_KEYS = listOf("HomeWorks", "homeWorks", "Items")
     }
