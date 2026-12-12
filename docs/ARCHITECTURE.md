@@ -610,3 +610,16 @@ The external protocol research in [LIBRUS_PROTOCOL_RESEARCH.md](LIBRUS_PROTOCOL_
 Real-device diagnostics confirmed that the separate Messages-domain JSON/SPA path was not producing mailbox data: `/wiadomosci2` redirected to the portal, `/wiadomosci3` returned a module-unavailable page, and Messages API calls redirected to login/portal. The active code now loads Inbox/Sent lists and details directly from the working Synergia HTML routes. The Inbox secondary page remains a conditional fallback, not a parallel duplicate request.
 
 Removed the Messages-domain API list/detail calls, SPA-first path, `/wiadomosci2` and `/wiadomosci3` probes, AutoLoginToken/cookie-copy/`/nowy/inbox` handoff, and five-request mailbox bootstrapper. Kept bounded Synergia HTML recovery and existing compose/recipient/reply flows. Regression tests assert that retired endpoints are not called and cover Inbox primary/fallback, Sent list, Inbox/Sent details, and compose/reply behavior. This is a source change only; CI and real-device verification must be checked before release.
+
+
+## Frekwencja / attendance module (2026-12-12)
+
+The attendance data path is implemented as a read-only account-scoped module:
+
+- `LibrusAttendanceRepository` loads `Attendances` and `Attendances/Types`. It resolves `Attendances[].Lesson.Id` through `Lessons` and `Subjects`, and reads parent-submitted records from the optional `Justifications` endpoint.
+- The normalized `LibrusAttendanceSnapshot` is serialized into the encrypted `attendance/current` account cache. `CachedLibrusDashboard` exposes the snapshot to Compose; opening the Frekwencja destination does not start a network request.
+- The shared full-sync coordinator loads attendance alongside the existing dashboard modules. The existing elapsed-time sync gate and manual refresh action remain the only refresh triggers.
+- Attendance type metadata is reused for 24 hours. Lesson-to-subject names are carried forward in cached attendance records; only unseen lesson IDs trigger the Lessons/Subjects lookup.
+- `IsPresenceKind` comes from Librus data, never hard-coded IDs. Unknown school-defined types remain unknown. No attendance percentage is calculated because the source may omit lessons/subjects.
+- Justifications are optional and read-only. Their message text and identifiers are not written to diagnostics.
+- The implementation is source-level until a signed candidate has been tested on the user's real Librus account. Do not call the module production-verified or publish the production release before that device check.

@@ -564,3 +564,15 @@ Implementation update — 2026-12-12:
 - Added Polish and Ukrainian labels and an initial Frekwencja screen placeholder.
 - The attendance screen intentionally does not display fabricated counts or percentages. It currently states that Librus data is not yet available.
 - Attendance API transport, parsing, account-scoped cache, shared-sync integration, and meaningful attendance presentation are still pending live endpoint verification. This is not a completed attendance feature and must not be released as such.
+
+
+Implementation update — 2026-12-12 (source-level; real-account verification pending):
+
+- Added the read-only attendance repository and protocol catalog entries for Attendances, Attendances/Types, Lessons, and Justifications.
+- Attendance records resolve subjects through Lessons and Subjects. School-defined type IDs are read dynamically from Attendances/Types; unknown types remain unknown.
+- Attendance is cached per child account in the encrypted module cache and included in the shared full-sync flow. The screen is cache-first and does not issue its own requests.
+- Added chronological lesson-level records, counts based on Librus IsPresenceKind metadata, and a separate parent-justifications section when available.
+- Type metadata is reused for 24 hours, and resolved lesson-to-subject mappings are reused from the attendance snapshot. Unknown/new lesson IDs trigger the directory lookup.
+- Percentages remain intentionally omitted because Librus may omit attendance records for whole subjects.
+- Unit tests cover parsing, type classification, subject resolution, optional justifications, cache fallback, and lookup reuse. CI run #1573 passed for the 24-hour lookup cache.
+- The code has not yet been validated against the user's live Librus account. A signed `0.1.114-rc.1` candidate is prepared for that check; production release is blocked until real-device verification succeeds.

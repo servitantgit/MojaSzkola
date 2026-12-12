@@ -604,4 +604,17 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Included changes: replace the bottom-navigation More destination with Frekwencja, move Settings to the top-bar gear beside the language selector, and add Polish/Ukrainian labels plus the initial Frekwencja placeholder screen.
 - Attendance retrieval, summaries, history, account-scoped cache, and shared-sync integration are not implemented in this release. The UI explicitly remains a placeholder pending live Librus endpoint verification; do not describe attendance as a completed data feature.
 - Version preparation commit: `d7772d13695c1b786d833ebb69984dda1586d595`; changelog commit: `dd9b59742c82342ea70f389d94207a50a85534ea`.
-- Publication status: pending. The release workflow must independently pass debug build/unit tests, signed release build, signature verification, public release repository credential verification, and publishing. Verify the public tag, APK, and SHA-256 assets before marking this release published.
+- Publication status: published on 2026-12-12 at https://github.com/servitantgit/MojaSzkola-releases/releases/tag/v0.1.113. Verified assets: `mojaszkola-0.1.113.apk` and `mojaszkola-0.1.113.apk.sha256`. Workflow #1566 (run ID `48915356620`) completed successfully.
+
+
+## Frekwencja implementation and real-account gate (2026-12-12)
+
+- The source implementation is on `main`: `LibrusAttendanceRepository` reads `Attendances`, `Attendances/Types`, `Lessons`, `Subjects`, and the optional `Justifications` feed.
+- The attendance snapshot is stored in the encrypted account-scoped module cache and is part of the shared full-sync coordinator. The Frekwencja screen reads cached data; it does not initiate hidden network requests.
+- School-defined attendance types are resolved from `Attendances/Types`; never hard-code type IDs. Unknown types remain unclassified.
+- Type metadata is reused for 24 hours. Lesson-to-subject mappings are reused from the cached attendance snapshot; only unseen lesson IDs trigger the Lessons/Subjects directory lookup.
+- Justifications are optional and displayed separately. The app does not submit justifications; the Synergia endpoint is read-only.
+- Never calculate attendance percentages from attendance records alone. Librus may omit entire subjects when teachers do not record marks.
+- Diagnostics must report endpoint names, HTTP statuses, and aggregate record counts only. Never log student names, attendance record payloads, parent justification text, or identifiers.
+- Source-level CI must pass before creating a signed candidate. Real-account validation is still required for endpoint statuses, root keys, record counts, type mapping, Lessons resolution, and Justifications availability. Do not publish a production release until the user confirms the signed candidate works on the real Librus account.
+- Candidate build: `0.1.114-rc.1`, `versionCode 116`, signed with the permanent release key and uploaded as a GitHub Actions artifact only. Production `0.1.114` must use a higher `versionCode 117` after device validation.
