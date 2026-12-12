@@ -80,6 +80,7 @@ import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
 import pl.mojaszkola.app.design.MojaSzkolaTheme
 import pl.mojaszkola.app.design.MojaSzkolaNavigationBar
+import pl.mojaszkola.app.design.MojaSzkolaFilterBar
 import pl.mojaszkola.app.design.MojaSzkolaTopBar
 import pl.mojaszkola.app.design.MojaSzkolaAccountOption
 import pl.mojaszkola.app.design.MojaSzkolaLanguageOption
@@ -283,6 +284,7 @@ private fun MojaSzkolaApp(
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
+    var selectedAttendanceSection by remember(activeAccountId) { mutableIntStateOf(0) }
     var childThemeColorId by remember(activeAccountId) {
         mutableStateOf(
             activeAccountId?.let {
@@ -627,13 +629,38 @@ private fun MojaSzkolaApp(
                 bottomBar = {
                     if (!restoreChecking && authenticated) {
                         Column {
-                            if (dashboardTab == 3) {
-                                HomeworkTypeSwitcher(
-                                    items = homework,
-                                    announcementsCount = announcements.size,
-                                    selectedKind = selectedHomeworkKind,
-                                    onSelected = { selectedHomeworkKind = it }
+                            when (dashboardTab) {
+                                3 -> MojaSzkolaFilterBar(
+                                    selectedIndex = when (selectedHomeworkKind) {
+                                        "exam" -> 1
+                                        "announcements" -> 2
+                                        else -> 0
+                                    },
+                                    labels = listOf(
+                                        stringResource(R.string.homework_tab_title),
+                                        stringResource(R.string.exams_title),
+                                        stringResource(R.string.school_notices)
+                                    ),
+                                    onSelected = { index ->
+                                        selectedHomeworkKind = when (index) {
+                                            1 -> "exam"
+                                            2 -> "announcements"
+                                            else -> "homework"
+                                        }
+                                    }
                                 )
+                                4 -> if (attendance != null) {
+                                    MojaSzkolaFilterBar(
+                                        selectedIndex = selectedAttendanceSection,
+                                        labels = listOf(
+                                            stringResource(R.string.attendance_tab_all),
+                                            stringResource(R.string.attendance_tab_absences),
+                                            stringResource(R.string.attendance_tab_late),
+                                            stringResource(R.string.attendance_justifications)
+                                        ),
+                                        onSelected = { selectedAttendanceSection = it }
+                                    )
+                                }
                             }
                             MojaSzkolaNavigationBar(
                                 selectedTab = dashboardTab,
@@ -719,6 +746,8 @@ private fun MojaSzkolaApp(
                         homeworkStatus = homeworkStatus,
                         announcements = announcements,
                         attendance = attendance,
+                        selectedAttendanceSection = selectedAttendanceSection,
+                        onAttendanceSectionSelected = { selectedAttendanceSection = it },
                         announcementsStatus = announcementsStatus,
                         profileStatus = profileStatus,
                         classStatus = classStatus,

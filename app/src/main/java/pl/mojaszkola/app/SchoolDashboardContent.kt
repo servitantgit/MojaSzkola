@@ -123,6 +123,8 @@ internal fun SchoolDashboardContent(
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     announcements: List<LibrusSchoolNotice>, announcementsStatus: String?,
     attendance: LibrusAttendanceSnapshot?,
+    selectedAttendanceSection: Int,
+    onAttendanceSectionSelected: (Int) -> Unit,
     profileStatus: String?, classStatus: String?,
     classMetadata: pl.mojaszkola.app.protocol.LibrusClassMetadata?,
     dashboardFreshness: Map<String, Long?>,
@@ -163,7 +165,7 @@ internal fun SchoolDashboardContent(
             3 -> if (selectedHomeworkKind == "announcements") {
                 SchoolNoticesContent(announcements, refreshingAll, announcementsStatus)
             } else HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
-            4 -> FrekwencjaContent(attendance)
+            4 -> FrekwencjaContent(attendance, selectedAttendanceSection, onAttendanceSectionSelected)
             5 -> MailboxContent(activeAccountId, mailboxCacheRevision, onLoadMessagesInbox, onLoadMessagesSent, onLoadMessageDetail, onLoadCachedMessages, onLoadCachedMessageDetail, onCachedMessagesFresh, onCachedMessageDetailFresh, onLoadMessageReceiverGroups, onLoadMessageReceivers, onSendMessage)
             6 -> AccountSettingsContent(
                 restoredStatus, restoredLocally, profileStatus, classStatus,
@@ -176,9 +178,18 @@ internal fun SchoolDashboardContent(
 private enum class AttendanceSectionTab { ALL, ABSENCES, LATE, JUSTIFICATIONS }
 
 @Composable
-private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
+private fun FrekwencjaContent(
+    snapshot: LibrusAttendanceSnapshot?,
+    selectedSectionIndex: Int,
+    onSelectedSectionChange: (Int) -> Unit
+) {
     val context = LocalContext.current
-    var selectedSection by remember(snapshot) { mutableStateOf(AttendanceSectionTab.ALL) }
+    val selectedSection = when (selectedSectionIndex) {
+        1 -> AttendanceSectionTab.ABSENCES
+        2 -> AttendanceSectionTab.LATE
+        3 -> AttendanceSectionTab.JUSTIFICATIONS
+        else -> AttendanceSectionTab.ALL
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
         if (snapshot == null) {
@@ -195,7 +206,7 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Card(Modifier.weight(1f).height(116.dp).clickable {
-                selectedSection = AttendanceSectionTab.ALL
+                onSelectedSectionChange(0)
             }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.records.size.toString(), style = MaterialTheme.typography.headlineSmall)
@@ -207,7 +218,7 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
                 }
             }
             Card(Modifier.weight(1f).height(116.dp).clickable {
-                selectedSection = AttendanceSectionTab.ABSENCES
+                onSelectedSectionChange(1)
             }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.absenceCount.toString(), style = MaterialTheme.typography.headlineSmall,
@@ -222,7 +233,7 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Card(Modifier.weight(1f).height(116.dp).clickable {
-                selectedSection = AttendanceSectionTab.LATE
+                onSelectedSectionChange(2)
             }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.lateCount.toString(), style = MaterialTheme.typography.titleLarge,
@@ -240,32 +251,6 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
                     Text(stringResource(R.string.attendance_unknown_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = selectedSection == AttendanceSectionTab.ALL,
-                onClick = { selectedSection = AttendanceSectionTab.ALL },
-                label = { Text(stringResource(R.string.attendance_tab_all), maxLines = 1) }
-            )
-            FilterChip(
-                selected = selectedSection == AttendanceSectionTab.ABSENCES,
-                onClick = { selectedSection = AttendanceSectionTab.ABSENCES },
-                label = { Text(stringResource(R.string.attendance_tab_absences), maxLines = 1) }
-            )
-            FilterChip(
-                selected = selectedSection == AttendanceSectionTab.LATE,
-                onClick = { selectedSection = AttendanceSectionTab.LATE },
-                label = { Text(stringResource(R.string.attendance_tab_late), maxLines = 1) }
-            )
-            FilterChip(
-                selected = selectedSection == AttendanceSectionTab.JUSTIFICATIONS,
-                onClick = { selectedSection = AttendanceSectionTab.JUSTIFICATIONS },
-                label = { Text(stringResource(R.string.attendance_justifications), maxLines = 1) }
-            )
         }
 
         if (selectedSection == AttendanceSectionTab.JUSTIFICATIONS) {
@@ -2125,39 +2110,6 @@ private fun GradeColorLegend() {
                 Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-}
-
-@Composable
-internal fun HomeworkTypeSwitcher(
-    items: List<LibrusHomework>,
-    announcementsCount: Int,
-    selectedKind: String,
-    onSelected: (String) -> Unit
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FilterChip(
-            selected = selectedKind == "homework",
-            onClick = { onSelected("homework") },
-            label = { Text(stringResource(R.string.homework_tab_title)) }
-        )
-        FilterChip(
-            selected = selectedKind == "exam",
-            onClick = { onSelected("exam") },
-            label = { Text(stringResource(R.string.exams_title)) }
-        )
-        FilterChip(
-            selected = selectedKind == "announcements",
-            onClick = { onSelected("announcements") },
-            label = { Text(stringResource(R.string.school_notices)) }
-        )
     }
 }
 
