@@ -748,3 +748,6 @@ Stable release trigger for `0.1.120`: this main-branch documentation commit inte
 - Complete diagnostic source commit: `d07ce08e0f3a8965133e7f0e1ab5661aaf64bb13`; Android CI #1700 (run ID `49025231693`) passed the build and full unit-test job.
 - Real-device/live-account verification remains pending; do not describe green CI as live Librus validation.
 - The stable release workflow must independently run debug build/unit tests, assemble the signed release APK, verify v2/v3 signature and match the latest public production signer, generate and verify SHA-256, then publish the APK and checksum to the public releases repository. Announce success only after verifying the public release page and both assets.
+
+
+Stable release trigger for `0.1.121`: this main-branch documentation commit intentionally carries `[publish-release]`. The release workflow must pass the debug build and full unit-test suite before assembling the signed APK, verifying v2/v3 signature and matching the latest public production signer, generating and checking SHA-256, and publishing to `servitantgit/MojaSkola-releases`. Verify the public release page and both assets before announcing publication.
