@@ -2,6 +2,8 @@ package pl.mojaszkola.app
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusTimetableLesson
