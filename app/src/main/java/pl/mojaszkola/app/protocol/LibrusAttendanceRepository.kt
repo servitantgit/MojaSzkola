@@ -43,7 +43,9 @@ data class LibrusAttendanceJustification(
     val postDate: String,
     val status: String,
     val justifiedAbsences: Int?,
-    val lessons: List<LibrusJustificationLesson>
+    val lessons: List<LibrusJustificationLesson>,
+    val rawLessonsCount: Int = lessons.size,
+    val rawLessonEntries: List<String> = emptyList()
 )
 
 private fun isLateAttendanceType(typeName: String?): Boolean {
@@ -57,7 +59,11 @@ data class LibrusAttendanceSnapshot(
     val types: List<LibrusAttendanceType>,
     val justifications: List<LibrusAttendanceJustification>,
     val justificationsAvailable: Boolean,
-    val typesFetchedAtEpochMillis: Long = 0L
+    val typesFetchedAtEpochMillis: Long = 0L,
+    val justificationsHttpStatus: Int? = null,
+    val justificationsResponseContentType: String? = null,
+    val justificationsRawItemCount: Int = justifications.size,
+    val justificationsRawItems: List<String> = emptyList()
 ) {
     val absenceCount: Int get() = records.count { it.isPresenceKind == false }
     val lateCount: Int get() = records.count { isLateAttendanceType(it.typeName) }
@@ -66,6 +72,15 @@ data class LibrusAttendanceSnapshot(
     }
     val unknownTypeCount: Int get() = records.count { it.isPresenceKind == null }
 }
+
+private data class JustificationsLoadResult(
+    val items: List<LibrusAttendanceJustification>,
+    val available: Boolean,
+    val httpStatus: Int?,
+    val contentType: String?,
+    val rawItemCount: Int,
+    val rawItemSummaries: List<String>
+)
 
 sealed interface LibrusAttendanceResult {
     data class Success(val snapshot: LibrusAttendanceSnapshot, val fromCache: Boolean = false) : LibrusAttendanceResult
@@ -180,14 +195,18 @@ class LibrusAttendanceRepository(
         }
         if (rawRecords.isNotEmpty() && records.isEmpty()) return LibrusAttendanceResult.Unknown
 
-        val (justifications, justificationsAvailable) = loadJustifications()
+        val justificationResult = loadJustifications()
         val snapshot = LibrusAttendanceSnapshot(
             records = records.sortedWith(compareByDescending<LibrusAttendanceRecord> { it.date }
                 .thenBy { it.lessonNo ?: Int.MAX_VALUE }),
             types = types.sortedBy { it.name.lowercase() },
-            justifications = justifications.sortedByDescending { it.postDate },
-            justificationsAvailable = justificationsAvailable,
-            typesFetchedAtEpochMillis = typesFetchedAt
+            justifications = justificationResult.items.sortedByDescending { it.postDate },
+            justificationsAvailable = justificationResult.available,
+            typesFetchedAtEpochMillis = typesFetchedAt,
+            justificationsHttpStatus = justificationResult.httpStatus,
+            justificationsResponseContentType = justificationResult.contentType,
+            justificationsRawItemCount = justificationResult.rawItemCount,
+            justificationsRawItems = justificationResult.rawItemSummaries
         )
         return try {
             cache.write(snapshot)
@@ -225,20 +244,42 @@ class LibrusAttendanceRepository(
         }.toMap()
     }
 
-    private fun loadJustifications(): Pair<List<LibrusAttendanceJustification>, Boolean> {
+    private fun loadJustifications(): JustificationsLoadResult {
         val response = executeOptional(JUSTIFICATIONS_ENDPOINT)
-            ?: return emptyList<LibrusAttendanceJustification>() to false
-        if (response.statusCode !in 200..299 || !isJson(response.contentType)) {
-            return emptyList<LibrusAttendanceJustification>() to false
+            ?: return JustificationsLoadResult(emptyList(), false, null, null, 0, emptyList())
+        val contentType = response.contentType
+        if (response.statusCode !in 200..299 || !isJson(contentType)) {
+            return JustificationsLoadResult(emptyList(), false, response.statusCode, contentType, 0, emptyList())
         }
         val root = response.body?.let(::parseRoot)
-            ?: return emptyList<LibrusAttendanceJustification>() to false
+            ?: return JustificationsLoadResult(emptyList(), false, response.statusCode, contentType, 0, emptyList())
         val items = collection(root, "data")
-            ?: return emptyList<LibrusAttendanceJustification>() to false
+            ?: return JustificationsLoadResult(emptyList(), false, response.statusCode, contentType, 0, emptyList())
+
+        // Keep a compact, user-copyable representation of the upstream fields so we can
+        // distinguish records omitted by Librus from lesson entries rejected by our parser.
+        val rawItemSummaries = items.mapIndexed { index, element ->
+            val item = element as? JsonObject
+            val rawLessons = item?.get("lessons") as? JsonArray
+            buildString {
+                append("item[").append(index).append("]")
+                append(" id=").append(item?.string("id") ?: "<missing>")
+                append(" dateFrom=").append(item?.string("dateFrom") ?: "<missing>")
+                append(" dateTo=").append(item?.string("dateTo") ?: "<missing>")
+                append(" postDate=").append(item?.string("postDate") ?: "<missing>")
+                append(" status=").append(item?.string("justificationStatus") ?: "<missing>")
+                append(" justifiedAbsences=").append(item?.string("justifiedAbsences") ?: "<missing>")
+                append(" rawLessonsCount=").append(rawLessons?.size?.toString() ?: "<missing>")
+                append(" rawLessons=").append(rawLessons?.joinToString(separator = " || ") { it.toString() } ?: "<missing>")
+            }
+        }
+
         val parsed = items.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
             val id = item.string("id") ?: return@mapNotNull null
-            val lessons = (item["lessons"] as? JsonArray).orEmpty().mapNotNull { lessonElement ->
+            val rawLessonElements = item["lessons"] as? JsonArray
+            val rawLessonEntries = rawLessonElements.orEmpty().map { it.toString() }
+            val lessons = rawLessonElements.orEmpty().mapNotNull { lessonElement ->
                 val lesson = lessonElement as? JsonObject ?: return@mapNotNull null
                 val date = lesson.string("date") ?: return@mapNotNull null
                 LibrusJustificationLesson(date, lesson.string("number")?.toIntOrNull())
@@ -250,11 +291,20 @@ class LibrusAttendanceRepository(
                 postDate = item.string("postDate").orEmpty(),
                 status = item.string("justificationStatus").orEmpty(),
                 justifiedAbsences = item.string("justifiedAbsences")?.toIntOrNull(),
-                lessons = lessons
+                lessons = lessons,
+                rawLessonsCount = rawLessonElements?.size ?: 0,
+                rawLessonEntries = rawLessonEntries
             )
         }
-        if (items.isNotEmpty() && parsed.isEmpty()) return emptyList<LibrusAttendanceJustification>() to false
-        return parsed to true
+        val available = !(items.isNotEmpty() && parsed.isEmpty())
+        return JustificationsLoadResult(
+            items = if (available) parsed else emptyList(),
+            available = available,
+            httpStatus = response.statusCode,
+            contentType = contentType,
+            rawItemCount = items.size,
+            rawItemSummaries = rawItemSummaries
+        )
     }
 
     private fun executeRequired(endpointId: String): LibrusAuthenticationHttpResponse? =
