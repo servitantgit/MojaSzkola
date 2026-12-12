@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.121] - 2026-12-12
+
+- Expand the user-triggered Kartkówki diagnostic to include individual task IDs, subjects, teachers, dates, times, lesson numbers, task text, category references, and resolution metadata; disclose that the copied report may contain personal information.
+- Escape line breaks and backslashes in task fields, and keep credentials, cookies, tokens, student/account identifiers, and raw Librus response bodies excluded.
+- Add regression coverage for detailed diagnostic fields and multiline escaping.
+- Bump Android versionName to 0.1.121 and versionCode to 126.
+
 ## [0.1.120] - 2026-12-12
 
 - Add a privacy-safe, user-triggered diagnostic report to the Kartkówki tab, with cached task totals, normalized kinds, resolved category counts, and unresolved-category count.
