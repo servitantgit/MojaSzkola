@@ -148,7 +148,7 @@ class HomeworkListPresentationTest {
         assertEquals("kartkowka", taskTabForItem(kartkowka))
         assertEquals("sprawdzian", taskTabForItem(legacyExam))
     }
-    @Test fun categoryDiagnosticReportsKindsAndUnresolvedCategoriesWithoutTaskContent() {
+    @Test fun categoryDiagnosticIncludesTaskDetailsAndCategoryReferenceMetadata() {
         val items = listOf(
             LibrusHomework("private-id-1", "Private subject", "Private task\ntext", "2026-12-10", "Private teacher",
                 kind = "kartkowka", category = "Kartkówka", categoryReferenceId = "17",
