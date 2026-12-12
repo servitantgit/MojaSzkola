@@ -20,7 +20,11 @@ data class LibrusHomework(
     val kind: String = "homework",
     val category: String = "",
     val time: String = "",
-    val lessonNumber: Int? = null
+    val lessonNumber: Int? = null,
+    val categoryReferenceId: String = "",
+    val categoryReferenceShape: String = "missing",
+    val categoryResolution: String = "missing-reference",
+    val categoryDirectoryName: String = ""
 )
 
 sealed interface LibrusHomeworkResult {
@@ -121,9 +125,25 @@ class LibrusHomeworkRepository(
                 is JsonObject -> categoryRef.string("Id", "id")
                 else -> ""
             }
-            val categoryName = categoryObject?.string("Name", "CategoryName", "name")
-                .orEmpty().ifBlank { categories[categoryId].orEmpty() }
-                .ifBlank { (categoryRef as? JsonPrimitive)?.content?.takeIf { it.toLongOrNull() == null }.orEmpty() }
+            val embeddedCategoryName = categoryObject?.string("Name", "CategoryName", "name").orEmpty()
+            val directoryCategoryName = categories[categoryId].orEmpty()
+            val literalCategoryName = (categoryRef as? JsonPrimitive)?.content
+                ?.takeIf { it.toLongOrNull() == null }.orEmpty()
+            val categoryName = embeddedCategoryName.ifBlank { directoryCategoryName }
+                .ifBlank { literalCategoryName }
+            val categoryReferenceShape = when (categoryRef) {
+                null -> "missing"
+                is JsonObject -> "object"
+                is JsonPrimitive -> if (categoryRef.content.toLongOrNull() != null) "numeric-primitive" else "string-primitive"
+                else -> "unsupported"
+            }
+            val categoryResolution = when {
+                embeddedCategoryName.isNotBlank() -> "embedded-name"
+                directoryCategoryName.isNotBlank() -> "directory-match"
+                literalCategoryName.isNotBlank() -> "literal-label"
+                categoryId.isNotBlank() -> "unresolved-id"
+                else -> "missing-reference"
+            }
             val lessonNumber = parseLessonNumber(item)
             val assessmentKind = assessmentKindForCategory(categoryName)
             // Keep lesson-bound agenda records even when their category is "Inne".
@@ -146,7 +166,11 @@ class LibrusHomeworkRepository(
                 kind = assessmentKind ?: "homework",
                 category = categoryName,
                 time = time,
-                lessonNumber = lessonNumber
+                lessonNumber = lessonNumber,
+                categoryReferenceId = categoryId,
+                categoryReferenceShape = categoryReferenceShape,
+                categoryResolution = categoryResolution,
+                categoryDirectoryName = directoryCategoryName
             )
         }.distinctBy { it.id }
     }
