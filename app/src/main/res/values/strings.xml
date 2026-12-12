@@ -408,5 +408,5 @@
     <string name="sync_diagnostics_copied">Skopiowano diagnostykę</string>
     <string name="tasks_copy_diagnostic">Kopiuj diagnostykę zadań</string>
     <string name="tasks_diagnostic_copied">Diagnostyka zadań skopiowana</string>
-    <string name="tasks_diagnostic_privacy_note">Raport zawiera tylko liczbę zapisanych zadań i nazwy kategorii. Nie zawiera treści zadań ani danych osobowych.</string>
+    <string name="tasks_diagnostic_privacy_note">Raport zawiera pełne dane zapisanych zadań: ID, przedmiot, nauczyciela, datę, treść i metadane kategorii. Przed wysłaniem sprawdź zawartość, ponieważ może zawierać dane osobowe.</string>
 </resources>
