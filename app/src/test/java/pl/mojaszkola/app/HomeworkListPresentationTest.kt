@@ -150,7 +150,7 @@ class HomeworkListPresentationTest {
     }
     @Test fun categoryDiagnosticReportsKindsAndUnresolvedCategoriesWithoutTaskContent() {
         val items = listOf(
-            LibrusHomework("private-id-1", "Private subject", "Private task\\ntext", "2026-12-10", "Private teacher",
+            LibrusHomework("private-id-1", "Private subject", "Private task\ntext", "2026-12-10", "Private teacher",
                 kind = "kartkowka", category = "Kartkówka", categoryReferenceId = "17",
                 categoryReferenceShape = "object", categoryResolution = "directory-match",
                 categoryDirectoryName = "Kartkówka"),
@@ -181,7 +181,7 @@ class HomeworkListPresentationTest {
         assertTrue(report.contains("assignmentFeedItemsWithoutCategoryField=1"))
         assertTrue(report.contains("legacyCachedItemsWithoutReferenceMetadata=1"))
         assertTrue(report.contains("subject=Private subject"))
-        assertTrue(report.contains("text=Private task\\\\ntext"))
+        assertTrue(report.contains("text=Private task\\ntext"))
         assertTrue(report.contains("teacher=Private teacher"))
         assertTrue(report.contains("subject=Hidden subject"))
         assertTrue(report.contains("text=Hidden assignment"))
