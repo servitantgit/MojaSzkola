@@ -109,7 +109,7 @@ class LibrusMessagesClient internal constructor(
 
     fun loadInbox(): LibrusMessagesInboxResult = synchronized(lock) {
         val loadId = inboxLoadSequence.incrementAndGet()
-        diagnostics.logEvent("loadinbox-start", "loadId=$loadId source=synergia-html")
+        if (MAILBOX_DIAGNOSTICS_ENABLED) diagnostics.logEvent("loadinbox-start", "loadId=$loadId source=synergia-html")
         var lastError: Exception? = null
         var fallbackReason = "not-needed"
         for (path in listOf("/wiadomosci/5", "/wiadomosci")) {
@@ -120,19 +120,19 @@ class LibrusMessagesClient internal constructor(
                     LibrusMessageParser.isLoginHtml(html) || LibrusMessageParser.isAccessDeniedHtml(html)
                 if (path == "/wiadomosci/5" && denied) {
                     val recovered = runCatching { recoverSynergiaAccess() }.isSuccess
-                    diagnostics.logEvent("loadinbox-html-recovery", "loadId=$loadId outcome=${if (recovered) "recovered" else "failed"} initialStatus=${response.statusCode}")
+                    if (MAILBOX_DIAGNOSTICS_ENABLED) diagnostics.logEvent("loadinbox-html-recovery", "loadId=$loadId outcome=${if (recovered) "recovered" else "failed"} initialStatus=${response.statusCode}")
                     if (recovered) {
                         response = execute("$SYNERGIA$path", "GET", mapOf("Accept" to "text/html,application/xhtml+xml"))
                         html = response.body.orEmpty()
-                        diagnostics.logEvent("loadinbox-html-retry", "loadId=$loadId path=$path status=${response.statusCode} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)}")
+                        if (MAILBOX_DIAGNOSTICS_ENABLED) diagnostics.logEvent("loadinbox-html-retry", "loadId=$loadId path=$path status=${response.statusCode} isLoginHtml=${LibrusMessageParser.isLoginHtml(html)} isAccessDeniedHtml=${LibrusMessageParser.isAccessDeniedHtml(html)}")
                     }
                 }
                 val links = Regex("""wiadomosci/1/\d+/\d+""", RegexOption.IGNORE_CASE).findAll(html).count()
                 val parsed = LibrusMessageParser.parseInboxHtml(html, LibrusMessageFolder.INBOX)
-                diagnostics.logEvent("loadinbox-html", "loadId=$loadId path=$path status=${response.statusCode} bodyLength=${html.length} linkCount=$links parsedCount=${parsed.size}")
+                if (MAILBOX_DIAGNOSTICS_ENABLED) diagnostics.logEvent("loadinbox-html", "loadId=$loadId path=$path status=${response.statusCode} bodyLength=${html.length} linkCount=$links parsedCount=${parsed.size}")
                 val messages = parsed.filter { it.id.isNotBlank() }.distinctBy { it.id }
                 if (messages.isNotEmpty()) {
-                    diagnostics.logEvent("loadinbox-html-selection", "loadId=$loadId source=$path fallbackUsed=${path != "/wiadomosci/5"} fallbackReason=$fallbackReason parsedCount=${messages.size}")
+                    if (MAILBOX_DIAGNOSTICS_ENABLED) diagnostics.logEvent("loadinbox-html-selection", "loadId=$loadId source=$path fallbackUsed=${path != "/wiadomosci/5"} fallbackReason=$fallbackReason parsedCount=${messages.size}")
                     return@synchronized LibrusMessagesInboxResult.Success(messages)
                 }
                 fallbackReason = when {
@@ -145,7 +145,7 @@ class LibrusMessagesClient internal constructor(
                 fallbackReason = if (isConnectivity(error)) "primary_network_error" else "primary_request_error"
             }
         }
-        diagnostics.logEvent("loadinbox-html-selection", "loadId=$loadId source=none fallbackUsed=true fallbackReason=$fallbackReason parsedCount=0")
+        if (MAILBOX_DIAGNOSTICS_ENABLED) diagnostics.logEvent("loadinbox-html-selection", "loadId=$loadId source=none fallbackUsed=true fallbackReason=$fallbackReason parsedCount=0")
         when {
             lastError == null -> LibrusMessagesInboxResult.Success(emptyList())
             isConnectivity(lastError) -> LibrusMessagesInboxResult.Unavailable
@@ -561,6 +561,6 @@ class LibrusMessagesClient internal constructor(
             "nauczyciel" to "Nauczyciele", "bibliotekarz" to "Pracownik biblioteki",
             "admin" to "Administrator Szkoły", "sekretariat" to "Sekretariat"
         )
-        private fun encodePath(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+
     }
 }
