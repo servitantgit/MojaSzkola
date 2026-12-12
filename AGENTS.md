@@ -593,3 +593,15 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Gateway `/Me` and `/Classes` may still be used by recipient lookup when class IDs are missing; they are not mailbox message-list/detail endpoints. Do not add `Auth/TokenInfo` or `Auth/UserInfo` as mailbox preflight.
 - Reopen a retired route only with a new real-device trace showing valid parseable JSON list and detail responses, no login/portal redirect, and the correct Messages-host cookies attached. External SDK documentation or HTTP 200 alone is insufficient.
 - Add request-absence tests for retired endpoints and keep Inbox primary/fallback, Sent list, both detail routes, and compose/reply regression tests. Run full unit tests and Android build before claiming success. Do not create a release unless explicitly requested.
+
+
+### Release 0.1.113 preparation (2026-12-12)
+
+- Target: `versionName 0.1.113`, `versionCode 115`, tag `v0.1.113`, title `MojaSzkola 0.1.113`.
+- Previous public production release verified in `servitantgit/MojaSkola-releases`: `v0.1.112`; current source version before preparation was `0.1.112` / code `114`.
+- Source branch: `main`; feature/source SHA: `187481d081ce0f32d664751b806a4c093d20c070`.
+- Source CI: Android workflow #1565, run ID `48914872039`, completed successfully for that exact feature/source SHA. `assembleDebug` and `testDebugUnitTest` passed.
+- Included changes: replace the bottom-navigation More destination with Frekwencja, move Settings to the top-bar gear beside the language selector, and add Polish/Ukrainian labels plus the initial Frekwencja placeholder screen.
+- Attendance retrieval, summaries, history, account-scoped cache, and shared-sync integration are not implemented in this release. The UI explicitly remains a placeholder pending live Librus endpoint verification; do not describe attendance as a completed data feature.
+- Version preparation commit: `d7772d13695c1b786d833ebb69984dda1586d595`; changelog commit: `dd9b59742c82342ea70f389d94207a50a85534ea`.
+- Publication status: pending. The release workflow must independently pass debug build/unit tests, signed release build, signature verification, public release repository credential verification, and publishing. Verify the public tag, APK, and SHA-256 assets before marking this release published.
