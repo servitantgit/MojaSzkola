@@ -19,6 +19,25 @@ internal fun matchesHomeworkKind(item: LibrusHomework, selectedKind: String): Bo
         else -> item.kind == "homework"
     }
 
+/**
+ * Privacy-safe report for investigating missing task-category assignments.
+ * It contains aggregate counts and category labels only, never task text,
+ * subjects, teacher names, dates, or Librus record identifiers.
+ */
+internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): String = buildString {
+    appendLine("MojaSzkola tasks category diagnostic")
+    appendLine("cachedItems=${items.size}")
+    appendLine("kindCounts:")
+    items.groupingBy { it.kind.ifBlank { "(blank)" } }.eachCount().toSortedMap()
+        .forEach { (kind, count) -> appendLine("  $kind=$count") }
+    appendLine("categoryCounts:")
+    items.groupingBy { it.category.trim().ifBlank { "(empty/unresolved)" } }.eachCount()
+        .toSortedMap().forEach { (category, count) -> appendLine("  $category=$count") }
+    appendLine("kartkowkaItems=${items.count { it.kind == "kartkowka" }}")
+    appendLine("sprawdzianItems=${items.count { it.kind == "sprawdzian" || it.kind == "exam" }}")
+    appendLine("itemsWithoutCategory=${items.count { it.category.isBlank() }}")
+}
+
 internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
     "kartkowka" -> "kartkowka"
     "sprawdzian", "exam" -> "sprawdzian"
