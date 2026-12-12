@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.115-rc.1] - 2026-12-12
+
+- Add an automatic freshness check whenever the user switches dashboard tabs, including when only one Librus account is configured.
+- Reuse the existing account-scoped 30-minute sync coordinator; switching tabs does not force a network refresh when data is still fresh.
+- Keep cache-first rendering and preserve cached data if synchronization fails.
+- Bump Android `versionName` to `0.1.115-rc.1` and `versionCode` to `119`.
+
+
 ## [0.1.114] - 2026-12-12
 
 - Add independent tap-to-filter behavior for absences and lateness; tapping the active counter restores the full history.
