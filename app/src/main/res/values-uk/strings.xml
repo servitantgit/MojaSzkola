@@ -55,6 +55,9 @@
     <string name="home">Головна</string>
     <string name="more">Ще</string>
     <string name="more_description">Налаштування застосунку, синхронізація та інформація.</string>
+    <string name="frekwencja">Відвідуваність</string>
+    <string name="attendance_not_loaded">Дані про відвідуваність ще недоступні.</string>
+    <string name="attendance_research_notice">Модуль очікує на підтвердження відповідей Librus для відвідуваності, типів присутності та уроків. Неперевірена статистика не відображається.</string>
     <string name="plan_today">ПЛАН НА СЬОГОДНІ</string>
     <string name="open_timetable">Відкрити розклад  ↗</string>
     <string name="login_required_sync">Потрібен вхід для синхронізації</string>
