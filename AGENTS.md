@@ -503,11 +503,12 @@ Do not split, reorder, or replace these steps without updating the contract test
 - When changing coordinator behavior, add tests for active-account isolation, lock contention/single-flight, forced manual refresh, mailbox success/failure timestamps, and shared request tracking before claiming the full cycle is verified.
 
 
-## Copyable synchronization diagnostics
+## Retained synchronization and network diagnostics
 
-- Keep the More/Ще diagnostics section collapsed by default and include both structured sync errors and the sanitized `LibrusMailboxRingBuffer` history.
-- The copy action must include the complete current ring buffer, not only the visible subset. Never log cookie values, access/refresh tokens, response bodies, message contents, or personal identifiers.
-- Preserve Polish and Ukrainian resource parity for diagnostic UI labels.
+- Network/HTTP and synchronization diagnostics are currently hidden from the Settings UI. Do not render the diagnostics panel or ring-buffer history in the normal interface unless the user explicitly asks to restore it.
+- Do not delete the diagnostic collection, `LibrusMailboxRingBuffer`, structured sync diagnostic models, or `SyncDiagnosticsCard`; retain them for possible future investigation/reactivation.
+- Keep diagnostic data privacy-safe: never log cookie values, access/refresh tokens, response bodies, message contents, or personal identifiers.
+- This UI hiding does not affect the separate user-triggered Frekwencja justification diagnostic copy action.
 
 
 ## Release 0.1.103 preparation (2026-12-11)
