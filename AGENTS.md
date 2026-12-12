@@ -706,3 +706,5 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Feature source commit: a4d7ca3df954b6da89eaf121145a8a654547f407. Android CI #1655 (run ID 49001311669) passed for that exact commit, including assembleDebug and testDebugUnitTest.
 - Version bump and changelog are being prepared for the stable signed production release. Publication remains pending until the release workflow and public APK/SHA-256 assets are verified.
 - Real-device visual and live-account verification remains pending; CI is synthetic verification only.
+
+- Stable release trigger: the following main-branch documentation commit carries the required `[publish-release]` marker and targets version 0.1.119. The release workflow itself must pass all build, test, signing, signer-match, credential, and publication steps before the release can be announced.
