@@ -263,14 +263,16 @@ class LibrusAttendanceRepository(
             val rawLessons = item?.get("lessons") as? JsonArray
             buildString {
                 append("item[").append(index).append("]")
-                append(" id=").append(item?.string("id") ?: "<missing>")
                 append(" dateFrom=").append(item?.string("dateFrom") ?: "<missing>")
                 append(" dateTo=").append(item?.string("dateTo") ?: "<missing>")
                 append(" postDate=").append(item?.string("postDate") ?: "<missing>")
                 append(" status=").append(item?.string("justificationStatus") ?: "<missing>")
                 append(" justifiedAbsences=").append(item?.string("justifiedAbsences") ?: "<missing>")
                 append(" rawLessonsCount=").append(rawLessons?.size?.toString() ?: "<missing>")
-                append(" rawLessons=").append(rawLessons?.joinToString(separator = " || ") { it.toString() } ?: "<missing>")
+                append(" rawLessons=").append(rawLessons?.mapIndexed { lessonIndex, lessonElement ->
+                    val lesson = lessonElement as? JsonObject
+                    "lesson[$lessonIndex](date=${lesson?.string("date") ?: "<missing>"},number=${lesson?.string("number") ?: "<missing>"},object=${lesson != null})"
+                }?.joinToString(separator = " || ") ?: "<missing>")
             }
         }
 
@@ -278,7 +280,10 @@ class LibrusAttendanceRepository(
             val item = element as? JsonObject ?: return@mapNotNull null
             val id = item.string("id") ?: return@mapNotNull null
             val rawLessonElements = item["lessons"] as? JsonArray
-            val rawLessonEntries = rawLessonElements.orEmpty().map { it.toString() }
+            val rawLessonEntries = rawLessonElements.orEmpty().mapIndexed { index, lessonElement ->
+                val lesson = lessonElement as? JsonObject
+                "lesson[$index](date=${lesson?.string("date") ?: "<missing>"},number=${lesson?.string("number") ?: "<missing>"},object=${lesson != null})"
+            }
             val lessons = rawLessonElements.orEmpty().mapNotNull { lessonElement ->
                 val lesson = lessonElement as? JsonObject ?: return@mapNotNull null
                 val date = lesson.string("date") ?: return@mapNotNull null
