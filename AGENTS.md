@@ -630,3 +630,4 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Production version metadata: `0.1.114`, `versionCode 118`, tag `v0.1.114`; candidate code 117 remains reserved.
 - The user explicitly instructed that production publication should follow green CI tests for this change. The release workflow must run debug build, all unit tests, signed release build, APK v2/v3 signature verification, signer-certificate match against the latest public APK, SHA-256 generation, and publication to `servitantgit/MojaSzkola-releases`.
 - Do not claim publication until the workflow succeeds and the public release page plus APK and SHA-256 assets are verified.
+- Release workflow order is mandatory: debug build and all unit tests first, then signed release APK, signature and certificate checks, checksum, and only then publication.
