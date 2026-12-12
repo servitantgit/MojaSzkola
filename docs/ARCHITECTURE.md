@@ -12,7 +12,8 @@
 - `LibrusHomework` now retains category-only metadata: reference ID, JSON reference shape, resolution source, and matched category-directory label.
 - The report groups records by category reference metadata and counts references that are resolved, unresolved, or missing. This makes it possible to distinguish missing references from IDs that do not match the fetched category directory.
 - The report still excludes raw responses, task text, subjects, teacher names, dates, Librus task record IDs, and account/student identifiers.
+- Records from the separate `HomeWorkAssignments` feed are explicitly marked as `assignment-feed` / `not-provided-by-assignment-feed`; they are not incorrectly counted as agenda records with a missing category reference.
 - Added fields have defaults, so older serialized cache entries remain readable.
 - Classification behavior is unchanged. Do not adjust classification based only on the diagnostic; first inspect output from the user's live Librus account.
-- Implementation commits: `b36ee75f80f494f2073d4a4635944b155bfa6794` (category metadata), `4054b02a783337fcacc10da9ff025119f7667f51` (diagnostic output), `d1d12f4f3a2c12b07678aaa3bcebd67a6528d12f` (privacy and metadata test), `26494ddd658a58ccfc8085ba60c0ec620d567911` (AGENTS rules).
+- Implementation commits: `b36ee75f80f494f2073d4a4635944b155bfa6794` (category metadata), `4054b02a783337fcacc10da9ff025119f7667f51` (diagnostic output), `d1d12f4f3a2c12b07678aaa3bcebd67a6528d12f` (initial privacy and metadata test), `6c6c33d21d400764c1a26e54a0da34e6542363e9` (distinguish assignment feed), `ca8c2c626dfd7b2a50ef781753e8b47426f60aa0` (source-specific counts), `96c6ed95958c63cd922e4b4d74bd472c53aa99b5` (assignment-feed regression test), `26494ddd658a58ccfc8085ba60c0ec620d567911` (AGENTS rules).
 - CI and live-device verification are pending.
