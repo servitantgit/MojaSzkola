@@ -632,3 +632,9 @@ The attendance data path is implemented as a read-only account-scoped module:
 - Tab navigation does not force synchronization. The persisted successful full-sync timestamp still controls the 30-minute threshold, and the per-account lock/cooldown prevents duplicate requests.
 - The UI continues to render the account-scoped cache immediately; successful sync reloads the cache into the dashboard, while failures leave the displayed cache intact.
 - Implementation commit: `6cfa226683f6139928e24e012491b63f5036e692`. CI and real-device validation are pending.
+
+## 2026-12-12 — copyable Justifications diagnostics
+
+The Frekwencja screen now provides an explicit copy action for investigating differences between attendance absence marks and the separate Justifications feed. The copied report includes the attendance absence date/lesson/type rows, Justifications HTTP status and content type, raw versus parsed item counts, per-item date range/status/justifiedAbsences, raw versus parsed lesson counts, and sanitized raw date/number fields. It intentionally excludes record IDs, account identifiers, names, credentials, cookies, and parent free text. The report is built locally only after the user taps Copy; it is not logged or transmitted automatically.
+
+Implementation is a diagnostic aid, not a correction to Librus data or a new interpretation of justifiedAbsences. The real-account payload must be reviewed before changing matching or counting logic.
