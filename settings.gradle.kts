@@ -12,7 +12,7 @@ dependencyResolutionManagement {
         google()
         // Resolve Maven Central artifacts from a mirror first. Gradle sticks to the repository
         // that supplied module metadata, so a mirror placed after Maven Central cannot rescue
-        // a missing JAR from that same module.
+        // a missing JAR from that same module. This order also applies to androidLintTool.
         maven {
             url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
         }
