@@ -734,5 +734,7 @@ Stable release trigger for `0.1.120`: this main-branch documentation commit inte
 ### Task category reference diagnostics
 
 - The Kartkówki task diagnostic may include category reference shape, category reference ID, resolution source (`embedded-name`, `directory-match`, `literal-label`, `unresolved-id`, or `missing-reference`), and the matched category directory label. These are category metadata, not task record IDs.
-- Never include task text, subjects, teacher names, dates, student/account identifiers, cookies, tokens, or raw Librus response bodies in this diagnostic. Keep the report limited to aggregate counts and category metadata.
+- The user explicitly approved including task text, subject, teacher, date, time, lesson number, task record ID, category label, category reference ID, and category-resolution metadata in the user-triggered copied diagnostic. Keep these fields so individual records can be correlated with Librus responses.
+- Clearly disclose in the UI that the copied report contains task details and may include personal information; the user should review it before sharing.
+- Never include account credentials, cookies, access/refresh tokens, student/account identifiers, or raw Librus response bodies. Escape line breaks and backslashes in field values so one task cannot corrupt the report structure.
 - Existing cached `LibrusHomework` records remain compatible through default values for the added diagnostic-only fields. Do not change classification rules based only on diagnostic metadata; use observed live data first.
