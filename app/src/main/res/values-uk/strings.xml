@@ -408,5 +408,5 @@
     <string name="sync_diagnostics_copied">Діагностику скопійовано</string>
     <string name="tasks_copy_diagnostic">Копіювати діагностику завдань</string>
     <string name="tasks_diagnostic_copied">Діагностику завдань скопійовано</string>
-    <string name="tasks_diagnostic_privacy_note">Звіт містить лише кількість збережених завдань і назви категорій. Тексту завдань та персональних даних немає.</string>
+    <string name="tasks_diagnostic_privacy_note">Звіт містить повні дані збережених завдань: ID, предмет, учителя, дату, текст і метадані категорії. Перед надсиланням перевір вміст, оскільки він може містити особисту інформацію.</string>
 </resources>
