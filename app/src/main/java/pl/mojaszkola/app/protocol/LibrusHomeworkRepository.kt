@@ -22,8 +22,8 @@ data class LibrusHomework(
     val time: String = "",
     val lessonNumber: Int? = null,
     val categoryReferenceId: String = "",
-    val categoryReferenceShape: String = "missing",
-    val categoryResolution: String = "missing-reference",
+    val categoryReferenceShape: String = "legacy-cache",
+    val categoryResolution: String = "legacy-cache-metadata-unavailable",
     val categoryDirectoryName: String = ""
 )
 
