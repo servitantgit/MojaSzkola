@@ -244,7 +244,9 @@ class LibrusHomeworkRepository(
                     listOf(topic, bodyText, date, teacherId.orEmpty()).joinToString("|"),
                     Charsets.UTF_8.name()
                 )
-            LibrusHomework(id, subject, text, date, teacher)
+            LibrusHomework(id, subject, text, date, teacher,
+                categoryReferenceShape = "assignment-feed",
+                categoryResolution = "not-provided-by-assignment-feed")
         }
         return parsed.distinctBy { it.id } to collection.size
     }
