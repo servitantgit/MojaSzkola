@@ -409,11 +409,6 @@ private fun AccountSettingsContent(
             )
         }
 
-        val networkDiagnostics = LibrusMailboxRingBuffer.dump()
-        if (syncDiagnostics.isNotEmpty() || networkDiagnostics.isNotEmpty()) {
-            SyncDiagnosticsCard(syncDiagnostics, networkDiagnostics)
-        }
-
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
             Column(
                 Modifier.fillMaxWidth().padding(18.dp),
