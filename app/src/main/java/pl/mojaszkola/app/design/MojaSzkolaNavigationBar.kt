@@ -26,8 +26,8 @@ internal fun MojaSzkolaNavigationBar(
         Triple(stringResource(R.string.timetable), "🗓️", 1),
         Triple(stringResource(R.string.grades), "⭐", 2),
         Triple(stringResource(R.string.tasks), "📚", 3),
-        Triple(stringResource(R.string.home_shortcut_mailbox), "✉️", 5),
-        Triple(stringResource(R.string.more), "⚙️", 4)
+        Triple(stringResource(R.string.frekwencja), "📊", 4),
+        Triple(stringResource(R.string.home_shortcut_mailbox), "✉️", 5)
     )
     NavigationBar(
         modifier = Modifier.fillMaxWidth(),
