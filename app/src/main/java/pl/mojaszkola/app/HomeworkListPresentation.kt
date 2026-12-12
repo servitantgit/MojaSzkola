@@ -51,6 +51,7 @@ internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): Strin
     appendLine("unresolvedCategoryReferenceItems=${items.count { it.categoryResolution == "unresolved-id" }}")
     appendLine("missingCategoryReferenceItems=${items.count { it.categoryResolution == "missing-reference" }}")
     appendLine("assignmentFeedItemsWithoutCategoryField=${items.count { it.categoryResolution == "not-provided-by-assignment-feed" }}")
+    appendLine("legacyCachedItemsWithoutReferenceMetadata=${items.count { it.categoryResolution == "legacy-cache-metadata-unavailable" }}")
 }
 
 internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
