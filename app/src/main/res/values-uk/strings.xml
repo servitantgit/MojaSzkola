@@ -72,6 +72,10 @@
     <string name="attendance_lesson_number">Урок %1$d</string>
     <string name="attendance_lesson_unknown">Урок</string>
     <string name="attendance_unknown_type">Невідомий тип відвідуваності</string>
+    <string name="attendance_tab_all">Усі</string>
+    <string name="attendance_tab_absences">Відсутності</string>
+    <string name="attendance_tab_late">Запізнення</string>
+    <string name="attendance_justification_lessons_not_provided">Librus не надав перелік окремих уроків для цього виправдання.</string>
     <string name="attendance_justifications">Виправдання відсутності</string>
     <string name="attendance_justifications_unavailable">Дані про виправдання недоступні.</string>
     <string name="attendance_no_justifications">Немає записаних виправдань.</string>
