@@ -12,6 +12,22 @@ internal data class HomeworkSections(
     val past: List<LibrusHomework>
 )
 
+internal fun matchesHomeworkKind(item: LibrusHomework, selectedKind: String): Boolean =
+    when (selectedKind) {
+        "sprawdzian" -> item.kind == "sprawdzian" || item.kind == "exam"
+        "kartkowka" -> item.kind == "kartkowka"
+        else -> item.kind == "homework"
+    }
+
+internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
+    "kartkowka" -> "kartkowka"
+    "sprawdzian", "exam" -> "sprawdzian"
+    else -> "homework"
+}
+
+internal fun isAssessmentKind(kind: String): Boolean =
+    kind == "sprawdzian" || kind == "kartkowka" || kind == "exam"
+
 /** Keeps undated records visible, matching FSC's conservative date handling. */
 internal fun splitHomeworkItems(
     items: List<LibrusHomework>,
