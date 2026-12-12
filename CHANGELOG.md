@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.114] - 2026-12-12
+
+- Add independent tap-to-filter behavior for absences and lateness; tapping the active counter restores the full history.
+- Group full and filtered attendance records by date and show a dedicated empty state when no matching records exist.
+- Add regression tests for all, absence-only, and lateness-only filters, including accented and unaccented Polish lateness labels.
+- Keep attendance type IDs school-defined and avoid hard-coded IDs.
+- Bump Android `versionName` to `0.1.114` and `versionCode` to `118`.
+
 ## [0.1.114-rc.2] - 2026-12-12
 
 - Add a tap-to-filter action on the absence counter; filtered absence records are grouped under their dates.
