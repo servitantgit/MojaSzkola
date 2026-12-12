@@ -55,6 +55,9 @@
     <string name="home">Główna</string>
     <string name="more">Więcej</string>
     <string name="more_description">Ustawienia aplikacji, synchronizacja i informacje.</string>
+    <string name="frekwencja">Frekwencja</string>
+    <string name="attendance_not_loaded">Dane frekwencji nie są jeszcze dostępne.</string>
+    <string name="attendance_research_notice">Moduł oczekuje na potwierdzenie odpowiedzi Librus dla obecności, typów frekwencji i lekcji. Nie pokazujemy niezweryfikowanych statystyk.</string>
     <string name="plan_today">PLAN NA DZIŚ</string>
     <string name="open_timetable">Otwórz plan lekcji ↗</string>
     <string name="login_required_sync">Zaloguj się, aby synchronizować</string>
