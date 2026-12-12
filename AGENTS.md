@@ -726,3 +726,6 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Version bump commit: `f3a4e1b817d04ccc219947eb6cfe2fb24c7b76ab`; changelog commit: `d9b92df5481a7c68fb688756d153687d8e839be0`.
 - Stable publication must use the normal signed release workflow. It must independently run debug build/unit tests, assemble the signed APK, verify APK v2/v3 signature and match the latest public production signer, generate and verify SHA-256, then publish to the public releases repository. Do not announce release until workflow success and public assets are verified.
 - Real-device verification of the diagnostic and Kartkówki category data remains pending; green CI is not live-account validation.
+
+
+Stable release trigger for `0.1.120`: this main-branch documentation commit intentionally carries `[publish-release]`. The release workflow must pass all build, test, signing, signer-match, checksum, and publication steps before the release is considered complete.
