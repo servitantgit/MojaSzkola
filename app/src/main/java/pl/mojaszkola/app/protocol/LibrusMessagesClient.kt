@@ -388,7 +388,6 @@ class LibrusMessagesClient internal constructor(
     }
 
     private fun recoverSynergiaAccess() {
-        wiadomosciReady = false
         val refreshed = refreshSession?.invoke(true) == LibrusSessionRefreshResult.Refreshed
         if (!refreshed) {
             if (reauthenticate?.invoke() != true) throw IOException("Synergia session recovery failed")
