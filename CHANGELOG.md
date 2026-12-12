@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.120] - 2026-12-12
+
+- Add a privacy-safe, user-triggered diagnostic report to the Kartkówki tab, with cached task totals, normalized kinds, resolved category counts, and unresolved-category count.
+- Exclude task text, subjects, teacher names, dates, and Librus record IDs from the copied report.
+- Bump Android versionName to 0.1.120 and versionCode to 125.
+
 ## [0.1.119] - 2026-12-12
 
 - Split the Tasks destination into separate Sprawdziany and Kartkówki tabs, alongside Homework and Notices.
