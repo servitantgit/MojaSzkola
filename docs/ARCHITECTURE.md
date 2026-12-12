@@ -54,13 +54,22 @@ The initial Room cache stores a module identifier, a non-sensitive logical cache
 
 ## Inbox messages
 
-The mailbox is implemented natively in Kotlin by the account-scoped `LibrusMessagesClient` and Compose `MailboxContent`. The user has confirmed on a real device that both inbox and sent folders load successfully. Detail, recipient discovery, compose, and reply are implemented in the UI/client, but are not included in the live-device confirmation unless separately tested.
+The mailbox is implemented natively in Kotlin by the account-scoped `LibrusMessagesClient` and Compose `MailboxContent`. The active transport for list/detail traffic is the Synergia HTML interface because the separate Messages-domain JSON API and its bootstrap/recovery chain repeatedly redirected to login/portal or returned a module-unavailable page in the user's device diagnostics.
 
-The messages service maintains a separate session from ordinary Synergia API access. The client bootstraps it through Synergia `GET /wiadomosci3`, uses the cookies naturally scoped to the messages host, and validates access with parsed JSON from the requested inbox/outbox endpoint. It does not use `/api/me`, a cookie-presence check, or an HTML 200 response as proof of mailbox authorization.
+Active list/detail routes:
 
-The account-scoped session refresher is shared with the rest of the account runtime. If refresh rotates the OAuth session, the mailbox bootstrap is repeated. Authentication recovery is bounded to a bootstrap retry and, only after the applicable repeated authentication failure, one saved-credential re-login and final retry. Non-authentication failures do not cause login loops.
+- Inbox: `GET /wiadomosci/5` first; `GET /wiadomosci` only as a fallback when the primary route is denied, fails, or yields no parseable messages.
+- Sent: `GET /wiadomosci/6`.
+- Inbox detail: `GET /wiadomosci/1/5/{id}`.
+- Sent detail: `GET /wiadomosci/1/6/{id}`.
 
-The implemented endpoints, fallback order, compose form boundary, privacy constraints, and localization contract are specified in the authoritative **Mailbox architecture and current status** section near the end of this document. Inbox, Sent, and opened message details are stored in the encrypted account-scoped Room module cache. Cached snapshots are rendered first; automatic folder/detail requests are skipped while the corresponding snapshot is within the five-minute freshness window. Manual refresh bypasses the window, and cached content remains visible if refresh fails.
+The sampled Inbox HTML routes previously returned identical message ID sets, but this is not treated as universal equivalence. The second route remains a fallback and is not requested after a successful primary response. Inbox, Sent, and opened message details are stored in the encrypted account-scoped Room cache. Cached snapshots are rendered first; automatic folder/detail requests are skipped while the corresponding snapshot is within the five-minute freshness window. Manual refresh bypasses the window, and cached content remains visible if refresh fails.
+
+The separate Messages-domain API (`wiadomosci.librus.pl/api/...`), `/wiadomosci2` and `/wiadomosci3` bootstrap probes, SPA-first mailbox request, AutoLoginToken/cookie-copy/`/nowy/inbox` recovery chain, and the five-request mailbox module bootstrapper have been removed from active code. They did not produce a valid parsed list/detail response in the device traces and caused unnecessary login/portal redirects and HTTP traffic. Gateway API 2.0 `/Messages` and `/Messages/{id}` were retired separately after repeated 401 responses.
+
+Shared Synergia session refresh remains only for bounded recovery after an actual denied/login response from an HTML or compose/recipient request. Do not run a routine mailbox preflight. Gateway `/Me` and `/Classes` remain available to recipient discovery when class IDs are missing; they are not mailbox list/detail requests. Existing Synergia HTML recipient lookup, compose, and reply paths remain unchanged.
+
+A retired Messages-domain route may be reconsidered only after a new real-device trace demonstrates a valid parseable JSON list and detail response without login/portal redirects and with the correct Messages-host cookies attached. HTTP 200 by itself is not success. See [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md) for the full evidence and reopening criteria.
 
 ## User-created additional weekly activities
 
@@ -596,3 +605,10 @@ The maintained historical decision record is [MAILBOX_HISTORY_AND_FAILURES.md](M
 ## External Librus protocol research
 
 The current login and mailbox transport must be evaluated against the maintained independent protocol research in [LIBRUS_PROTOCOL_RESEARCH.md](LIBRUS_PROTOCOL_RESEARCH.md), alongside [MAILBOX_HISTORY_AND_FAILURES.md](MAILBOX_HISTORY_AND_FAILURES.md). The research distinguishes the main Synergia OAuth session from the separate `wiadomosci.librus.pl` session, records the observed `/wiadomosci3` bootstrap contract, and defines the next cookie-handoff diagnostics. It does not authorize an implementation change by itself. Preserve the verified HTML fallback until real-device evidence proves a replacement path.
+
+
+## 2026-12-12 — remove unsuccessful Messages-domain mailbox requests
+
+Real-device diagnostics confirmed that the separate Messages-domain JSON/SPA path was not producing mailbox data: `/wiadomosci2` redirected to the portal, `/wiadomosci3` returned a module-unavailable page, and Messages API calls redirected to login/portal. The active code now loads Inbox/Sent lists and details directly from the working Synergia HTML routes. The Inbox secondary page remains a conditional fallback, not a parallel duplicate request.
+
+Removed the Messages-domain API list/detail calls, SPA-first path, `/wiadomosci2` and `/wiadomosci3` probes, AutoLoginToken/cookie-copy/`/nowy/inbox` handoff, and five-request mailbox bootstrapper. Kept bounded Synergia HTML recovery and existing compose/recipient/reply flows. Regression tests assert that retired endpoints are not called and cover Inbox primary/fallback, Sent list, Inbox/Sent details, and compose/reply behavior. This is a source change only; CI and real-device verification must be checked before release.
