@@ -657,3 +657,9 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - The Justifications tab contains only justification requests and the explicit copy-diagnostic action. Show individual lesson dates/numbers only when Librus supplies them; otherwise show a localized missing-details note. Do not infer lesson coverage from a date range and do not present `justifiedAbsences` as a reliable lesson count.
 - Keep the bottom navigation at six destinations. All six icons remain visible; only the selected destination shows its text label. Preserve destination indices and accessibility content descriptions.
 - The next production version is `0.1.117`, `versionCode 122`. Use the normal signed stable release workflow only after all CI tests pass. No RC, beta, candidate APK, or manual sideloading.
+
+### Release 0.1.117 preparation (2026-12-12)
+- Target: `versionName 0.1.117`, `versionCode 122`, tag `v0.1.117`; source branch `main`; target repository `servitantgit/MojaSzkola-releases`.
+- Feature commits: `c0339d4a2e952566c01366b693a52e7777daba72` (Frekwencja tabs), `b9113429f0c22e8d78268d25d33fd3f3bee4afbd` (active-only bottom-navigation labels), `fd36184181dbf1bf7b6e9156ed874aa4bc56fd78` (Ukrainian localization), `9f294d7521a9afd2858bd5664a2e6b6891145a28` (Polish localization), `7bbd17a7a2209ef4a0c28198ed66fbc42a240186` (version bump).
+- Source Android CI run #1637, run ID `48936496475`, completed successfully; debug build and unit tests passed. Its release signing/build/publish steps were skipped because the commit did not contain the required `[publish-release]` marker. This run is not a release.
+- Stable release publication remains pending until a dedicated marker-triggered workflow independently completes signed APK assembly, signature verification, signer match, SHA-256 generation, and publication; then verify the public release and both assets.
