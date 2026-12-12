@@ -175,6 +175,7 @@ internal fun SchoolDashboardContent(
 
 @Composable
 private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
+    val context = LocalContext.current
     var attendanceFilter by remember(snapshot) { mutableStateOf(AttendanceFilter.ALL) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
@@ -266,6 +267,30 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
         }
 
         MojaSzkolaSectionHeading(stringResource(R.string.attendance_justifications))
+        OutlinedButton(
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText(
+                        "mojaszkola-attendance-diagnostic",
+                        buildAttendanceJustificationDiagnostic(snapshot)
+                    )
+                )
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.attendance_diagnostic_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.attendance_copy_diagnostic))
+        }
+        Text(
+            stringResource(R.string.attendance_diagnostic_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         when {
             !snapshot.justificationsAvailable -> Text(
                 stringResource(R.string.attendance_justifications_unavailable),
@@ -304,6 +329,41 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
         }
     }
 }
+
+internal fun buildAttendanceJustificationDiagnostic(snapshot: LibrusAttendanceSnapshot): String =
+    buildString {
+        appendLine("MojaSzkola attendance / justifications diagnostic")
+        appendLine("attendanceRecords=\${snapshot.records.size}")
+        appendLine("absenceRecords=\${snapshot.absenceCount}")
+        appendLine("absenceRecordsByDateAndLesson:")
+        snapshot.records
+            .filter { it.isPresenceKind == false }
+            .sortedWith(compareBy({ it.date }, { it.lessonNo ?: Int.MAX_VALUE }))
+            .forEach { record ->
+                appendLine("  date=\${record.date}; lessonNo=\${record.lessonNo ?: "null"}; type=\${record.typeName ?: "unknown"}; typeId=\${record.typeId}")
+            }
+        appendLine()
+        appendLine("justificationsAvailable=\${snapshot.justificationsAvailable}")
+        appendLine("justificationsHttpStatus=\${snapshot.justificationsHttpStatus ?: "null"}")
+        appendLine("justificationsResponseContentType=\${snapshot.justificationsResponseContentType ?: "null"}")
+        appendLine("justificationsRawItemCount=\${snapshot.justificationsRawItemCount}")
+        appendLine("justificationsParsedItemCount=\${snapshot.justifications.size}")
+        appendLine("parsedJustifications:")
+        snapshot.justifications.forEach { item ->
+            appendLine("  id=\${item.id}; dateFrom=\${item.dateFrom}; dateTo=\${item.dateTo}; postDate=\${item.postDate}; " +
+                "status=\${item.status}; justifiedAbsences=\${item.justifiedAbsences ?: "null"}; " +
+                "rawLessonsCount=\${item.rawLessonsCount}; parsedLessonsCount=\${item.lessons.size}")
+            item.lessons.forEach { lesson ->
+                appendLine("    parsedLesson date=\${lesson.date}; number=\${lesson.number ?: "null"}")
+            }
+            item.rawLessonEntries.forEachIndexed { index, raw ->
+                appendLine("    rawLesson[$index]=$raw")
+            }
+        }
+        appendLine()
+        appendLine("rawJustificationItems:")
+        snapshot.justificationsRawItems.forEach(::appendLine)
+    }
 
 private fun formatAttendanceDate(value: String): String =
     runCatching {
