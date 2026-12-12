@@ -173,10 +173,12 @@ internal fun SchoolDashboardContent(
     }
 }
 
+private enum class AttendanceSectionTab { ALL, ABSENCES, LATE, JUSTIFICATIONS }
+
 @Composable
 private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
     val context = LocalContext.current
-    var attendanceFilter by remember(snapshot) { mutableStateOf(AttendanceFilter.ALL) }
+    var selectedSection by remember(snapshot) { mutableStateOf(AttendanceSectionTab.ALL) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
         if (snapshot == null) {
@@ -192,32 +194,44 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Card(Modifier.weight(1f).height(116.dp)) {
+            Card(Modifier.weight(1f).height(116.dp).clickable {
+                selectedSection = AttendanceSectionTab.ALL
+            }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.records.size.toString(), style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(R.string.attendance_records_count), style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        stringResource(if (selectedSection == AttendanceSectionTab.ALL) R.string.attendance_filter_active else R.string.attendance_filter_hint),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
-            Card(Modifier.weight(1f).height(116.dp).clickable { attendanceFilter = if (attendanceFilter == AttendanceFilter.ABSENCES) AttendanceFilter.ALL else AttendanceFilter.ABSENCES }) {
+            Card(Modifier.weight(1f).height(116.dp).clickable {
+                selectedSection = AttendanceSectionTab.ABSENCES
+            }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.absenceCount.toString(), style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.error)
                     Text(stringResource(R.string.attendance_absences_count), style = MaterialTheme.typography.labelSmall)
-                    Text(stringResource(if (attendanceFilter == AttendanceFilter.ABSENCES) R.string.attendance_filter_active else R.string.attendance_filter_hint),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(if (selectedSection == AttendanceSectionTab.ABSENCES) R.string.attendance_filter_active else R.string.attendance_filter_hint),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Card(Modifier.weight(1f).height(116.dp).clickable {
-                attendanceFilter = if (attendanceFilter == AttendanceFilter.LATE) AttendanceFilter.ALL else AttendanceFilter.LATE
+                selectedSection = AttendanceSectionTab.LATE
             }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.lateCount.toString(), style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.tertiary)
                     Text(stringResource(R.string.attendance_late_count), style = MaterialTheme.typography.labelSmall)
-                    Text(stringResource(if (attendanceFilter == AttendanceFilter.LATE) R.string.attendance_filter_active else R.string.attendance_filter_hint),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(if (selectedSection == AttendanceSectionTab.LATE) R.string.attendance_filter_active else R.string.attendance_filter_hint),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
             Card(Modifier.weight(1f).height(116.dp)) {
@@ -228,100 +242,144 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
             }
         }
 
-        val visibleRecords = filterAttendanceRecords(snapshot.records, attendanceFilter)
-        if (visibleRecords.isEmpty()) {
-            val emptyMessage = when (attendanceFilter) {
-                AttendanceFilter.ALL -> R.string.attendance_empty
-                AttendanceFilter.ABSENCES -> R.string.attendance_no_absences
-                AttendanceFilter.LATE -> R.string.attendance_no_late
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedSection == AttendanceSectionTab.ALL,
+                onClick = { selectedSection = AttendanceSectionTab.ALL },
+                label = { Text(stringResource(R.string.attendance_tab_all), maxLines = 1) }
+            )
+            FilterChip(
+                selected = selectedSection == AttendanceSectionTab.ABSENCES,
+                onClick = { selectedSection = AttendanceSectionTab.ABSENCES },
+                label = { Text(stringResource(R.string.attendance_tab_absences), maxLines = 1) }
+            )
+            FilterChip(
+                selected = selectedSection == AttendanceSectionTab.LATE,
+                onClick = { selectedSection = AttendanceSectionTab.LATE },
+                label = { Text(stringResource(R.string.attendance_tab_late), maxLines = 1) }
+            )
+            FilterChip(
+                selected = selectedSection == AttendanceSectionTab.JUSTIFICATIONS,
+                onClick = { selectedSection = AttendanceSectionTab.JUSTIFICATIONS },
+                label = { Text(stringResource(R.string.attendance_justifications), maxLines = 1) }
+            )
+        }
+
+        if (selectedSection == AttendanceSectionTab.JUSTIFICATIONS) {
+            MojaSzkolaSectionHeading(stringResource(R.string.attendance_justifications))
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText(
+                            "mojaszkola-attendance-diagnostic",
+                            buildAttendanceJustificationDiagnostic(snapshot)
+                        )
+                    )
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.attendance_diagnostic_copied),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.attendance_copy_diagnostic))
             }
-            Text(stringResource(emptyMessage),
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            visibleRecords.groupBy { it.date }.forEach { (date, recordsForDate) ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(formatAttendanceDate(date), style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                    recordsForDate.forEach { record ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(record.subject ?: stringResource(R.string.attendance_unknown_subject),
-                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                val lessonLabel = record.lessonNo?.let {
-                                    stringResource(R.string.attendance_lesson_number, it)
-                                } ?: stringResource(R.string.attendance_lesson_unknown)
-                                Text(lessonLabel, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(record.typeName ?: stringResource(R.string.attendance_unknown_type),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (record.isPresenceKind == false) MaterialTheme.colorScheme.error
-                                        else if (record.typeName?.trim()?.lowercase()?.startsWith("spóźn") == true ||
-                                            record.typeName?.trim()?.lowercase()?.startsWith("spozn") == true)
-                                            MaterialTheme.colorScheme.tertiary
-                                        else MaterialTheme.colorScheme.onSurface)
+            Text(
+                stringResource(R.string.attendance_diagnostic_privacy_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            when {
+                !snapshot.justificationsAvailable -> Text(
+                    stringResource(R.string.attendance_justifications_unavailable),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                snapshot.justifications.isEmpty() -> Text(
+                    stringResource(R.string.attendance_no_justifications),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> snapshot.justifications.forEach { justification ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                stringResource(
+                                    R.string.attendance_justification_dates,
+                                    formatAttendanceDate(justification.dateFrom),
+                                    formatAttendanceDate(justification.dateTo)
+                                ),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            if (justification.status.isNotBlank()) {
+                                Text(
+                                    stringResource(R.string.attendance_justification_status, justification.status),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            if (justification.lessons.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.attendance_justification_lessons_not_provided),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                justification.lessons.forEach { lesson ->
+                                    val lessonNumber = lesson.number?.let {
+                                        stringResource(R.string.attendance_lesson_number, it)
+                                    } ?: stringResource(R.string.attendance_lesson_unknown)
+                                    Text(
+                                        "${formatAttendanceDate(lesson.date)} · $lessonNumber",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-
-        MojaSzkolaSectionHeading(stringResource(R.string.attendance_justifications))
-        OutlinedButton(
-            onClick = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(
-                    ClipData.newPlainText(
-                        "mojaszkola-attendance-diagnostic",
-                        buildAttendanceJustificationDiagnostic(snapshot)
-                    )
-                )
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.attendance_diagnostic_copied),
-                    Toast.LENGTH_SHORT
-                ).show()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.attendance_copy_diagnostic))
-        }
-        Text(
-            stringResource(R.string.attendance_diagnostic_privacy_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        when {
-            !snapshot.justificationsAvailable -> Text(
-                stringResource(R.string.attendance_justifications_unavailable),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            snapshot.justifications.isEmpty() -> Text(
-                stringResource(R.string.attendance_no_justifications),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            else -> snapshot.justifications.forEach { justification ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            stringResource(
-                                R.string.attendance_justification_dates,
-                                formatAttendanceDate(justification.dateFrom),
-                                formatAttendanceDate(justification.dateTo)
-                            ),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        if (justification.status.isNotBlank()) {
-                            Text(
-                                stringResource(R.string.attendance_justification_status, justification.status),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        justification.justifiedAbsences?.let {
-                            Text(
-                                stringResource(R.string.attendance_justified_absences, it),
-                                style = MaterialTheme.typography.bodySmall
-                            )
+        } else {
+            val filter = when (selectedSection) {
+                AttendanceSectionTab.ALL -> AttendanceFilter.ALL
+                AttendanceSectionTab.ABSENCES -> AttendanceFilter.ABSENCES
+                AttendanceSectionTab.LATE -> AttendanceFilter.LATE
+                AttendanceSectionTab.JUSTIFICATIONS -> AttendanceFilter.ALL
+            }
+            val visibleRecords = filterAttendanceRecords(snapshot.records, filter)
+            if (visibleRecords.isEmpty()) {
+                val emptyMessage = when (filter) {
+                    AttendanceFilter.ALL -> R.string.attendance_empty
+                    AttendanceFilter.ABSENCES -> R.string.attendance_no_absences
+                    AttendanceFilter.LATE -> R.string.attendance_no_late
+                }
+                Text(stringResource(emptyMessage), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                visibleRecords.groupBy { it.date }.forEach { (date, recordsForDate) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(formatAttendanceDate(date), style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        recordsForDate.forEach { record ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(record.subject ?: stringResource(R.string.attendance_unknown_subject),
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    val lessonLabel = record.lessonNo?.let {
+                                        stringResource(R.string.attendance_lesson_number, it)
+                                    } ?: stringResource(R.string.attendance_lesson_unknown)
+                                    Text(lessonLabel, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(record.typeName ?: stringResource(R.string.attendance_unknown_type),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (record.isPresenceKind == false) MaterialTheme.colorScheme.error
+                                            else if (record.typeName?.trim()?.lowercase()?.startsWith("spóźn") == true ||
+                                                record.typeName?.trim()?.lowercase()?.startsWith("spozn") == true)
+                                                MaterialTheme.colorScheme.tertiary
+                                            else MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
                         }
                     }
                 }
@@ -329,7 +387,6 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
         }
     }
 }
-
 internal fun buildAttendanceJustificationDiagnostic(snapshot: LibrusAttendanceSnapshot): String =
     buildString {
         appendLine("MojaSzkola attendance / justifications diagnostic")
