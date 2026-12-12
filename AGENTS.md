@@ -639,3 +639,11 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Also check freshness on every dashboard tab change. This is a trigger only: it must call the existing `refreshActiveAccountIfDue` path and must not force a network request when the last successful full sync is still fresh.
 - This behavior must work with a single account; do not rely on account switching as an autosync trigger.
 - Keep cache-first rendering. Never clear visible cached data while a due sync runs or when it fails.
+
+### Attendance justification diagnostics candidate 0.1.115-rc.2
+
+- Candidate version: 0.1.115-rc.2, versionCode 120; source branch remains main.
+- The Frekwencja screen has an explicit copy action. It compares raw Librus Justifications item/lesson counts with parsed item/lesson counts, including HTTP status and content type.
+- The diagnostic includes attendance dates, lesson numbers, type labels, justification periods/status/counts, and sanitized raw lesson date/number values. It excludes names, school/account/record identifiers, credentials, cookies, and parent text. It is generated only after the user taps Copy; it is not logged or sent automatically.
+- A focused repository test covers a malformed raw lesson that remains visible in raw counts but is rejected by the parser.
+- CI must pass before installing the signed candidate. The user should copy the diagnostic from the real account and return it for analysis. Do not publish a stable release before investigating the discrepancy and receiving real-account confirmation.
