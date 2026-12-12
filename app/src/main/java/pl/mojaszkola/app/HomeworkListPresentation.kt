@@ -20,9 +20,9 @@ internal fun matchesHomeworkKind(item: LibrusHomework, selectedKind: String): Bo
     }
 
 /**
- * Privacy-safe report for investigating missing task-category assignments.
- * It contains aggregate counts and category labels only, never task text,
- * subjects, teacher names, dates, or Librus record identifiers.
+ * Detailed diagnostic for investigating missing task-category assignments.
+ * Includes cached task fields so the user can correlate category references
+ * with the corresponding Librus agenda and assignment records.
  */
 internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): String = buildString {
     appendLine("MojaSzkola tasks category diagnostic")
@@ -52,7 +52,29 @@ internal fun buildHomeworkCategoryDiagnostic(items: List<LibrusHomework>): Strin
     appendLine("missingCategoryReferenceItems=${items.count { it.categoryResolution == "missing-reference" }}")
     appendLine("assignmentFeedItemsWithoutCategoryField=${items.count { it.categoryResolution == "not-provided-by-assignment-feed" }}")
     appendLine("legacyCachedItemsWithoutReferenceMetadata=${items.count { it.categoryResolution == "legacy-cache-metadata-unavailable" }}")
+    appendLine("taskDetails:")
+    items.forEachIndexed { index, item ->
+        appendLine("[$index]")
+        appendLine("  id=${diagnosticField(item.id)}")
+        appendLine("  subject=${diagnosticField(item.subject)}")
+        appendLine("  teacher=${diagnosticField(item.teacher)}")
+        appendLine("  date=${diagnosticField(item.date)}")
+        appendLine("  time=${diagnosticField(item.time)}")
+        appendLine("  lessonNumber=${item.lessonNumber ?: "(none)"}")
+        appendLine("  kind=${diagnosticField(item.kind)}")
+        appendLine("  category=${diagnosticField(item.category)}")
+        appendLine("  text=${diagnosticField(item.text)}")
+        appendLine("  categoryReferenceShape=${diagnosticField(item.categoryReferenceShape)}")
+        appendLine("  categoryReferenceId=${diagnosticField(item.categoryReferenceId)}")
+        appendLine("  categoryResolution=${diagnosticField(item.categoryResolution)}")
+        appendLine("  categoryDirectoryName=${diagnosticField(item.categoryDirectoryName)}")
+    }
 }
+
+private fun diagnosticField(value: String): String = value
+    .replace("\\", "\\\\")
+    .replace("\\r", "\\r")
+    .replace("\\n", "\\n")
 
 internal fun taskTabForItem(item: LibrusHomework): String = when (item.kind) {
     "kartkowka" -> "kartkowka"
