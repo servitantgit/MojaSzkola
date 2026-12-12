@@ -283,3 +283,27 @@ The ordered investigation plan above is retained as historical protocol research
 The implementation has therefore removed the Messages-domain JSON/SPA requests, `/wiadomosci2` and `/wiadomosci3` bootstrap probes, AutoLoginToken/cookie-copy/`/nowy/inbox` handoff, and the five-request mailbox module bootstrapper. Current active paths are Inbox `/wiadomosci/5` with `/wiadomosci` as conditional fallback, Sent `/wiadomosci/6`, and HTML details `/wiadomosci/1/5/{id}` / `/wiadomosci/1/6/{id}`. Existing Synergia HTML recipient/compose/reply paths remain.
 
 The external reference still documents a separate Messages-domain session and a possible `/wiadomosci3` bootstrap contract. That documentation is not proof that this account/session can use it. Do not reintroduce the route unless a new device trace shows valid parseable JSON list and detail responses with the expected Messages-host cookies actually attached and no login/portal redirects. The working HTML routes must remain protected.
+
+## Attendance / Frekwencja research — 2026-12-12
+
+A maintained community reference was inspected: `MichalZaniewicz/librus-synergia` (unofficial typed client and endpoint notes), specifically `docs/endpoints.md` Attendance section:
+https://github.com/MichalZaniewicz/librus-synergia/blob/main/docs/endpoints.md
+
+Observed endpoint contract (reference evidence, not yet verified by MojaSzkola on either linked account):
+
+- `Attendances` returns root key `Attendances`. Records include `Lesson.Id`, `LessonNo`, `Date`, `Semester`, and `Type.Id`. Attendance record IDs may be strings (for example `t41685`), so do not assume numeric IDs.
+- `Attendances/Types` returns root key `Types`. Each type has `Id`, `Name`, and `IsPresenceKind`. School-specific types exist; never hard-code type IDs or assume the standard list is exhaustive.
+- A presence-kind flag is not the same as an attendance-present event: `Spóźnienie` and `Zwolnienie` are examples marked `IsPresenceKind=true`. The reference notes that absences have `false`; excused absence has to be identified from the type name containing `uspr.` because there is no dedicated excused flag.
+- Attendance records do not contain subject names; `Attendances[].Lesson.Id` must be resolved through `Lessons` to obtain lesson/subject context.
+- `Justifications` is a separate endpoint with a lowercase JSON envelope (`data`) and parent-submitted justification details/status. It is not a substitute for the attendance records and must be parsed separately.
+- The reference warns that attendance can be missing for entire subjects when teachers do not record presence. Therefore, do not calculate subject attendance percentages from the count of recorded marks unless the denominator is independently known and complete.
+
+Implementation constraints:
+1. Treat the above as a research lead only. Verify each endpoint and its actual JSON shape against a real MojaSzkola session before adding production requests.
+2. First capture status, root keys, record counts, representative field types, and whether `Lessons` already resolves every referenced lesson. Do not log personal names, student identifiers, justifications, or other sensitive values.
+3. Keep requests account-scoped and integrate with the existing cache-first module architecture. Reuse existing `Lessons` and subject directories; do not refetch them if cached and valid.
+4. Do not infer excused/unexcused state from numeric IDs. Read `Attendances/Types` every time its reference cache expires and use the returned type metadata. Treat unknown school-specific types as unknown until understood.
+5. The first UI version should present verified attendance records and type breakdowns. Show an attendance percentage only if a trustworthy total number of lessons/denominator is available; otherwise omit it rather than inventing a misleading statistic.
+6. No attendance implementation, endpoint catalog entry, sync request, or UI data model was added by this research note.
+
+Confidence: endpoint names and field semantics are documented by an external maintained community client based on real-account observations, but they have not yet been confirmed against MojaSzkola's own accounts. Keep this distinction explicit until live diagnostics confirm them.
