@@ -175,6 +175,7 @@ internal fun SchoolDashboardContent(
 
 @Composable
 private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
+    var showOnlyAbsences by remember(snapshot) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.frekwencja))
         if (snapshot == null) {
@@ -196,54 +197,60 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
                     Text(stringResource(R.string.attendance_records_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
-            Card(Modifier.weight(1f)) {
+            Card(Modifier.weight(1f).clickable { showOnlyAbsences = !showOnlyAbsences }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(snapshot.absenceCount.toString(), style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.error)
                     Text(stringResource(R.string.attendance_absences_count), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(if (showOnlyAbsences) R.string.attendance_filter_active else R.string.attendance_filter_hint),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Card(Modifier.weight(1f)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(snapshot.presenceKindCount.toString(), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.attendance_presence_count), style = MaterialTheme.typography.labelSmall)
+                    Text(snapshot.lateCount.toString(), style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.tertiary)
+                    Text(stringResource(R.string.attendance_late_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
             Card(Modifier.weight(1f)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(snapshot.unknownTypeCount.toString(), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.attendance_unknown_count), style = MaterialTheme.typography.labelSmall)
+                    Text(snapshot.presenceKindCount.toString(), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.attendance_other_types_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
 
-        if (snapshot.records.isEmpty()) {
-            Text(stringResource(R.string.attendance_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val visibleRecords = if (showOnlyAbsences) snapshot.records.filter { it.isPresenceKind == false } else snapshot.records
+        if (visibleRecords.isEmpty()) {
+            Text(stringResource(if (showOnlyAbsences) R.string.attendance_no_absences else R.string.attendance_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            snapshot.records.forEach { record ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            record.subject ?: stringResource(R.string.attendance_unknown_subject),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        val lessonLabel = record.lessonNo?.let {
-                            stringResource(R.string.attendance_lesson_number, it)
-                        } ?: stringResource(R.string.attendance_lesson_unknown)
-                        Text(
-                            "${formatAttendanceDate(record.date)} · $lessonLabel",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            record.typeName ?: stringResource(R.string.attendance_unknown_type),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (record.isPresenceKind == false) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurface
-                        )
+            visibleRecords.groupBy { it.date }.forEach { (date, recordsForDate) ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(formatAttendanceDate(date), style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    recordsForDate.forEach { record ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(record.subject ?: stringResource(R.string.attendance_unknown_subject),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                val lessonLabel = record.lessonNo?.let {
+                                    stringResource(R.string.attendance_lesson_number, it)
+                                } ?: stringResource(R.string.attendance_lesson_unknown)
+                                Text(lessonLabel, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(record.typeName ?: stringResource(R.string.attendance_unknown_type),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (record.isPresenceKind == false) MaterialTheme.colorScheme.error
+                                        else if (record.typeName?.trim()?.lowercase()?.startsWith("spóźn") == true ||
+                                            record.typeName?.trim()?.lowercase()?.startsWith("spozn") == true)
+                                            MaterialTheme.colorScheme.tertiary
+                                        else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                     }
                 }
             }

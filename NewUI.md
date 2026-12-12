@@ -571,7 +571,7 @@ Implementation update — 2026-12-12 (source-level; real-account verification pe
 - Added the read-only attendance repository and protocol catalog entries for Attendances, Attendances/Types, Lessons, and Justifications.
 - Attendance records resolve subjects through Lessons and Subjects. School-defined type IDs are read dynamically from Attendances/Types; unknown types remain unknown.
 - Attendance is cached per child account in the encrypted module cache and included in the shared full-sync flow. The screen is cache-first and does not issue its own requests.
-- Added chronological lesson-level records, counts based on Librus IsPresenceKind metadata, and a separate parent-justifications section when available.
+- Added chronological lesson-level records, a tap-to-filter absence counter, date-grouped history, a dedicated late count based on the Librus Polish status label, and a separate parent-justifications section when available.
 - Type metadata is reused for 24 hours, and resolved lesson-to-subject mappings are reused from the attendance snapshot. Unknown/new lesson IDs trigger the directory lookup.
 - Percentages remain intentionally omitted because Librus may omit attendance records for whole subjects.
 - Unit tests cover parsing, type classification, subject resolution, optional justifications, cache fallback, and lookup reuse. CI run #1573 passed for the 24-hour lookup cache.

@@ -60,7 +60,11 @@
     <string name="attendance_research_notice">Moduł oczekuje na potwierdzenie odpowiedzi Librus dla obecności, typów frekwencji i lekcji. Nie pokazujemy niezweryfikowanych statystyk.</string>
     <string name="attendance_records_count">Wpisy z Librus</string>
     <string name="attendance_absences_count">Nieobecności</string>
-    <string name="attendance_presence_count">Typy obecności</string>
+    <string name="attendance_filter_hint">Dotknij, aby filtrować</string>
+    <string name="attendance_filter_active">Pokaż wszystkie</string>
+    <string name="attendance_no_absences">Brak zarejestrowanych nieobecności.</string>
+    <string name="attendance_late_count">Spóźnienia</string>
+    <string name="attendance_other_types_count">Inne typy</string>
     <string name="attendance_unknown_count">Nieznane typy</string>
     <string name="attendance_empty">Brak zapisanych wpisów frekwencji.</string>
     <string name="attendance_unknown_subject">Nieznany przedmiot</string>

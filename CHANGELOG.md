@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.114-rc.2] - 2026-12-12
+
+- Add a tap-to-filter action on the absence counter; filtered absence records are grouped under their dates.
+- Group the full attendance history by date and keep the original Librus status text.
+- Separate late marks from the generic presence-kind count using the Librus Polish status label, without hard-coding school-specific type IDs.
+- Bump Android `versionName` to `0.1.114-rc.2` and `versionCode` to `117`.
+
 ## [0.1.114-rc.1] - 2026-12-12
 
 - Add read-only attendance history from Librus, including school-defined attendance types and lesson-to-subject resolution.

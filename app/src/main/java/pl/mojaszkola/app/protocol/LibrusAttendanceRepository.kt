@@ -46,6 +46,11 @@ data class LibrusAttendanceJustification(
     val lessons: List<LibrusJustificationLesson>
 )
 
+private fun isLateAttendanceType(typeName: String?): Boolean {
+    val normalized = typeName?.trim()?.lowercase().orEmpty()
+    return normalized.startsWith("spóźn") || normalized.startsWith("spozn")
+}
+
 @Serializable
 data class LibrusAttendanceSnapshot(
     val records: List<LibrusAttendanceRecord>,
@@ -55,7 +60,10 @@ data class LibrusAttendanceSnapshot(
     val typesFetchedAtEpochMillis: Long = 0L
 ) {
     val absenceCount: Int get() = records.count { it.isPresenceKind == false }
-    val presenceKindCount: Int get() = records.count { it.isPresenceKind == true }
+    val lateCount: Int get() = records.count { isLateAttendanceType(it.typeName) }
+    val presenceKindCount: Int get() = records.count {
+        it.isPresenceKind == true && !isLateAttendanceType(it.typeName)
+    }
     val unknownTypeCount: Int get() = records.count { it.isPresenceKind == null }
 }
 

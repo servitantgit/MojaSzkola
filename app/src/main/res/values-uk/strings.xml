@@ -60,7 +60,11 @@
     <string name="attendance_research_notice">Модуль очікує на підтвердження відповідей Librus для відвідуваності, типів присутності та уроків. Неперевірена статистика не відображається.</string>
     <string name="attendance_records_count">Записи з Librus</string>
     <string name="attendance_absences_count">Відсутності</string>
-    <string name="attendance_presence_count">Типи присутності</string>
+    <string name="attendance_filter_hint">Торкніться, щоб відфільтрувати</string>
+    <string name="attendance_filter_active">Показати всі записи</string>
+    <string name="attendance_no_absences">Зафіксованих відсутностей немає.</string>
+    <string name="attendance_late_count">Запізнення</string>
+    <string name="attendance_other_types_count">Інші типи</string>
     <string name="attendance_unknown_count">Невідомі типи</string>
     <string name="attendance_empty">Немає записаних даних про відвідуваність.</string>
     <string name="attendance_unknown_subject">Невідомий предмет</string>
