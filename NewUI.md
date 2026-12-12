@@ -538,3 +538,21 @@ Append a dated entry after every stage. Never erase failed attempts; add the cor
 - Preserved the current-week filter, oldest-first order within each subject, and all existing grade data/cache/synchronization behavior.
 - Implementation commit: `9c61dbe992e00b12a6f424d361f954164dfc87d9`.
 - Build/unit-test verification: pending CI. Real-device visual verification: not performed.
+
+### 2026-12-12 — Navigation decision: Frekwencja replaces Więcej
+
+User-approved information-architecture change:
+
+- Keep exactly six primary destinations in the bottom navigation.
+- Replace **Więcej / Ще** with **Frekwencja / Відвідуваність**. Attendance is a first-class school feature, not a miscellaneous settings destination.
+- Keep the existing five other destinations unchanged: Home, Timetable, Grades, Tasks, and Mailbox.
+- Move the settings entry point to a gear icon in the authenticated top bar, immediately beside the language selector. The child/account selector remains on the left; language and settings remain on the right.
+- The settings screen retains its existing groups and behavior: accounts, synchronization, appearance, language, diagnostics, and app information. Moving its entry point must not change account/session, cache, or synchronization behavior.
+- Do not create a seventh bottom-navigation item and do not leave a second Settings/More destination in the main navigation.
+- Attendance screen scope: summary for the selected child and current school term, counts by attendance status (present, absent excused/unexcused, late, and other Librus-provided statuses), attendance percentage only when its denominator and source semantics are known, and a chronological lesson-level history with date, subject, lesson/time, and status. Preserve Librus status labels and details where available; do not infer excused status or calculate percentages from incomplete data.
+- Before implementing attendance transport, inspect Librus protocol/catalog evidence and existing cached module architecture. Identify the actual Frekwencja endpoint(s), response shape, pagination/date filters, and account scoping. Do not guess endpoint names or add speculative requests.
+- Implement attendance as an account-scoped cached module and include it in the existing shared sync only after endpoint behavior is verified. Screen navigation must remain cache-first and must not trigger hidden network requests.
+- Empty, unavailable, stale-cache, and loading states must be distinct. Polish remains default; Ukrainian must be complete. Add parser, repository/cache, navigation, and presentation tests.
+- Do not remove the existing settings implementation while moving its entry point. Keep settings reachable from the gear icon throughout the migration.
+
+Implementation status on 2026-12-12: this is an approved product/navigation decision and implementation specification. The attendance endpoint has not yet been verified, and no application source/runtime behavior is changed by this documentation entry.
