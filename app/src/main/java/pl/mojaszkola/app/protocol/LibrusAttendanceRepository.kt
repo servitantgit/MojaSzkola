@@ -276,7 +276,11 @@ class LibrusAttendanceRepository(
     }
 
     private fun JsonObject.boolean(key: String): Boolean? =
-        (this[key] as? JsonPrimitive)?.booleanOrNull
+        when ((this[key] as? JsonPrimitive)?.content?.lowercase()) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> null
+        }
 
     companion object {
         const val ATTENDANCES_ENDPOINT = "attendances"
