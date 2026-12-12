@@ -5,6 +5,7 @@
 - Hide network/HTTP request diagnostics and synchronization diagnostic panels from the normal Settings interface.
 - Retain the diagnostic ring buffer, collection logic, models, and rendering component in source for possible future reactivation.
 - Keep the separate Frekwencja justification diagnostic copy action available.
+- Publish as a normal signed production update through the in-app updater after the release workflow's build and test gates pass.
 
 ## [0.1.115] - 2026-12-12
 
