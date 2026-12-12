@@ -556,3 +556,11 @@ User-approved information-architecture change:
 - Do not remove the existing settings implementation while moving its entry point. Keep settings reachable from the gear icon throughout the migration.
 
 Implementation status on 2026-12-12: this is an approved product/navigation decision and implementation specification. The attendance endpoint has not yet been verified, and no application source/runtime behavior is changed by this documentation entry.
+
+Implementation update — 2026-12-12:
+
+- Implemented the six-item bottom navigation with Frekwencja replacing Więcej.
+- Moved Settings access to a gear control beside the language selector in the top bar. The existing settings destination remains available internally and retains account management, sync, appearance, diagnostics, and update/logout actions.
+- Added Polish and Ukrainian labels and an initial Frekwencja screen placeholder.
+- The attendance screen intentionally does not display fabricated counts or percentages. It currently states that Librus data is not yet available.
+- Attendance API transport, parsing, account-scoped cache, shared-sync integration, and meaningful attendance presentation are still pending live endpoint verification. This is not a completed attendance feature and must not be released as such.
