@@ -770,8 +770,8 @@ private fun OverviewContent(
     val date = today.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.getDefault()))
         .replaceFirstChar { it.uppercase() }
     val lessonsCount = todayLessons.count { !it.cancelled }
-    val homeworkCount = homework.count { parseHomeworkDate(it.date) == today && it.kind != "exam" }
-    val examsCount = homework.count { parseHomeworkDate(it.date) == today && it.kind == "exam" }
+    val homeworkCount = homework.count { parseHomeworkDate(it.date) == today && it.kind == "homework" }
+    val examsCount = homework.count { parseHomeworkDate(it.date) == today && isAssessmentKind(it.kind) }
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Today's summary replaces navigation shortcuts that duplicated the bottom bar.
@@ -1046,19 +1046,19 @@ private fun OverviewContent(
                             MaterialTheme.colorScheme.surface,
                             RoundedCornerShape(18.dp)
                         ).clickable {
-                            onOpenTasks(if (item.kind == "exam") "exam" else "homework")
+                            onOpenTasks(taskTabForItem(item))
                         }.padding(14.dp),
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
                         Box(
                             Modifier.size(38.dp).background(
-                                if (item.kind == "exam") Color(0xFFECEBFF) else Color(0xFFFFF0E5),
+                                if (isAssessmentKind(item.kind)) Color(0xFFECEBFF) else Color(0xFFFFF0E5),
                                 RoundedCornerShape(13.dp)
                             ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(if (item.kind == "exam") "📝" else "✏️")
+                            Text(if (isAssessmentKind(item.kind)) "📝" else "✏️")
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
@@ -1542,7 +1542,9 @@ private fun TimetableContent(
                     selectedLessons.forEachIndexed { lessonIndex, lesson ->
                         val linkedHomework = homeworkForLesson(homework, lesson.date, lesson.subject, lesson.number)
                         val linkedHomeworkDescription = linkedHomework.map {
-                            if (it.kind == "exam") context.getString(R.string.test) else context.getString(R.string.homework)
+                            if (it.kind == "kartkowka") context.getString(R.string.kartkowki_title)
+                            else if (isAssessmentKind(it.kind)) context.getString(R.string.exams_title)
+                            else context.getString(R.string.homework)
                         }.distinct().joinToString(", ")
                         val isCurrentLesson = selectedDay == LocalDate.now() &&
                             !lesson.cancelled &&
@@ -1552,7 +1554,7 @@ private fun TimetableContent(
                             isCurrent = isCurrentLesson,
                             isLast = lessonIndex == selectedLessons.lastIndex,
                             hasHomework = linkedHomework.any { it.kind == "homework" },
-                            hasExam = linkedHomework.any { it.kind == "exam" },
+                            hasExam = linkedHomework.any { isAssessmentKind(it.kind) },
                             linkedHomeworkDescription = linkedHomeworkDescription,
                             onClick = { selectedLesson = lesson }
                         )
@@ -1699,12 +1701,17 @@ private fun TimetableContent(
                         linkedHomework.forEachIndexed { index, item ->
                             if (index > 0) HorizontalDivider()
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (item.kind == "exam") "📝" else "✏️")
-                                Text(if (item.kind == "exam") stringResource(R.string.test) else stringResource(R.string.homework),
+                                Text(if (isAssessmentKind(item.kind)) "📝" else "✏️")
+                                Text(
+                                    when (item.kind) {
+                                        "kartkowka" -> stringResource(R.string.kartkowki_title)
+                                        "sprawdzian", "exam" -> stringResource(R.string.exams_title)
+                                        else -> stringResource(R.string.homework)
+                                    },
                                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             }
                             Text(item.text, style = MaterialTheme.typography.bodyMedium)
-                            if (item.kind == "exam" && (item.category.isNotBlank() || item.time.isNotBlank())) {
+                            if (isAssessmentKind(item.kind) && (item.category.isNotBlank() || item.time.isNotBlank())) {
                                 Text(listOf(item.category, item.time).filter { it.isNotBlank() }.joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -2122,16 +2129,20 @@ private fun HomeworkContent(
 ) {
     var showPast by remember(selectedKind) { mutableStateOf(false) }
     var examsNearestFirst by remember(selectedKind) { mutableStateOf(true) }
-    val selectedItems = items.filter { it.kind == selectedKind }
+    val selectedItems = items.filter { matchesHomeworkKind(it, selectedKind) }
     val sections = splitHomeworkItems(
         selectedItems,
-        nearestFirst = selectedKind != "exam" || examsNearestFirst
+        nearestFirst = selectedKind == "homework" || examsNearestFirst
     )
-    val title = if (selectedKind == "homework") stringResource(R.string.homework_title) else stringResource(R.string.exams_title)
+    val title = when (selectedKind) {
+        "homework" -> stringResource(R.string.homework_title)
+        "kartkowka" -> stringResource(R.string.kartkowki_title)
+        else -> stringResource(R.string.exams_title)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MojaSzkolaSectionHeading(stringResource(R.string.homework_and_exams))
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (selectedKind == "exam") {
+        if (selectedKind != "homework") {
             OutlinedButton(
                 onClick = { examsNearestFirst = !examsNearestFirst },
                 modifier = Modifier.fillMaxWidth()
@@ -2216,13 +2227,18 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).background(if (item.kind == "exam") MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Text(if (item.kind == "exam") "📝" else "✏️", style = MaterialTheme.typography.titleMedium)
+                Box(Modifier.size(42.dp).background(if (isAssessmentKind(item.kind)) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Text(if (isAssessmentKind(item.kind)) "📝" else "✏️", style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(item.subject.ifBlank { stringResource(R.string.other_subject) }, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.fillMaxWidth())
-                    Text(if (item.kind == "exam") stringResource(R.string.test) else stringResource(R.string.homework),
+                    Text(
+                        when (item.kind) {
+                            "kartkowka" -> stringResource(R.string.kartkowki_title)
+                            "sprawdzian", "exam" -> stringResource(R.string.exams_title)
+                            else -> stringResource(R.string.homework)
+                        },
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 formatHomeworkDateParts(item.date)?.let { (date, weekday) ->
@@ -2239,7 +2255,7 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
                 }
             }
             Text(item.text, style = MaterialTheme.typography.bodyMedium)
-            if (item.kind == "exam" && (item.category.isNotBlank() || item.time.isNotBlank())) {
+            if (isAssessmentKind(item.kind) && (item.category.isNotBlank() || item.time.isNotBlank())) {
                 Text(listOf(item.category, item.time).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
