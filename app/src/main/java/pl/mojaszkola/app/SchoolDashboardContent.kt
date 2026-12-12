@@ -362,7 +362,7 @@ internal fun buildAttendanceJustificationDiagnostic(snapshot: LibrusAttendanceSn
         }
         appendLine()
         appendLine("rawJustificationItems:")
-        snapshot.justificationsRawItems.forEach(::appendLine)
+        snapshot.justificationsRawItems.forEach { appendLine(it) }
     }
 
 private fun formatAttendanceDate(value: String): String =
