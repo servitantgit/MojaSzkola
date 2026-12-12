@@ -39,7 +39,7 @@ internal fun MojaSzkolaNavigationBar(
                 onClick = { onTabSelected(index) },
                 icon = { Text(icon, style = MaterialTheme.typography.titleMedium) },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                alwaysShowLabel = true,
+                alwaysShowLabel = false,
                 modifier = Modifier.semantics { contentDescription = label }
             )
         }
