@@ -585,5 +585,5 @@ Implementation update — 2026-12-12 (source-level; real-account verification pe
 - Moved Frekwencja selection state to the dashboard host so the selected filter is reflected in the bottom bar; the state resets when the active Librus account changes.
 - Removed the duplicate in-content Frekwencja chip row and the separate Tasks switcher implementation. Existing filter semantics and attendance summary-card navigation are unchanged.
 - Implementation commit: 2132f6b4a5356974d66ebb7bd6d4bc9c4ce7e106.
-- Android CI workflow #1639 (run ID 48973921476) was triggered for the implementation; build and unit-test result pending at documentation time.
+- Android CI workflow #1639 (run ID 48973921476) completed successfully; debug APK build and all unit tests passed. Release/signing steps were skipped because no release was requested.
 - Real-device visual verification: pending. No version bump or release was requested or performed.

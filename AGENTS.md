@@ -658,11 +658,12 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Keep the bottom navigation at six destinations. All six icons remain visible; only the selected destination shows its text label. Preserve destination indices and accessibility content descriptions.
 - The next production version is `0.1.117`, `versionCode 122`. Use the normal signed stable release workflow only after all CI tests pass. No RC, beta, candidate APK, or manual sideloading.
 
-### Release 0.1.117 preparation (2026-12-12)
-- Target: `versionName 0.1.117`, `versionCode 122`, tag `v0.1.117`; source branch `main`; target repository `servitantgit/MojaSzkola-releases`.
-- Feature commits: `c0339d4a2e952566c01366b693a52e7777daba72` (Frekwencja tabs), `b9113429f0c22e8d78268d25d33fd3f3bee4afbd` (active-only bottom-navigation labels), `fd36184181dbf1bf7b6e9156ed874aa4bc56fd78` (Ukrainian localization), `9f294d7521a9afd2858bd5664a2e6b6891145a28` (Polish localization), `7bbd17a7a2209ef4a0c28198ed66fbc42a240186` (version bump).
-- Source Android CI run #1637, run ID `48936496475`, completed successfully; debug build and unit tests passed. Its release signing/build/publish steps were skipped because the commit did not contain the required `[publish-release]` marker. This run is not a release.
-- Stable release publication remains pending until a dedicated marker-triggered workflow independently completes signed APK assembly, signature verification, signer match, SHA-256 generation, and publication; then verify the public release and both assets.
+### Release 0.1.117 published (2026-12-12)
+- Target: versionName 0.1.117, versionCode 122, tag v0.1.117; source branch main; release repository servitantgit/MojaSkola-releases.
+- Feature commits: c0339d4a2e952566c01366b693a52e7777daba72 (Frekwencja tabs), b9113429f0c22e8d78268d25d33fd3f3bee4afbd (active-only bottom-navigation labels), fd36184181dbf1bf7b6e9156ed874aa4bc56fd78 (Ukrainian localization), 9f294d7521a9afd2858bd5664a2e6b6891145a28 (Polish localization), 7bbd17a7a2209ef4a0c28198ed66fbc42a240186 (version bump).
+- Source Android CI #1637 (run ID 48936496475) passed build and unit tests, but skipped release publication because it lacked the [publish-release] marker.
+- Stable release workflow #1638 (run ID 48936858253), triggered from main by commit 906a603c8e143b515c529a840247407e1c24d1a0, completed successfully. Debug build/unit tests, signed release APK assembly, signature verification, signer comparison, public release credential verification, and Publish GitHub Release all passed.
+- Verified public release: https://github.com/servitantgit/MojaSkola-releases/releases/tag/v0.1.117. It is not a prerelease and contains mojaszkola-0.1.117.apk and mojaszkola-0.1.117.apk.sha256. APK SHA-256 reported by GitHub: 758ee0adb537feb2b0ebd9ec4f0ef10cf1c7657265185fbfa322c0c60c5d7990.
 
 
 ### 2026-12-12 shared bottom filter navigation
@@ -671,4 +672,4 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - A shared MojaSzkolaFilterBar is shown in the Scaffold bottom bar above primary navigation for Tasks and Frekwencja. It uses smaller label typography, reduced horizontal padding, and tighter chip spacing.
 - Frekwencja tabs are no longer in the scrolling page body. Their selected index is held by the dashboard and reset when the active account changes. Summary-card tap behavior and the underlying attendance filters are unchanged.
 - Tasks and Frekwencja now use the same component and presentation. No data, sync, mailbox, or Librus protocol behavior changed.
-- CI workflow #1639, run ID 48973921476, was triggered; build and unit-test result pending at documentation time. No real-device visual check or release has been performed.
+- CI workflow #1639, run ID 48973921476, completed successfully; Build debug APK and run unit tests passed. Release/signing steps were skipped because this UI change did not request a release. No real-device visual check or release has been performed.
