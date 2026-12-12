@@ -160,29 +160,33 @@ class HomeworkListPresentationTest {
             LibrusHomework("private-id-3", "", "", "", "", kind = "sprawdzian", category = "Sprawdzian",
                 categoryReferenceShape = "string-primitive", categoryResolution = "literal-label"),
             LibrusHomework("private-id-4", "Hidden subject", "Hidden assignment", "", "",
-                categoryReferenceShape = "assignment-feed", categoryResolution = "not-provided-by-assignment-feed")
+                categoryReferenceShape = "assignment-feed", categoryResolution = "not-provided-by-assignment-feed"),
+            LibrusHomework("private-id-5", "Old cached subject", "Old cached text", "", "")
         )
 
         val report = buildHomeworkCategoryDiagnostic(items)
 
-        assertTrue(report.contains("cachedItems=4"))
+        assertTrue(report.contains("cachedItems=5"))
         assertTrue(report.contains("kartkowka=1"))
-        assertTrue(report.contains("homework=2"))
+        assertTrue(report.contains("homework=3"))
         assertTrue(report.contains("sprawdzian=1"))
         assertTrue(report.contains("Kartkówka=1"))
-        assertTrue(report.contains("(empty/unresolved)=2"))
-        assertTrue(report.contains("itemsWithoutCategory=2"))
+        assertTrue(report.contains("(empty/unresolved)=3"))
+        assertTrue(report.contains("itemsWithoutCategory=3"))
         assertTrue(report.contains("categoryReferenceItems=2"))
         assertTrue(report.contains("object | 17 | directory-match | Kartkówka=1"))
         assertTrue(report.contains("numeric-primitive | 999 | unresolved-id | (no-directory-match)=1"))
         assertTrue(report.contains("unresolvedCategoryReferenceItems=1"))
         assertTrue(report.contains("missingCategoryReferenceItems=0"))
         assertTrue(report.contains("assignmentFeedItemsWithoutCategoryField=1"))
+        assertTrue(report.contains("legacyCachedItemsWithoutReferenceMetadata=1"))
         assertFalse(report.contains("Private subject"))
         assertFalse(report.contains("Private task text"))
         assertFalse(report.contains("Private teacher"))
         assertFalse(report.contains("Hidden subject"))
         assertFalse(report.contains("Hidden assignment"))
+        assertFalse(report.contains("Old cached subject"))
+        assertFalse(report.contains("Old cached text"))
         assertFalse(report.contains("private-id-1"))
     }
 
