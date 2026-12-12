@@ -125,13 +125,16 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$CURRENT_APK" | tee "$CURRENT_SIGNATURE_REPORT"
           grep -Eq 'Verified using v2 scheme .*: true|Verified using v3 scheme .*: true|Verified using v3\.1 scheme .*: true' "$CURRENT_SIGNATURE_REPORT"
 
-          CANDIDATE_CERT="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$CANDIDATE_SIGNATURE_REPORT" | head -n1)"
-          CURRENT_CERT="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$CURRENT_SIGNATURE_REPORT" | head -n1)"
-          test -n "$CANDIDATE_CERT" && test -n "$CURRENT_CERT"
-          test "$CANDIDATE_CERT" = "$CURRENT_CERT" || {
+          CANDIDATE_CERT="$(sed -nE -e 's/^V[0-9.]+ Signer: certificate SHA-256 digest: ([[:xdigit:]]+).*$/\1/p' -e 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]+).*$/\1/p' "$CANDIDATE_SIGNATURE_REPORT" | head -n1)"
+          CURRENT_CERT="$(sed -nE -e 's/^V[0-9.]+ Signer: certificate SHA-256 digest: ([[:xdigit:]]+).*$/\1/p' -e 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]+).*$/\1/p' "$CURRENT_SIGNATURE_REPORT" | head -n1)"
+          if [[ -z "$CANDIDATE_CERT" || -z "$CURRENT_CERT" ]]; then
+            echo "Could not extract APK signer certificate SHA-256 digest"
+            exit 1
+          fi
+          if [[ "$CANDIDATE_CERT" != "$CURRENT_CERT" ]]; then
             echo "Candidate signing certificate does not match the latest public production APK"
             exit 1
-          }
+          fi
           echo "Candidate signer matches the latest public release: $CURRENT_CERT"
 
           mkdir -p release
