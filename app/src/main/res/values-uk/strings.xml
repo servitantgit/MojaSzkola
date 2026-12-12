@@ -152,7 +152,8 @@
     <string name="grades_oldest_first">Оцінки · від старих до нових</string>
     <string name="homework_title">Домашні завдання</string>
     <string name="homework_tab_title">Домашні</string>
-    <string name="exams_title">Контрольні</string>
+    <string name="exams_title">Справджяни</string>
+    <string name="kartkowki_title">Карткувки</string>
     <string name="homework_and_exams">Домашні та контрольні</string>
     <string name="loading">Завантаження…</string>
     <string name="exams_not_found">Контрольних не знайдено.</string>
