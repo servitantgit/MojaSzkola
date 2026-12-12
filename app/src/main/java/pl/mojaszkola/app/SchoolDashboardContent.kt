@@ -217,8 +217,8 @@ private fun FrekwencjaContent(snapshot: LibrusAttendanceSnapshot?) {
             }
             Card(Modifier.weight(1f)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(snapshot.presenceKindCount.toString(), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.attendance_other_types_count), style = MaterialTheme.typography.labelSmall)
+                    Text(snapshot.unknownTypeCount.toString(), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.attendance_unknown_count), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
