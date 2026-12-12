@@ -696,3 +696,13 @@ The current implementation uses the verified Synergia HTML routes only for mailb
 - Polish and Ukrainian labels were added. Parser and presentation tests cover category-driven classification, distinct tabs, and legacy cache compatibility.
 - Source commits: parser 286d7a0a1c753412e4c9e028bb53e545dc628c36 and 9bc11a2e0aa91cbb5ca24179dab5c0f85dbe0df8; presentation helpers e5bd48f1b33d28d7054601327c17570b881971ad; Tasks screen 6042618c407c5c7211e7c193299a5988e7d01017 and a4d7ca3df954b6da89eaf121145a8a654547f407; bottom tabs acd0aea75736b33380343dbc3828a67854ff7435; Polish/Ukrainian resources 01056718bd5723d9fe23f0a27b6c263efa9c92c9 / 29fc03168579302ad379a784357aae9646675bad; tests a223543e6e06e609c87f0c1ead97b80f72186691, eb2acf78e211b6f97ce907b5b0cb344f54a72328, and 9309a29bf03d763dc30a301b1f8df930429c672c.
 - Android CI workflow #1655 (run ID 49001311669) for the final source commit a4d7ca3df954b6da89eaf121145a8a654547f407 completed all jobs successfully. The Build debug APK and run unit tests step passed, including the full unit-test suite. Earlier failures were intermediate commits before both localized resources and the final test assertions/imports had landed; they are superseded by this successful complete-source run. Real-device verification: pending.
+
+
+### Release 0.1.119 preparation (2026-12-12)
+
+- Target: versionName 0.1.119, versionCode 124, tag v0.1.119, title MojaSzkola 0.1.119; source branch main; public release repository servitantgit/MojaSkola-releases.
+- Previous production release verified: v0.1.118, versionCode 123. Target tag v0.1.119 was checked and is not present in the source tags or public releases repository.
+- Includes the Tasks split into Homework, Sprawdziany, Kartkówki, and Notices. Category resolution uses Librus HomeWorks/Categories; old cached kind exam remains under Sprawdziany. No sync, cache namespace, or protocol endpoint changes.
+- Feature source commit: a4d7ca3df954b6da89eaf121145a8a654547f407. Android CI #1655 (run ID 49001311669) passed for that exact commit, including assembleDebug and testDebugUnitTest.
+- Version bump and changelog are being prepared for the stable signed production release. Publication remains pending until the release workflow and public APK/SHA-256 assets are verified.
+- Real-device visual and live-account verification remains pending; CI is synthetic verification only.
