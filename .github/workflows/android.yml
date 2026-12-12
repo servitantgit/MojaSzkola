@@ -107,10 +107,37 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
-          jarsigner -verify -verbose -certs "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "Android SDK root is unavailable"; exit 1; }
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -n "$APKSIGNER" || { echo "apksigner was not found in Android build-tools"; exit 1; }
+
+          CANDIDATE_SIGNATURE_REPORT="$RUNNER_TEMP/candidate-apk-signature.txt"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$CANDIDATE_SIGNATURE_REPORT"
+          grep -Eq 'Verified using v2 scheme .*: true|Verified using v3 scheme .*: true|Verified using v3\.1 scheme .*: true' "$CANDIDATE_SIGNATURE_REPORT"
+
+          LATEST_RELEASE_JSON="$(curl --retry 3 --retry-delay 2 -fsSL -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/servitantgit/MojaSkola-releases/releases/latest')"
+          CURRENT_APK_URL="$(jq -r '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' <<< "$LATEST_RELEASE_JSON" | head -n1)"
+          test -n "$CURRENT_APK_URL" || { echo "Latest public release APK was not found"; exit 1; }
+          CURRENT_APK="$RUNNER_TEMP/current-production.apk"
+          curl --retry 3 --retry-delay 2 -fsSL "$CURRENT_APK_URL" -o "$CURRENT_APK"
+          CURRENT_SIGNATURE_REPORT="$RUNNER_TEMP/current-production-signature.txt"
+          "$APKSIGNER" verify --verbose --print-certs "$CURRENT_APK" | tee "$CURRENT_SIGNATURE_REPORT"
+          grep -Eq 'Verified using v2 scheme .*: true|Verified using v3 scheme .*: true|Verified using v3\.1 scheme .*: true' "$CURRENT_SIGNATURE_REPORT"
+
+          CANDIDATE_CERT="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$CANDIDATE_SIGNATURE_REPORT" | head -n1)"
+          CURRENT_CERT="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$CURRENT_SIGNATURE_REPORT" | head -n1)"
+          test -n "$CANDIDATE_CERT" && test -n "$CURRENT_CERT"
+          test "$CANDIDATE_CERT" = "$CURRENT_CERT" || {
+            echo "Candidate signing certificate does not match the latest public production APK"
+            exit 1
+          }
+          echo "Candidate signer matches the latest public release: $CURRENT_CERT"
+
           mkdir -p release
           cp "$APK" "release/mojaszkola-$RELEASE_VERSION.apk"
           sha256sum "release/mojaszkola-$RELEASE_VERSION.apk" > "release/mojaszkola-$RELEASE_VERSION.apk.sha256"
+          sha256sum -c "release/mojaszkola-$RELEASE_VERSION.apk.sha256"
 
       - name: Upload signed release candidate
         if: steps.release.outputs.candidate == 'true'
