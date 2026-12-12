@@ -393,6 +393,16 @@ private fun MojaSzkolaApp(
         }
     }
 
+    // A tab change is an additional freshness checkpoint. This is especially useful
+    // after a cold start when cached data is rendered immediately and the user starts
+    // navigating before the lifecycle resume callback can schedule the sync.
+    LaunchedEffect(dashboardTab, activeAccountId, restoreChecking, loading, authenticated) {
+        val accountId = activeAccountId
+        if (!restoreChecking && !loading && authenticated && accountId != null) {
+            latestAutoSync(accountId)
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
